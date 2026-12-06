@@ -30,7 +30,6 @@ import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 import me.matsumo.fanbox.core.common.PixiViewConfig
 import me.matsumo.fanbox.core.datastore.DiagnosticDataStore
-import me.matsumo.fanbox.core.model.fanbox.PostId
 import me.matsumo.fanbox.core.repository.FanboxRepository
 import me.matsumo.fankt.fanbox.FanboxCookieStorage
 import me.matsumo.fankt.fanbox.FanboxException
@@ -89,6 +88,7 @@ class PopDiagnosticRepository(
             install(HttpCookies) { storage = diagnosticCookies }
         }
 
+        val previousReport = diagnosticDataStore.savedReport()
         val report = client.use { httpClient ->
             PopProbeSession(
                 client = httpClient,
@@ -100,12 +100,20 @@ class PopDiagnosticRepository(
             ).run()
         }
 
-        return limitReport(report)
+        val limited = limitReport(report)
+        diagnosticDataStore.saveReport(limited)
+
+        // 前回の結果は、鍵の操作の後にアプリが終了して今回の条件が変わった場合に備えて添える。
+        val previous = previousReport?.let { "\n[previous run]\n" + it.take(MAX_PREVIOUS_REPORT_LENGTH) }.orEmpty()
+
+        return limitReport(limited + previous)
     }
 
     companion object {
         /** ログインの画面を開いたときに、URL の記録へ入れる区切り。 */
         const val LOGIN_STARTED = "--- login started"
+
+        private const val MAX_PREVIOUS_REPORT_LENGTH = 8_000
     }
 }
 
@@ -120,21 +128,31 @@ private class PopProbeSession(
     private val config: PixiViewConfig,
 ) {
     private val report = StringBuilder()
+    private val summary = linkedMapOf<String, String>()
     private var csrfToken = ""
     private var popRequirement: PopRequirement? = null
     private var targetPostId: String? = null
     private var targetImageUrl: String? = null
 
     suspend fun run(): String {
-        report.appendLine("PixiView PoP diagnostic v3")
-        report.appendLine("app=${config.versionName} (${config.versionCode}), os=${config.platform} ${config.platformVersion}")
-
         guarded("context") { reportContext() }
         checkEndpoints("before")
         guarded("pop") { tryPop() }
         if (popRequirement != null) checkEndpoints("after")
 
-        return report.toString()
+        return render()
+    }
+
+    // 出力の上限で末尾が切れても結論が残るよう、要約を先頭に置く。
+    private fun render(): String = buildString {
+        appendLine("PixiView PoP diagnostic v4")
+        appendLine("app=${config.versionName} (${config.versionCode}), os=${config.platform} ${config.platformVersion}")
+        appendLine("summary: " + summary.entries.joinToString(", ") { "${it.key}=${it.value}" })
+        append(report)
+    }
+
+    private suspend fun saveCheckpoint(label: String) {
+        diagnosticDataStore.saveReport(limitReport(render() + "(checkpoint: $label)\n"))
     }
 
     private suspend fun guarded(label: String, block: suspend () -> Unit) {
@@ -170,12 +188,12 @@ private class PopProbeSession(
         val ageSeconds = (Clock.System.now() - failure.recordedAt).inWholeSeconds
         val target = when (failure.target) {
             is DiagnosticTarget.PostDetail -> "post-detail"
-            DiagnosticTarget.HomePosts -> "home-posts"
-            DiagnosticTarget.SupportedPosts -> "supported-posts"
+            is DiagnosticTarget.HomePosts -> "home-posts"
+            is DiagnosticTarget.SupportedPosts -> "supported-posts"
             null -> "not-retryable"
         }
         report.appendLine(
-            "last-failure: endpoint=${failure.endpoint}, status=${failure.statusCode}, error=${safeCode(failure.errorCode)}, " +
+            "last-failure: endpoint=${failure.endpoint}, status=${failure.statusCode}, error=${popErrorCategoryOf(failure.errorCode)}, " +
                 "redirectTo=${failure.redirectTo?.let(::scrubUrl)}, target=$target, age=${ageSeconds}s",
         )
 
@@ -198,9 +216,9 @@ private class PopProbeSession(
         guarded("plan.listSupporting") { api(HttpMethod.Get, "plan.listSupporting") }
         guarded("creator.listFollowing") { api(HttpMethod.Get, "creator.listFollowing") }
         guarded("bell.countUnread") { api(HttpMethod.Get, "bell.countUnread") }
-        guarded("post.info") { checkTargetPost() }
-        guarded("image") { checkTargetImage() }
-        guarded("retry") { retryFailure() }
+        guarded("post.info") { checkTargetPost(phase) }
+        guarded("image") { checkTargetImage(phase) }
+        guarded("retry") { retryFailure(phase) }
     }
 
     private suspend fun checkLoginState() {
@@ -218,7 +236,7 @@ private class PopProbeSession(
         report.appendLine("  target-post=${if (targetPostId == null) "none" else "first-supported"}")
     }
 
-    private suspend fun checkTargetPost() {
+    private suspend fun checkTargetPost(phase: String) {
         val postId = targetPostId
         if (postId == null) {
             report.appendLine("post.info: skipped (no target post)")
@@ -226,11 +244,12 @@ private class PopProbeSession(
         }
 
         val detail = api(HttpMethod.Get, "post.info?postId=$postId", label = "post.info")
+        summary["post.info-$phase"] = detail.status.toString()
 
         if (targetImageUrl == null) targetImageUrl = detail.json?.let(::findFirstImageUrl)
     }
 
-    private suspend fun checkTargetImage() {
+    private suspend fun checkTargetImage(phase: String) {
         val imageUrl = targetImageUrl
         if (imageUrl == null) {
             report.appendLine("image: skipped (no image url yet)")
@@ -239,36 +258,43 @@ private class PopProbeSession(
 
         val image = request(HttpMethod.Get, imageUrl, isBinary = true)
         report.appendLine("GET image ${scrubUrl(imageUrl)} -> ${image.status}, type=${image.contentType}, bytes=${image.byteCount}")
-        if (image.status !in 200..299) report.appendLine("  body=${redactForDiagnostic(image.body)}")
+        summary["image-$phase"] = image.status.toString()
+
+        if (image.status in 200..299) return
+
+        report.appendLine("  body=${redactForDiagnostic(image.body)}")
+        noticePop(image.status, image.json?.let(::errorCodeOf), image.json?.let(::redirectToOf), source = "image")
     }
 
     // 試し直すのは副作用のない取得処理だけ。アプリの通常の通信で試し、診断の通信との違いを判別できるようにする。
-    private suspend fun retryFailure() {
+    private suspend fun retryFailure(phase: String) {
         val target = failure?.target
         if (target == null) {
             report.appendLine("retry: skipped (no retryable failure)")
             return
         }
 
-        try {
-            when (target) {
-                DiagnosticTarget.HomePosts -> fanboxRepository.getHomePostsInBackground(null)
-                DiagnosticTarget.SupportedPosts -> fanboxRepository.getSupportedPosts(null, 1)
-                is DiagnosticTarget.PostDetail -> fanboxRepository.getPostDetail(PostId(target.postId))
-            }
-            report.appendLine("retry ${failure.endpoint} (app client) -> success")
+        val scope = when (target) {
+            is DiagnosticTarget.HomePosts -> if (target.cursor == null) "first-page" else "same-page"
+            is DiagnosticTarget.SupportedPosts -> if (target.cursor == null) "first-page" else "same-page"
+            is DiagnosticTarget.PostDetail -> "same-post"
+        }
+
+        val result = try {
+            fanboxRepository.retryForDiagnostic(target)
+            "success"
         } catch (exception: CancellationException) {
             throw exception
         } catch (exception: FanboxException) {
             val root = exception.rawBody?.let { runCatching { Json.parseToJsonElement(it) as? JsonObject }.getOrNull() }
             val errorCode = root?.let(::errorCodeOf)
 
-            report.appendLine(
-                "retry ${failure.endpoint} (app client) -> ${exception::class.simpleName}, status=${exception.statusCode}, " +
-                    "error=${safeCode(errorCode)}",
-            )
-            noticePop(exception.statusCode, errorCode, root?.let(::redirectToOf))
+            noticePop(exception.statusCode, errorCode, root?.let(::redirectToOf), source = "retry")
+            "${exception::class.simpleName}(status=${exception.statusCode}, error=${safeCode(errorCode)})"
         }
+
+        report.appendLine("retry ${failure.endpoint} ($scope, app client) -> $result")
+        summary["retry-$phase"] = result
     }
 
     private suspend fun tryPop() {
@@ -277,8 +303,11 @@ private class PopProbeSession(
         val requirement = popRequirement
         if (requirement == null) {
             report.appendLine("skipped: PoP was not required by the current requests")
+            summary["pop"] = "not-required"
             return
         }
+
+        summary["pop-required-by"] = "${requirement.source}/${requirement.errorCode}"
 
         val stored = loadOrCreatePopProbeKey()
         val wasRegistered = diagnosticDataStore.isPopKeyRegistered()
@@ -289,20 +318,23 @@ private class PopProbeSession(
             ?.decodeURLQueryComponent() ?: "https://www.fanbox.cc/"
 
         report.appendLine(
-            "required-by=${requirement.source}, error=${safeCode(requirement.errorCode)}, mode=${safeCode(requirement.mode)}, " +
+            "required-by=${requirement.source}, error=${requirement.errorCode}, mode=${modeCategoryOf(requirement.mode)}, " +
                 "key=${if (stored.isCreated) "created" else "reused"}, can-verify=$canVerify, return-to=${scrubUrl(returnTo)}",
         )
 
         val first = if (prefersVerify && canVerify) PopStep.Verify else PopStep.Register
+        saveCheckpoint("before ${first.path}")
         val firstOutcome = submitPop(first, stored.key, returnTo)
         report.appendLine("${first.path}: $firstOutcome")
+        summary[first.path] = firstOutcome.toString()
+        saveCheckpoint("after ${first.path}")
 
-        // サーバーが手順そのものを拒否した場合だけ、もう一方も試してどちらを受け付けるかを記録する。
-        // challenge を取得できない場合やサーバーの一時的な失敗では、別の鍵の操作へ進まない。
-        if (firstOutcome is PopOutcome.Rejected && firstOutcome.status in 400..499) {
-            val second = first.other()
-            report.appendLine("${second.path}: ${submitPop(second, stored.key, returnTo)}")
-        }
+        // 応答がもう一方の手順を求めた場合だけ進む。401・429 や未知の拒否で鍵の操作を重ねると、観測の条件が変わるため。
+        val second = (firstOutcome as? PopOutcome.Rejected)?.let { nextStepFor(first, it.errorCode) } ?: return
+        val secondOutcome = submitPop(second, stored.key, returnTo)
+        report.appendLine("${second.path}: $secondOutcome")
+        summary[second.path] = secondOutcome.toString()
+        saveCheckpoint("after ${second.path}")
     }
 
     private suspend fun submitPop(
@@ -319,7 +351,7 @@ private class PopProbeSession(
 
         val response = api(HttpMethod.Post, step.path, body = body.toString())
 
-        if (response.status !in 200..299) return PopOutcome.Rejected(response.status)
+        if (response.status !in 200..299) return PopOutcome.Rejected(response.status, response.json?.let(::errorCodeOf))
         if (step == PopStep.Register) diagnosticDataStore.setPopKeyRegistered(true)
 
         return PopOutcome.Accepted
@@ -416,7 +448,7 @@ private class PopProbeSession(
         redirectTo: String?,
         source: String = "retry",
     ) {
-        val isPopError = status == 403 && errorCode?.startsWith("pop_") == true
+        val isPopError = status == 403 && errorCode in KNOWN_POP_ERRORS
 
         if (!isPopError || popRequirement != null) return
 
@@ -466,7 +498,21 @@ private sealed interface PopOutcome {
 
     data object Accepted : PopOutcome
 
-    data class Rejected(val status: Int) : PopOutcome
+    data class Rejected(val status: Int, val errorCode: String?) : PopOutcome {
+        override fun toString(): String = "Rejected(status=$status, error=${safeCode(errorCode)})"
+    }
+}
+
+private val KNOWN_POP_ERRORS = setOf("pop_key_registration_required", "pop_signature_required")
+
+/** `error` を、PoP の既知のコードか、コードの形をした値か、`<other>` で返す。 */
+private fun popErrorCategoryOf(errorCode: String?): String? = if (errorCode in KNOWN_POP_ERRORS) errorCode else safeCode(errorCode)
+
+/** 拒否の応答が求める、もう一方の手順を返す。求めていない場合は null。 */
+private fun nextStepFor(first: PopStep, errorCode: String?): PopStep? = when {
+    first == PopStep.Verify && errorCode == "pop_key_registration_required" -> PopStep.Register
+    first == PopStep.Register && errorCode == "pop_signature_required" -> PopStep.Verify
+    else -> null
 }
 
 private fun buildPopBody(

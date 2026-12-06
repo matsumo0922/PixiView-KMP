@@ -189,6 +189,14 @@ interface FanboxRepository {
     suspend fun getCreatorPostsPagination(creatorId: CreatorId): List<Cursor>
     suspend fun getPostDetail(postId: PostId): PostDetail
     suspend fun getPostDetailCached(postId: PostId): PostDetail
+
+    /**
+     * PoP の診断から、失敗した取得処理を試し直す。
+     *
+     * 認証切れでも [sessionInvalidatedTrigger] に通知せず、失敗も記録しない。診断の結果をコピーする画面から
+     * ログイン画面へ遷移させたり、診断の対象の失敗を置き換えたりしないため。
+     */
+    suspend fun retryForDiagnostic(target: DiagnosticTarget)
     suspend fun getPostComment(
         postId: PostId,
         offset: Int = 0,
@@ -551,7 +559,7 @@ class FanboxRepositoryImpl(
         fanbox.getMetadata().toMetaData()
     }
 
-    override suspend fun getHomePosts(cursor: Cursor?, loadSize: Int): PageCursorInfo<Post> = withSessionCheck(DiagnosticTarget.HomePosts) {
+    override suspend fun getHomePosts(cursor: Cursor?, loadSize: Int): PageCursorInfo<Post> = withSessionCheck(DiagnosticTarget.HomePosts(cursor)) {
         fetchHomePosts(cursor)
     }
 
@@ -561,7 +569,7 @@ class FanboxRepositoryImpl(
         .getHomePosts(cursor?.toFanboxCursor(), ::recordSchemaMismatch)
         .toPageCursorInfo { it.toPost() }
 
-    override suspend fun getSupportedPosts(cursor: Cursor?, loadSize: Int): PageCursorInfo<Post> = withSessionCheck(DiagnosticTarget.SupportedPosts) {
+    override suspend fun getSupportedPosts(cursor: Cursor?, loadSize: Int): PageCursorInfo<Post> = withSessionCheck(DiagnosticTarget.SupportedPosts(cursor)) {
         fanbox.getSupportedPosts(cursor?.toFanboxCursor(), ::recordSchemaMismatch).toPageCursorInfo { it.toPost() }
     }
 
@@ -603,6 +611,14 @@ class FanboxRepositoryImpl(
 
     override suspend fun getPostDetail(postId: PostId): PostDetail = withSessionCheck(DiagnosticTarget.PostDetail(postId.value)) {
         fanbox.getPostDetail(postId.toFanboxPostId()).toPostDetail()
+    }
+
+    override suspend fun retryForDiagnostic(target: DiagnosticTarget) {
+        when (target) {
+            is DiagnosticTarget.HomePosts -> fetchHomePosts(target.cursor)
+            is DiagnosticTarget.SupportedPosts -> fanbox.getSupportedPosts(target.cursor?.toFanboxCursor(), ::recordSchemaMismatch)
+            is DiagnosticTarget.PostDetail -> fanbox.getPostDetail(PostId(target.postId).toFanboxPostId())
+        }
     }
 
     override suspend fun getPostDetailCached(postId: PostId): PostDetail = withContext(ioDispatcher) {

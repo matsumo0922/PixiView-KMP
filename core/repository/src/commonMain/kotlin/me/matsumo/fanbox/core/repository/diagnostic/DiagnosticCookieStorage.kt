@@ -43,13 +43,38 @@ class DiagnosticCookieStorage(private val storage: FanboxCookieStorage) : Cookie
 
     override fun close(): Unit = Unit
 
-    /** 保存している Cookie の名前を、値を含めずに返す。 */
-    suspend fun names(): List<String> = storage
-        .snapshot()
-        .map { it.name }
-        .distinct()
-        .sorted()
+    /** 保存している Cookie の名前を、値を含めずに返す。未知の名前は件数だけにする。 */
+    suspend fun names(): List<String> {
+        val names = storage
+            .snapshot()
+            .map { it.name }
+            .distinct()
+        val shown = names.filter(::isShowableCookieName).sorted()
+        val hiddenCount = names.size - shown.size
+
+        return if (hiddenCount > 0) shown + "other×$hiddenCount" else shown
+    }
 }
+
+private val KNOWN_COOKIE_NAMES = setOf(
+    "FANBOXSESSID",
+    "__cf_bm",
+    "cf_clearance",
+    "privacy_policy_agreement",
+    "privacy_policy_notification",
+    "p_ab_id",
+    "p_ab_id_2",
+    "p_ab_d_id",
+)
+private val POP_COOKIE_NAME = Regex("^[A-Za-z_]*[Pp][Oo][Pp][A-Za-z_]*$")
+private val SAME_SITE_VALUES = setOf("Lax", "Strict", "None")
+
+/**
+ * Cookie の名前を診断の出力に出してよいかを返す。
+ *
+ * 既知の名前と、PoP に関わる英字だけの名前を出す。PoP の確認済みの状態を保つ Cookie があるかを判別するため。
+ */
+fun isShowableCookieName(name: String): Boolean = name in KNOWN_COOKIE_NAMES || POP_COOKIE_NAME.matches(name)
 
 /**
  * 応答元のホストが [cookie] を設定できるかを返す。
@@ -79,12 +104,12 @@ fun describeSetCookie(header: String, nowEpochMilliseconds: Long): String {
     val expiresAt = cookie.expires?.timestamp
     val isExpired = expiresAt != null && expiresAt <= nowEpochMilliseconds
     val isDeletion = cookie.value.isEmpty() || cookie.maxAge == 0 || isExpired
-    val name = if (Regex("^[A-Za-z_][A-Za-z0-9_-]{0,40}$").matches(cookie.name)) cookie.name else "<name>"
+    val name = if (isShowableCookieName(cookie.name)) cookie.name else "<name>"
     val path = if (cookie.path.isNullOrEmpty() || cookie.path == "/") "path=root" else "path=limited"
     val flags = listOfNotNull(
         "secure".takeIf { cookie.secure },
         "httpOnly".takeIf { cookie.httpOnly },
-        cookie.extensions["SameSite"]?.let { "sameSite=$it" },
+        cookie.extensions["SameSite"]?.let { "sameSite=${if (it in SAME_SITE_VALUES) it else "other"}" },
     )
     val attributes = listOf(
         if (isDeletion) "delete" else "set",

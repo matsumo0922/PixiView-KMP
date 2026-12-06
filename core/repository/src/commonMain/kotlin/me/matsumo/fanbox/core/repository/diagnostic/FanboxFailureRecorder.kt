@@ -3,6 +3,7 @@ package me.matsumo.fanbox.core.repository.diagnostic
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import me.matsumo.fanbox.core.model.fanbox.Cursor
 import me.matsumo.fankt.fanbox.FanboxException
 import kotlin.time.Clock
 import kotlin.time.Instant
@@ -13,11 +14,11 @@ import kotlin.time.Instant
  * コメントの投稿や既読化のように状態を変える操作を診断から実行しないよう、取得処理だけをここに列挙する。
  */
 sealed interface DiagnosticTarget {
-    /** ホームの投稿一覧。 */
-    data object HomePosts : DiagnosticTarget
+    /** ホームの投稿一覧。[cursor] は失敗したページを表し、先頭のページでは null。 */
+    data class HomePosts(val cursor: Cursor?) : DiagnosticTarget
 
-    /** 支援中の投稿一覧。 */
-    data object SupportedPosts : DiagnosticTarget
+    /** 支援中の投稿一覧。[cursor] は失敗したページを表し、先頭のページでは null。 */
+    data class SupportedPosts(val cursor: Cursor?) : DiagnosticTarget
 
     /** 投稿の詳細。[postId] は診断の出力に含めない。 */
     data class PostDetail(val postId: String) : DiagnosticTarget

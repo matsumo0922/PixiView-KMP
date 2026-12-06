@@ -70,13 +70,37 @@ class PopProbeFormatTest {
         val redacted = redactForDiagnostic(body)
 
         assertEquals(
-            expected = "{id:<num>, imageId:<num>, message:<str:24>, expiresIn:3600, isRestricted:true, imageMap:{<key>:{width:<num>}}, error:<str:8>}",
+            expected = "{id:<num>, <key>:<num>, message:<str:24>, expiresIn:3600, <key>:true, <key>:{<key>:{<key>:<num>}}, error:<str:8>}",
             actual = redacted,
         )
         assertFalse("12345" in redacted)
         assertFalse("123456" in redacted)
         assertFalse("tina1213" in redacted)
         assertFalse("86dm2s8wtyK3UZWKAgC5WyyO" in redacted)
+    }
+
+    // 未知の key には動的な識別子が入りうるため出さない。
+    @Test
+    fun redactForDiagnosticHidesUnknownKeys() {
+        val redacted = redactForDiagnostic("""{"body":{"alice":true}}""")
+
+        assertEquals("{body:{<key>:true}}", redacted)
+        assertFalse("alice" in redacted)
+    }
+
+    @Test
+    fun isShowableCookieNameKeepsKnownAndPopNames() {
+        assertTrue(isShowableCookieName("FANBOXSESSID"))
+        assertTrue(isShowableCookieName("pop_verified"))
+        assertFalse(isShowableCookieName("account_12345"))
+        assertFalse(isShowableCookieName("alice"))
+    }
+
+    @Test
+    fun modeCategoryOfKeepsOnlyKnownModes() {
+        assertEquals("verify", modeCategoryOf("verify"))
+        assertEquals("other", modeCategoryOf("alice"))
+        assertNull(modeCategoryOf(null))
     }
 
     @Test
@@ -95,6 +119,11 @@ class PopProbeFormatTest {
         assertEquals("https://www.fanbox.cc/<seg>/posts", scrubUrl("https://www.fanbox.cc/lambda/posts"))
         assertEquals("https://www.fanbox.cc/pop?mode=other", scrubUrl("https://www.fanbox.cc/pop?mode=v2x"))
         assertEquals("https://www.fanbox.cc/<seg>/<seg>?mode=other&+1", scrubUrl("https://www.fanbox.cc/users/alice?mode=alice&alice"))
+    }
+
+    @Test
+    fun scrubUrlHidesUnsupportedScheme() {
+        assertEquals("<unsupported-scheme>", scrubUrl("alice-device://www.fanbox.cc/pop"))
     }
 
     // 最初の :// より前を scheme とみなさず、相対 URL の query の値を出さない。
@@ -125,6 +154,10 @@ class PopProbeFormatTest {
         assertEquals("pop_verified(set, maxAge=86400s, domain=fanbox.cc, path=limited, secure, httpOnly, sameSite=Lax)", described)
         assertFalse("abcdef" in described)
         assertFalse("123456" in described)
+        assertEquals(
+            expected = "<name>(set, session, host-only, path=root, sameSite=other)",
+            actual = describeSetCookie(header = "account_12345=v; SameSite=alice", nowEpochMilliseconds = 0),
+        )
     }
 
     @Test

@@ -11,9 +11,13 @@ import kotlin.io.encoding.Base64
 private const val ECDSA_P256_COMPONENT_SIZE = 32
 
 // 診断結果は利用者が公開の Issue に貼るため、値を出すものを許可リストで決める。
-// key は API の項目名の形（camelCase か snake_case の英字だけ）に限る。ID を key にした map を伏せるため。
-private val SAFE_KEY = Regex("^(?:[a-z]+(?:[A-Z][a-z]*)*|[a-z]+(?:_[a-z]+)*)$")
-private const val MAX_KEY_LENGTH = 32
+// key は既知の項目名だけを出す。未知の key には動的な識別子が入りうるため伏せる。
+private val KNOWN_KEYS = setOf(
+    "body", "error", "message", "status", "result", "reason", "type", "mode", "code", "data", "success",
+    "redirectTo", "returnTo", "redirectUrl", "url", "challenge", "signature", "publicKey", "kty", "crv", "x", "y",
+    "verified", "registered", "expiresIn", "expires_in", "expiresAt", "maxAge", "ttl", "interval", "retryAfter",
+    "version", "statusCode", "post", "items", "nextUrl", "id", "title", "user", "count", "plans",
+)
 
 // コード値は数字を含まない英小文字の語に限る。数字を含む ID やクリエイター ID を出さないため。
 private val CODE_VALUE = Regex("^[a-z]+(?:[_.-][a-z]+)*$")
@@ -102,7 +106,7 @@ private fun ByteArray.toFixedSize(): ByteArray {
  * - [URL_KEYS] の key の URL（[scrubUrl] で識別子を伏せる）
  * - [NUMBER_KEYS] の key の数値と、真偽値
  *
- * key も [SAFE_KEY] に当たらないもの（画像 ID を key にした map など）は伏せる。JSON でない応答は長さだけを返す。
+ * key も [KNOWN_KEYS] にないもの（画像 ID を key にした map など）は伏せる。JSON でない応答は長さだけを返す。
  */
 fun redactForDiagnostic(body: String, maxDepth: Int = 4): String {
     // 裸の文字列も JSON の値として読めてしまうため、object と array 以外は本文を出さない。
@@ -166,7 +170,7 @@ private fun redactObject(
     if (depth >= maxDepth) return "{…${obj.size}}"
 
     return obj.entries.joinToString(prefix = "{", postfix = "}") { (key, value) ->
-        val shownKey = if (key.length <= MAX_KEY_LENGTH && SAFE_KEY.matches(key)) key else "<key>"
+        val shownKey = if (key in KNOWN_KEYS) key else "<key>"
         "$shownKey:${redact(value, key, depth + 1, maxDepth)}"
     }
 }
@@ -176,11 +180,16 @@ private fun redactObject(
  *
  * 相対 URL も扱う。ホストは既知のものだけを残し、クリエイターのサブドメインとそれ以外は区分にする。
  * パスは [PATH_SEGMENTS] の語だけを残し、query は [QUERY_NAMES] の名前だけを残す。値は `mode` の既知の値だけを残す。
- * 伏せた query の数は `+N` で表す。fragment は捨てる。
+ * 伏せた query の数は `+N` で表す。fragment は捨てる。http と https 以外の scheme の URL は `<unsupported-scheme>` にする。
  */
 fun scrubUrl(url: String): String {
     val withoutFragment = url.substringBefore('#')
     val scheme = SCHEME.find(withoutFragment)?.groupValues?.get(1)?.lowercase()
+
+    // Web 版と同じく http と https だけを扱う。それ以外の scheme には任意の文字列が入りうるため、URL ごと伏せる。
+    val isUnsupportedScheme = scheme != null && scheme !in setOf("http", "https")
+    if (isUnsupportedScheme) return "<unsupported-scheme>"
+
     val afterScheme = if (scheme == null) withoutFragment else withoutFragment.substring(scheme.length + 3)
     val authority = if (scheme == null) "" else afterScheme.takeWhile { it != '/' && it != '?' }
     val host = authority.lowercase()
@@ -221,6 +230,9 @@ private fun scrubQuery(query: String): String {
 
     return if (items.isEmpty()) "" else items.joinToString(prefix = "?", separator = "&")
 }
+
+/** `mode` の値を、既知の値か `other` で返す。 */
+fun modeCategoryOf(mode: String?): String? = mode?.let { if (it in MODES) it else "other" }
 
 /** URL の query から [name] の値を取り出す。値は伏せずに返すため、結果を診断の出力に含めない。 */
 fun queryValueOf(url: String, name: String): String? = url
