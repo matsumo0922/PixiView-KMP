@@ -49,10 +49,11 @@ class DiagnosticCookieStorage(private val storage: FanboxCookieStorage) : Cookie
             .snapshot()
             .map { it.name }
             .distinct()
-        val shown = names.filter(::isShowableCookieName).sorted()
-        val hiddenCount = names.size - shown.size
+        val shown = names.map(::cookieNameCategoryOf).sorted()
+        val known = shown.filter { it != "other" }
+        val otherCount = shown.size - known.size
 
-        return if (hiddenCount > 0) shown + "other×$hiddenCount" else shown
+        return if (otherCount > 0) known + "other×$otherCount" else known
     }
 }
 
@@ -70,11 +71,16 @@ private val POP_COOKIE_NAME = Regex("^[A-Za-z_]*[Pp][Oo][Pp][A-Za-z_]*$")
 private val SAME_SITE_VALUES = setOf("Lax", "Strict", "None")
 
 /**
- * Cookie の名前を診断の出力に出してよいかを返す。
+ * Cookie の名前を、診断の出力に出せる形で返す。
  *
- * 既知の名前と、PoP に関わる英字だけの名前を出す。PoP の確認済みの状態を保つ Cookie があるかを判別するため。
+ * 既知の名前はそのまま、PoP に関わりそうな名前は `pop-candidate`、それ以外は `other` にする。
+ * PoP の確認済みの状態を保つ Cookie があるかを、名前を出さずに判別するため。
  */
-fun isShowableCookieName(name: String): Boolean = name in KNOWN_COOKIE_NAMES || POP_COOKIE_NAME.matches(name)
+fun cookieNameCategoryOf(name: String): String = when {
+    name in KNOWN_COOKIE_NAMES -> name
+    POP_COOKIE_NAME.matches(name) -> "pop-candidate"
+    else -> "other"
+}
 
 /**
  * 応答元のホストが [cookie] を設定できるかを返す。
@@ -104,7 +110,7 @@ fun describeSetCookie(header: String, nowEpochMilliseconds: Long): String {
     val expiresAt = cookie.expires?.timestamp
     val isExpired = expiresAt != null && expiresAt <= nowEpochMilliseconds
     val isDeletion = cookie.value.isEmpty() || cookie.maxAge == 0 || isExpired
-    val name = if (isShowableCookieName(cookie.name)) cookie.name else "<name>"
+    val name = cookieNameCategoryOf(cookie.name)
     val path = if (cookie.path.isNullOrEmpty() || cookie.path == "/") "path=root" else "path=limited"
     val flags = listOfNotNull(
         "secure".takeIf { cookie.secure },

@@ -70,7 +70,7 @@ class PopProbeFormatTest {
         val redacted = redactForDiagnostic(body)
 
         assertEquals(
-            expected = "{id:<num>, <key>:<num>, message:<str:24>, expiresIn:3600, <key>:true, <key>:{<key>:{<key>:<num>}}, error:<str:8>}",
+            expected = "{id:<num>, <key>:<num>, message:<str:24>, expiresIn:3600, <key>:true, <key>:{<key>:{<key>:<num>}}, error:\"other\"}",
             actual = redacted,
         )
         assertFalse("12345" in redacted)
@@ -89,11 +89,22 @@ class PopProbeFormatTest {
     }
 
     @Test
-    fun isShowableCookieNameKeepsKnownAndPopNames() {
-        assertTrue(isShowableCookieName("FANBOXSESSID"))
-        assertTrue(isShowableCookieName("pop_verified"))
-        assertFalse(isShowableCookieName("account_12345"))
-        assertFalse(isShowableCookieName("alice"))
+    fun cookieNameCategoryOfHidesUnknownNames() {
+        assertEquals("FANBOXSESSID", cookieNameCategoryOf("FANBOXSESSID"))
+        assertEquals("pop-candidate", cookieNameCategoryOf("pop_alice"))
+        assertEquals("other", cookieNameCategoryOf("account_12345"))
+        assertEquals("other", cookieNameCategoryOf("alice"))
+    }
+
+    // 本文の error と mode も、既知の値以外は区分にまとめる。
+    @Test
+    fun redactForDiagnosticCategorizesErrorAndMode() {
+        val redacted = redactForDiagnostic("""{"error":"alice","body":{"mode":"alice"}}""")
+
+        assertEquals("{error:\"other\", body:{mode:\"other\"}}", redacted)
+        assertFalse("alice" in redacted)
+        assertEquals("pop_signature_required", errorCategoryOf("pop_signature_required"))
+        assertEquals("other", errorCategoryOf("pop_alice"))
     }
 
     @Test
@@ -151,11 +162,11 @@ class PopProbeFormatTest {
             nowEpochMilliseconds = 0,
         )
 
-        assertEquals("pop_verified(set, maxAge=86400s, domain=fanbox.cc, path=limited, secure, httpOnly, sameSite=Lax)", described)
+        assertEquals("pop-candidate(set, maxAge=86400s, domain=fanbox.cc, path=limited, secure, httpOnly, sameSite=Lax)", described)
         assertFalse("abcdef" in described)
         assertFalse("123456" in described)
         assertEquals(
-            expected = "<name>(set, session, host-only, path=root, sameSite=other)",
+            expected = "other(set, session, host-only, path=root, sameSite=other)",
             actual = describeSetCookie(header = "account_12345=v; SameSite=alice", nowEpochMilliseconds = 0),
         )
     }
@@ -190,14 +201,6 @@ class PopProbeFormatTest {
         assertTrue(limited.lines().first().length <= 1_201)
         assertTrue(limited.length <= 30_000 + "\n… (truncated)".length)
         assertTrue(limited.endsWith("… (truncated)"))
-    }
-
-    @Test
-    fun safeCodeKeepsOnlyCodeShapedValues() {
-        assertEquals("pop_signature_required", safeCode("pop_signature_required"))
-        assertEquals("<other:12>", safeCode("Free text 1!"))
-        assertEquals("<other:8>", safeCode("tina1213"))
-        assertNull(safeCode(null))
     }
 
     @Test

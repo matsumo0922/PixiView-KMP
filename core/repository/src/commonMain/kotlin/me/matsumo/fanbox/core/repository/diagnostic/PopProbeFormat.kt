@@ -22,7 +22,20 @@ private val KNOWN_KEYS = setOf(
 // コード値は数字を含まない英小文字の語に限る。数字を含む ID やクリエイター ID を出さないため。
 private val CODE_VALUE = Regex("^[a-z]+(?:[_.-][a-z]+)*$")
 private val DATETIME_VALUE = Regex("^\\d{4}-\\d{2}-\\d{2}[T ]\\d{2}:\\d{2}(:\\d{2})?([.,]\\d+)?(Z|[+-]\\d{2}:?\\d{2})?$")
-private val CODE_KEYS = setOf("error", "mode", "type", "status", "result", "reason", "kty", "crv")
+private val CODE_KEYS = setOf("type", "status", "result", "reason", "kty", "crv")
+
+// FANBOX の Web 版が扱う API の error の一覧。これ以外は other にまとめる。
+private val KNOWN_ERRORS = setOf(
+    "payment_failure",
+    "general_error",
+    "post_update_failure",
+    "follow_failure",
+    "force_refresh",
+    "pop_key_registration_required",
+    "pop_signature_required",
+    "discord_api_error",
+    "ml_assist_generation_blocked",
+)
 private val URL_KEYS = setOf("redirectTo", "returnTo", "url", "redirectUrl")
 private val NUMBER_KEYS = setOf(
     "status",
@@ -137,6 +150,8 @@ private fun redactPrimitive(primitive: JsonPrimitive, key: String?): String {
     val isCode = key in CODE_KEYS && content.length <= 64 && CODE_VALUE.matches(content)
 
     return when {
+        key == "error" -> "\"${errorCategoryOf(content)}\""
+        key == "mode" -> "\"${modeCategoryOf(content)}\""
         key in URL_KEYS -> "\"${scrubUrl(content)}\""
         isCode -> "\"$content\""
         DATETIME_VALUE.matches(content) -> "\"$content\""
@@ -230,6 +245,9 @@ private fun scrubQuery(query: String): String {
 
     return if (items.isEmpty()) "" else items.joinToString(prefix = "?", separator = "&")
 }
+
+/** `error` の値を、FANBOX の Web 版が扱う既知の値か `other` で返す。 */
+fun errorCategoryOf(error: String?): String? = error?.let { if (it in KNOWN_ERRORS) it else "other" }
 
 /** `mode` の値を、既知の値か `other` で返す。 */
 fun modeCategoryOf(mode: String?): String? = mode?.let { if (it in MODES) it else "other" }

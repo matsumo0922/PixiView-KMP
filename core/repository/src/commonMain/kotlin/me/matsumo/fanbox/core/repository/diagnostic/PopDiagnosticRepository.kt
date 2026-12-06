@@ -133,6 +133,7 @@ private class PopProbeSession(
     private var popRequirement: PopRequirement? = null
     private var targetPostId: String? = null
     private var targetImageUrl: String? = null
+    private var isTargetObserved = false
 
     suspend fun run(): String {
         guarded("context") { reportContext() }
@@ -193,7 +194,7 @@ private class PopProbeSession(
             null -> "not-retryable"
         }
         report.appendLine(
-            "last-failure: endpoint=${failure.endpoint}, status=${failure.statusCode}, error=${popErrorCategoryOf(failure.errorCode)}, " +
+            "last-failure: endpoint=${failure.endpoint}, status=${failure.statusCode}, error=${errorCategoryOf(failure.errorCode)}, " +
                 "redirectTo=${failure.redirectTo?.let(::scrubUrl)}, target=$target, age=${ageSeconds}s",
         )
 
@@ -245,6 +246,7 @@ private class PopProbeSession(
 
         val detail = api(HttpMethod.Get, "post.info?postId=$postId", label = "post.info")
         summary["post.info-$phase"] = detail.status.toString()
+        isTargetObserved = true
 
         if (targetImageUrl == null) targetImageUrl = detail.json?.let(::findFirstImageUrl)
     }
@@ -290,7 +292,7 @@ private class PopProbeSession(
             val errorCode = root?.let(::errorCodeOf)
 
             noticePop(exception.statusCode, errorCode, root?.let(::redirectToOf), source = "retry")
-            "${exception::class.simpleName}(status=${exception.statusCode}, error=${safeCode(errorCode)})"
+            "${exception::class.simpleName}(status=${exception.statusCode}, error=${errorCategoryOf(errorCode)})"
         }
 
         report.appendLine("retry ${failure.endpoint} ($scope, app client) -> $result")
@@ -303,7 +305,9 @@ private class PopProbeSession(
         val requirement = popRequirement
         if (requirement == null) {
             report.appendLine("skipped: PoP was not required by the current requests")
-            summary["pop"] = "not-required"
+            // 調べる投稿を取得できなかった場合は、PoP が要らないとは言えない。
+            val isRetryObserved = summary["retry-before"] != null
+            summary["pop"] = if (isTargetObserved || isRetryObserved) "not-required" else "inconclusive"
             return
         }
 
@@ -330,7 +334,9 @@ private class PopProbeSession(
         saveCheckpoint("after ${first.path}")
 
         // 応答がもう一方の手順を求めた場合だけ進む。401・429 や未知の拒否で鍵の操作を重ねると、観測の条件が変わるため。
-        val second = (firstOutcome as? PopOutcome.Rejected)?.let { nextStepFor(first, it.errorCode) } ?: return
+        val second = (firstOutcome as? PopOutcome.Rejected)
+            ?.takeIf { it.status == 403 }
+            ?.let { nextStepFor(first, it.errorCode) } ?: return
         val secondOutcome = submitPop(second, stored.key, returnTo)
         report.appendLine("${second.path}: $secondOutcome")
         summary[second.path] = secondOutcome.toString()
@@ -357,10 +363,10 @@ private class PopProbeSession(
         return PopOutcome.Accepted
     }
 
-    // Web 版は本文なしで送る。ヘッダーの付け方が違って拒否される場合に備え、4xx なら JSON の空 object でも試す。
+    // Web 版は本文なしで送る。本文の形式が違って拒否された場合（400・415）に限り、JSON の空 object でも試す。
     private suspend fun createChallenge(): String? {
         val withoutBody = api(HttpMethod.Post, "pop.createChallenge", label = "pop.createChallenge (no body)")
-        val response = if (withoutBody.status in 400..499) {
+        val response = if (withoutBody.status == 400 || withoutBody.status == 415) {
             api(
                 method = HttpMethod.Post,
                 path = "pop.createChallenge",
@@ -499,14 +505,11 @@ private sealed interface PopOutcome {
     data object Accepted : PopOutcome
 
     data class Rejected(val status: Int, val errorCode: String?) : PopOutcome {
-        override fun toString(): String = "Rejected(status=$status, error=${safeCode(errorCode)})"
+        override fun toString(): String = "Rejected(status=$status, error=${errorCategoryOf(errorCode)})"
     }
 }
 
 private val KNOWN_POP_ERRORS = setOf("pop_key_registration_required", "pop_signature_required")
-
-/** `error` を、PoP の既知のコードか、コードの形をした値か、`<other>` で返す。 */
-private fun popErrorCategoryOf(errorCode: String?): String? = if (errorCode in KNOWN_POP_ERRORS) errorCode else safeCode(errorCode)
 
 /** 拒否の応答が求める、もう一方の手順を返す。求めていない場合は null。 */
 private fun nextStepFor(first: PopStep, errorCode: String?): PopStep? = when {
@@ -560,13 +563,6 @@ internal fun loginStateOf(html: String): String {
         Regex("\"userId\"\\s*:\\s*null").containsMatchIn(content) -> "guest"
         else -> "unknown"
     }
-}
-
-/** コードの形をした値だけをそのまま返し、それ以外は長さだけにする。 */
-internal fun safeCode(value: String?): String? = when {
-    value == null -> null
-    value.length <= 64 && Regex("^[a-z]+(?:[_.-][a-z]+)*$").matches(value) -> value
-    else -> "<other:${value.length}>"
 }
 
 /**
