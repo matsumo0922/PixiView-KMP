@@ -57,7 +57,7 @@ class PopProbeFormatTest {
         val body = """{"error":"pop_key_registration_required","body":{"redirectTo":"https:\/\/www.fanbox.cc\/pop?mode=verify&token=abc","challenge":"secret"}}"""
 
         assertEquals(
-            expected = "{error:\"pop_key_registration_required\", body:{redirectTo:\"https://www.fanbox.cc/pop?mode=verify&token\", challenge:<str:6>}}",
+            expected = "{error:\"pop_key_registration_required\", body:{redirectTo:\"https://www.fanbox.cc/pop?mode=verify&+1\", challenge:<str:6>}}",
             actual = redactForDiagnostic(body),
         )
     }
@@ -91,9 +91,19 @@ class PopProbeFormatTest {
             expected = "https://<creator>.fanbox.cc/posts/<seg>?mode=verify&return_to",
             actual = scrubUrl("https://someone.fanbox.cc/posts/12345?mode=verify&return_to=https%3A%2F%2Fwww.fanbox.cc%2F#token=secret"),
         )
-        assertEquals("https://<host>/<seg>?<name>", scrubUrl("https://example.com/AbC123?X-Token=1"))
+        assertEquals("https://<host>/<seg>?+1", scrubUrl("https://example.com/AbC123?X-Token=1"))
         assertEquals("https://www.fanbox.cc/<seg>/posts", scrubUrl("https://www.fanbox.cc/lambda/posts"))
-        assertEquals("https://www.fanbox.cc/pop?mode", scrubUrl("https://www.fanbox.cc/pop?mode=v2x"))
+        assertEquals("https://www.fanbox.cc/pop?mode=other", scrubUrl("https://www.fanbox.cc/pop?mode=v2x"))
+        assertEquals("https://www.fanbox.cc/<seg>/<seg>?mode=other&+1", scrubUrl("https://www.fanbox.cc/users/alice?mode=alice&alice"))
+    }
+
+    // 最初の :// より前を scheme とみなさず、相対 URL の query の値を出さない。
+    @Test
+    fun scrubUrlHandlesRelativeUrl() {
+        val scrubbed = scrubUrl("/pop?token=secret&returnTo=https://www.fanbox.cc/")
+
+        assertEquals("/pop?returnTo&+1", scrubbed)
+        assertFalse("secret" in scrubbed)
     }
 
     @Test

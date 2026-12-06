@@ -38,7 +38,11 @@ private val PATH_SEGMENTS = setOf(
     "start", "redirect", "signup", "account", "images", "post", "posts", "files", "w", "creators",
     "supporting", "following", "plans", "home", "notifications", "messages", "settings", "manage",
 )
-private val QUERY_NAME = Regex("^[a-z_]{1,32}$")
+private val QUERY_NAMES = setOf(
+    "mode", "return_to", "returnTo", "redirect_to", "redirectTo", "next", "source", "lang", "state", "challenge",
+)
+private val MODES = setOf("verify", "register")
+private val SCHEME = Regex("^([a-z][a-z0-9+.-]*)://", RegexOption.IGNORE_CASE)
 private val KNOWN_HOSTS = setOf(
     "www.fanbox.cc",
     "api.fanbox.cc",
@@ -170,52 +174,52 @@ private fun redactObject(
 /**
  * URL から利用者やクリエイター、投稿を特定できる部分を伏せる。
  *
- * 既知のホスト以外とクリエイターのサブドメインは伏せ、パスは [PATH_SEGMENTS] の語だけを残す。
- * query は名前だけを残し、値は `mode` の英小文字の値だけを残す。fragment は捨てる。
+ * 相対 URL も扱う。ホストは既知のものだけを残し、クリエイターのサブドメインとそれ以外は区分にする。
+ * パスは [PATH_SEGMENTS] の語だけを残し、query は [QUERY_NAMES] の名前だけを残す。値は `mode` の既知の値だけを残す。
+ * 伏せた query の数は `+N` で表す。fragment は捨てる。
  */
 fun scrubUrl(url: String): String {
     val withoutFragment = url.substringBefore('#')
-    val scheme = withoutFragment.substringBefore("://", missingDelimiterValue = "")
-    val rest = withoutFragment.substringAfter("://")
-    val host = rest
-        .substringBefore('/')
-        .substringBefore('?')
-    val path = rest
-        .removePrefix(host)
-        .substringBefore('?')
-    val query = rest.substringAfter('?', missingDelimiterValue = "")
+    val scheme = SCHEME.find(withoutFragment)?.groupValues?.get(1)?.lowercase()
+    val afterScheme = if (scheme == null) withoutFragment else withoutFragment.substring(scheme.length + 3)
+    val authority = if (scheme == null) "" else afterScheme.takeWhile { it != '/' && it != '?' }
+    val host = authority.lowercase()
+    val pathAndQuery = afterScheme.substring(authority.length)
+    val path = pathAndQuery.substringBefore('?')
+    val query = pathAndQuery.substringAfter('?', missingDelimiterValue = "")
 
     val shownHost = when {
-        host.isEmpty() -> ""
-        host in KNOWN_HOSTS -> host
-        host.endsWith(".fanbox.cc") -> "<creator>.fanbox.cc"
-        else -> "<host>"
+        scheme == null -> ""
+        host in KNOWN_HOSTS -> "$scheme://$host"
+        host.endsWith(".fanbox.cc") -> "$scheme://<creator>.fanbox.cc"
+        else -> "$scheme://<host>"
     }
 
     val shownPath = path
         .split('/')
         .joinToString("/") { segment -> if (segment.isEmpty() || segment in PATH_SEGMENTS) segment else "<seg>" }
 
-    val shownQuery = query
-        .split('&')
-        .filter { it.isNotEmpty() }
-        .joinToString("&") { parameter -> scrubQueryParameter(parameter) }
-
-    val prefix = if (scheme.isEmpty()) "" else "$scheme://"
-    val suffix = if (shownQuery.isEmpty()) "" else "?$shownQuery"
-
-    return "$prefix$shownHost$shownPath$suffix"
+    return shownHost + shownPath + scrubQuery(query)
 }
 
-private fun scrubQueryParameter(parameter: String): String {
-    val name = parameter.substringBefore('=')
-    val value = parameter.substringAfter('=', missingDelimiterValue = "")
+private fun scrubQuery(query: String): String {
+    val parameters = query.split('&').filter { it.isNotEmpty() }
+    val known = parameters.filter { it.substringBefore('=') in QUERY_NAMES }
+    val hiddenCount = parameters.size - known.size
 
-    if (!QUERY_NAME.matches(name)) return "<name>"
+    val shown = known.map { parameter ->
+        val name = parameter.substringBefore('=')
+        val value = parameter.substringAfter('=', missingDelimiterValue = "")
 
-    val isSafeMode = name == "mode" && value.length <= 32 && CODE_VALUE.matches(value)
+        when {
+            name != "mode" -> name
+            value in MODES -> "mode=$value"
+            else -> "mode=other"
+        }
+    }
+    val items = if (hiddenCount > 0) shown + "+$hiddenCount" else shown
 
-    return if (isSafeMode) "$name=$value" else name
+    return if (items.isEmpty()) "" else items.joinToString(prefix = "?", separator = "&")
 }
 
 /** URL の query から [name] の値を取り出す。値は伏せずに返すため、結果を診断の出力に含めない。 */
