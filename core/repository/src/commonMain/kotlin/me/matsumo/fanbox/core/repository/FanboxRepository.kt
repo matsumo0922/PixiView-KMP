@@ -67,6 +67,8 @@ import me.matsumo.fanbox.core.model.fanbox.PostDetail
 import me.matsumo.fanbox.core.model.fanbox.PostId
 import me.matsumo.fanbox.core.model.fanbox.Tag
 import me.matsumo.fanbox.core.model.fanbox.UserId
+import me.matsumo.fanbox.core.model.forbiddenDiagnosticOf
+import me.matsumo.fanbox.core.model.toFanboxErrorKind
 import me.matsumo.fanbox.core.model.toLoginState
 import me.matsumo.fanbox.core.repository.mapper.toBell
 import me.matsumo.fanbox.core.repository.mapper.toComment
@@ -528,7 +530,7 @@ class FanboxRepositoryImpl(
     }
 
     /**
-     * FANBOX API の認証切れを通知し、呼び出し元へ例外を再送出する。
+     * FANBOX API の認証切れを通知し、呼び出し元へ例外を再送出する。FANBOX 自身が返した 403 は理由を記録してから再送出する。
      *
      * [logout] とセッション設定系は包まない。ログアウト中の 401 で [logoutTrigger] と二重に通知したり、
      * セッションを設定する処理を認証済み API として扱ったりしないため。
@@ -538,6 +540,22 @@ class FanboxRepositoryImpl(
     } catch (exception: FanboxException.Unauthorized) {
         _sessionInvalidatedTrigger.send(Random.nextLong())
         throw exception
+    } catch (exception: FanboxException.Forbidden) {
+        reportFanboxForbidden(exception)
+        throw exception
+    }
+
+    /**
+     * FANBOX 自身が返した 403 の理由をクラッシュレポート基盤へ記録する。
+     *
+     * 支援しているのに投稿を閲覧できない 403 の理由を判別できるよう、本文の `error` と遷移先の URL を記録する。
+     * 本文そのものと遷移先の query の値は含めない。Cloudflare による 403 は利用者の回線の状態であるため記録しない。
+     */
+    private fun reportFanboxForbidden(exception: FanboxException.Forbidden) {
+        if (exception.toFanboxErrorKind() != FanboxErrorKind.Forbidden) return
+
+        val diagnostic = forbiddenDiagnosticOf(exception.rawBody)
+        recordException(IllegalStateException("FANBOX forbidden. endpoint=${exception.endpoint}, $diagnostic"))
     }
 
     override suspend fun getMetadata(): MetaData = withSessionCheck {
