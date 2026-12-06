@@ -24,6 +24,12 @@ private val CODE_VALUE = Regex("^[a-z]+(?:[_.-][a-z]+)*$")
 private val DATETIME_VALUE = Regex("^\\d{4}-\\d{2}-\\d{2}[T ]\\d{2}:\\d{2}(:\\d{2})?([.,]\\d+)?(Z|[+-]\\d{2}:?\\d{2})?$")
 private val CODE_KEYS = setOf("type", "status", "result", "reason", "kty", "crv")
 
+// CODE_KEYS の値として出す既知の値。これ以外は other にまとめる。
+private val KNOWN_CODE_VALUES = setOf(
+    "ok", "success", "succeeded", "failed", "failure", "error", "pending", "expired", "invalid",
+    "verified", "registered", "required", "EC", "P-256", "OKP", "Ed25519",
+)
+
 // FANBOX の Web 版が扱う API の error の一覧。これ以外は other にまとめる。
 private val KNOWN_ERRORS = setOf(
     "payment_failure",
@@ -114,7 +120,7 @@ private fun ByteArray.toFixedSize(): ByteArray {
  * FANBOX の応答を、公開の場に貼っても安全な形に変換する。
  *
  * JSON の object か array なら構造を残し、次のものだけ値を出す。それ以外は種類と長さだけにする。
- * - [CODE_KEYS] の key の、数字を含まない英小文字のコード値
+ * - `error` と `mode` は既知の値か `other`、[CODE_KEYS] の key は [KNOWN_CODE_VALUES] の値か `other`
  * - 日時の形をした文字列
  * - [URL_KEYS] の key の URL（[scrubUrl] で識別子を伏せる）
  * - [NUMBER_KEYS] の key の数値と、真偽値
@@ -147,13 +153,11 @@ private fun redactPrimitive(primitive: JsonPrimitive, key: String?): String {
 
     if (!primitive.isString) return redactNonString(content, key)
 
-    val isCode = key in CODE_KEYS && content.length <= 64 && CODE_VALUE.matches(content)
-
     return when {
         key == "error" -> "\"${errorCategoryOf(content)}\""
         key == "mode" -> "\"${modeCategoryOf(content)}\""
         key in URL_KEYS -> "\"${scrubUrl(content)}\""
-        isCode -> "\"$content\""
+        key in CODE_KEYS -> "\"${if (content in KNOWN_CODE_VALUES) content else "other"}\""
         DATETIME_VALUE.matches(content) -> "\"$content\""
         else -> "<str:${content.length}>"
     }

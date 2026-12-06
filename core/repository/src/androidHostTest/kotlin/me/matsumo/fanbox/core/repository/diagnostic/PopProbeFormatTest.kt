@@ -102,6 +102,7 @@ class PopProbeFormatTest {
         val redacted = redactForDiagnostic("""{"error":"alice","body":{"mode":"alice"}}""")
 
         assertEquals("{error:\"other\", body:{mode:\"other\"}}", redacted)
+        assertEquals("{reason:\"other\", status:\"failed\"}", redactForDiagnostic("""{"reason":"alice","status":"failed"}"""))
         assertFalse("alice" in redacted)
         assertEquals("pop_signature_required", errorCategoryOf("pop_signature_required"))
         assertEquals("other", errorCategoryOf("pop_alice"))

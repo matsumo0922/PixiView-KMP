@@ -246,7 +246,7 @@ private class PopProbeSession(
 
         val detail = api(HttpMethod.Get, "post.info?postId=$postId", label = "post.info")
         summary["post.info-$phase"] = detail.status.toString()
-        isTargetObserved = true
+        if (isDeterminate(detail.status)) isTargetObserved = true
 
         if (targetImageUrl == null) targetImageUrl = detail.json?.let(::findFirstImageUrl)
     }
@@ -284,6 +284,7 @@ private class PopProbeSession(
 
         val result = try {
             fanboxRepository.retryForDiagnostic(target)
+            isTargetObserved = true
             "success"
         } catch (exception: CancellationException) {
             throw exception
@@ -292,6 +293,7 @@ private class PopProbeSession(
             val errorCode = root?.let(::errorCodeOf)
 
             noticePop(exception.statusCode, errorCode, root?.let(::redirectToOf), source = "retry")
+            if (exception.statusCode?.let(::isDeterminate) == true) isTargetObserved = true
             "${exception::class.simpleName}(status=${exception.statusCode}, error=${errorCategoryOf(errorCode)})"
         }
 
@@ -304,10 +306,10 @@ private class PopProbeSession(
 
         val requirement = popRequirement
         if (requirement == null) {
-            report.appendLine("skipped: PoP was not required by the current requests")
-            // 調べる投稿を取得できなかった場合は、PoP が要らないとは言えない。
-            val isRetryObserved = summary["retry-before"] != null
-            summary["pop"] = if (isTargetObserved || isRetryObserved) "not-required" else "inconclusive"
+            // 調べる投稿の結果を判定できなかった場合（通信の失敗・5xx・429・未実行）は、PoP が要らないとは言えない。
+            val decision = if (isTargetObserved) "not-required" else "inconclusive"
+            report.appendLine("skipped: pop=$decision")
+            summary["pop"] = decision
             return
         }
 
@@ -375,6 +377,11 @@ private class PopProbeSession(
             )
         } else {
             withoutBody
+        }
+
+        if (response.status !in 200..299) {
+            report.appendLine("  challenge=failed (status ${response.status})")
+            return null
         }
 
         val challenge = ((response.json?.get("body") as? JsonObject)?.get("challenge") as? JsonPrimitive)
@@ -510,6 +517,9 @@ private sealed interface PopOutcome {
 }
 
 private val KNOWN_POP_ERRORS = setOf("pop_key_registration_required", "pop_signature_required")
+
+/** 調べる対象について、PoP が要るかを判定できる status かを返す。通信の失敗・5xx・429 は判定できない。 */
+private fun isDeterminate(status: Int): Boolean = status in 200..499 && status != 429
 
 /** 拒否の応答が求める、もう一方の手順を返す。求めていない場合は null。 */
 private fun nextStepFor(first: PopStep, errorCode: String?): PopStep? = when {
