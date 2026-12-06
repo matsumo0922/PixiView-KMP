@@ -88,6 +88,15 @@ class FanboxForbiddenDiagnosticTest {
         assertEquals("https://www.fanbox.cc/pop?mode=verify", scrubUrl("https://www.fanbox.cc/pop?mode=verify"))
     }
 
+    // http と https 以外の scheme には任意の文字列が入りうるため、URL ごと伏せる。
+    @Test
+    fun scrubUrlHidesUnsupportedScheme() {
+        val scrubbed = scrubUrl("alice-device://www.fanbox.cc/pop")
+
+        assertEquals("<unsupported-scheme>", scrubbed)
+        assertFalse("alice" in scrubbed)
+    }
+
     @Test
     fun errorCategoryKeepsOnlyKnownCodes() {
         assertEquals("pop_signature_required", reasonWith("pop_signature_required").errorCategory())

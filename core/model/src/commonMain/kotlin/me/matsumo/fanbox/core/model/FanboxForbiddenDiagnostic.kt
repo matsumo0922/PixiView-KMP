@@ -70,11 +70,16 @@ fun forbiddenReasonOf(rawBody: String?): FanboxForbiddenReason? {
  *
  * 相対 URL も扱う。ホストは既知のものだけを残し、クリエイターのサブドメインとそれ以外は区分にする。
  * パスは意味を確かめた語だけを残し、query は既知の名前だけを残す。値は `mode` の既知の値だけを残す。
- * 伏せた query の数は `+N` で表す。fragment は捨てる。
+ * 伏せた query の数は `+N` で表す。fragment は捨てる。http と https 以外の scheme の URL は `<unsupported-scheme>` にする。
  */
 fun scrubUrl(url: String): String {
     val withoutFragment = url.substringBefore('#')
     val scheme = SCHEME.find(withoutFragment)?.groupValues?.get(1)?.lowercase()
+
+    // Web 版と同じく http と https だけを扱う。それ以外の scheme には任意の文字列が入りうるため、URL ごと伏せる。
+    val isUnsupportedScheme = scheme != null && scheme !in setOf("http", "https")
+    if (isUnsupportedScheme) return "<unsupported-scheme>"
+
     val afterScheme = if (scheme == null) withoutFragment else withoutFragment.substring(scheme.length + 3)
     val authority = if (scheme == null) "" else afterScheme.takeWhile { it != '/' && it != '?' }
     val host = authority.lowercase()

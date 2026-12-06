@@ -565,6 +565,7 @@ class FanboxRepositoryImpl(
      *
      * 理由は custom key にも設定し、以降に記録されるクラッシュと non-fatal に添える。Crashlytics が送信前に保持する
      * 記録の数には上限があり、画面側が記録する元の例外で詳しい記録が押し出されても、理由を失わないため。
+     * PoP を求められた場合は `fanbox_pop_seen_*` も設定し、後の別種の 403 で直近の理由が上書きされても判別できるようにする。
      * 詳しい記録は endpoint・理由の区分・foreground / background の組み合わせごとに、プロセスの中で 1 回だけ残す。
      */
     private suspend fun reportFanboxForbidden(exception: FanboxException.Forbidden, isBackground: Boolean) {
@@ -575,6 +576,9 @@ class FanboxRepositoryImpl(
         val description = "endpoint=${exception.endpoint}, context=$context, ${reason.describe()}"
 
         setCrashReportKey("fanbox_forbidden_$context", description)
+
+        // 直近の理由は別種の 403 で上書きされるため、PoP を求められた事実はプロセスの中で保持する。
+        if (reason.errorCategory().startsWith("pop_")) setCrashReportKey("fanbox_pop_seen_$context", "true")
 
         val key = "${exception.endpoint} ${reason.errorCategory()} $context"
         val isFirst = reportedForbiddenMutex.withLock { reportedForbidden.add(key) }
