@@ -426,4 +426,7 @@
     <string name="welcome_permission_optional">可选</string>
     <string name="welcome_permission_allow_button">授权</string>
     <string name="welcome_permission_complete_button">完成</string>
+    <string name="error_diagnostic_copy">复制诊断信息</string>
+    <string name="error_diagnostic_running">正在收集诊断信息…</string>
+    <string name="error_diagnostic_copied">已复制。请粘贴到 GitHub 的 Issue 中。</string>
 </resources>
