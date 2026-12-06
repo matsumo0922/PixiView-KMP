@@ -448,4 +448,8 @@
     <string name="welcome_permission_optional">OPTIONAL</string>
     <string name="welcome_permission_allow_button">Allow</string>
     <string name="welcome_permission_complete_button">Complete</string>
+    <string name="error_diagnostic_copy">Copy diagnostic info</string>
+    <string name="error_diagnostic_running">Collecting diagnostic info…</string>
+    <string name="error_diagnostic_copied">Copied. Please paste it into the GitHub issue.</string>
+    <string name="error_diagnostic_failed">Could not copy. Please tap again.</string>
 </resources>

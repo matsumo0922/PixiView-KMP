@@ -68,6 +68,8 @@ import me.matsumo.fanbox.core.model.fanbox.PostId
 import me.matsumo.fanbox.core.model.fanbox.Tag
 import me.matsumo.fanbox.core.model.fanbox.UserId
 import me.matsumo.fanbox.core.model.toLoginState
+import me.matsumo.fanbox.core.repository.diagnostic.DiagnosticTarget
+import me.matsumo.fanbox.core.repository.diagnostic.FanboxFailureRecorder
 import me.matsumo.fanbox.core.repository.mapper.toBell
 import me.matsumo.fanbox.core.repository.mapper.toComment
 import me.matsumo.fanbox.core.repository.mapper.toCreatorDetail
@@ -187,6 +189,14 @@ interface FanboxRepository {
     suspend fun getCreatorPostsPagination(creatorId: CreatorId): List<Cursor>
     suspend fun getPostDetail(postId: PostId): PostDetail
     suspend fun getPostDetailCached(postId: PostId): PostDetail
+
+    /**
+     * PoP の診断から、失敗した取得処理を試し直す。
+     *
+     * 認証切れでも [sessionInvalidatedTrigger] に通知せず、失敗も記録しない。診断の結果をコピーする画面から
+     * ログイン画面へ遷移させたり、診断の対象の失敗を置き換えたりしないため。
+     */
+    suspend fun retryForDiagnostic(target: DiagnosticTarget)
     suspend fun getPostComment(
         postId: PostId,
         offset: Int = 0,
@@ -304,6 +314,7 @@ class FanboxRepositoryImpl(
     private val cookieStorage: MigratingFanboxCookieStorage,
     private val guestCacheFactory: GuestCacheFactory,
     private val pixiViewConfig: PixiViewConfig,
+    private val failureRecorder: FanboxFailureRecorder,
 ) : FanboxRepository,
     KoinComponent {
 
@@ -533,10 +544,14 @@ class FanboxRepositoryImpl(
      * [logout] とセッション設定系は包まない。ログアウト中の 401 で [logoutTrigger] と二重に通知したり、
      * セッションを設定する処理を認証済み API として扱ったりしないため。
      */
-    private suspend fun <T> withSessionCheck(block: suspend () -> T): T = try {
+    private suspend fun <T> withSessionCheck(
+        diagnosticTarget: DiagnosticTarget? = null,
+        block: suspend () -> T,
+    ): T = try {
         block()
-    } catch (exception: FanboxException.Unauthorized) {
-        _sessionInvalidatedTrigger.send(Random.nextLong())
+    } catch (exception: FanboxException) {
+        failureRecorder.record(exception, diagnosticTarget)
+        if (exception is FanboxException.Unauthorized) _sessionInvalidatedTrigger.send(Random.nextLong())
         throw exception
     }
 
@@ -544,7 +559,7 @@ class FanboxRepositoryImpl(
         fanbox.getMetadata().toMetaData()
     }
 
-    override suspend fun getHomePosts(cursor: Cursor?, loadSize: Int): PageCursorInfo<Post> = withSessionCheck {
+    override suspend fun getHomePosts(cursor: Cursor?, loadSize: Int): PageCursorInfo<Post> = withSessionCheck(DiagnosticTarget.HomePosts(cursor)) {
         fetchHomePosts(cursor)
     }
 
@@ -554,7 +569,7 @@ class FanboxRepositoryImpl(
         .getHomePosts(cursor?.toFanboxCursor(), ::recordSchemaMismatch)
         .toPageCursorInfo { it.toPost() }
 
-    override suspend fun getSupportedPosts(cursor: Cursor?, loadSize: Int): PageCursorInfo<Post> = withSessionCheck {
+    override suspend fun getSupportedPosts(cursor: Cursor?, loadSize: Int): PageCursorInfo<Post> = withSessionCheck(DiagnosticTarget.SupportedPosts(cursor)) {
         fanbox.getSupportedPosts(cursor?.toFanboxCursor(), ::recordSchemaMismatch).toPageCursorInfo { it.toPost() }
     }
 
@@ -594,8 +609,16 @@ class FanboxRepositoryImpl(
         fanbox.searchTags(query).map { it.toTag() }
     }
 
-    override suspend fun getPostDetail(postId: PostId): PostDetail = withSessionCheck {
+    override suspend fun getPostDetail(postId: PostId): PostDetail = withSessionCheck(DiagnosticTarget.PostDetail(postId.value)) {
         fanbox.getPostDetail(postId.toFanboxPostId()).toPostDetail()
+    }
+
+    override suspend fun retryForDiagnostic(target: DiagnosticTarget) {
+        when (target) {
+            is DiagnosticTarget.HomePosts -> fetchHomePosts(target.cursor)
+            is DiagnosticTarget.SupportedPosts -> fanbox.getSupportedPosts(target.cursor?.toFanboxCursor(), ::recordSchemaMismatch)
+            is DiagnosticTarget.PostDetail -> fanbox.getPostDetail(PostId(target.postId).toFanboxPostId())
+        }
     }
 
     override suspend fun getPostDetailCached(postId: PostId): PostDetail = withContext(ioDispatcher) {
@@ -806,7 +829,7 @@ class FanboxRepositoryImpl(
         recordFollowState(creatorUserId, isFollowed)
 
         try {
-            withSessionCheck(request)
+            withSessionCheck(block = request)
         } catch (exception: Throwable) {
             _followStates.update { states -> previous?.let { states + (creatorUserId to it) } ?: (states - creatorUserId) }
             throw exception

@@ -24,6 +24,7 @@ kotlin {
             implementation(project(":core:resources"))
 
             implementation(libs.ksoup)
+            implementation(libs.ktor.core)
             implementation(libs.openai.client)
             implementation(libs.webview.compose)
 

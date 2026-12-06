@@ -20,13 +20,26 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import me.matsumo.fanbox.core.model.ScreenState
+import me.matsumo.fanbox.core.repository.diagnostic.PopDiagnosticRepository
 import me.matsumo.fanbox.core.resources.Res
 import me.matsumo.fanbox.core.resources.common_reload
+import me.matsumo.fanbox.core.resources.error_diagnostic_copied
+import me.matsumo.fanbox.core.resources.error_diagnostic_copy
+import me.matsumo.fanbox.core.resources.error_diagnostic_failed
+import me.matsumo.fanbox.core.resources.error_diagnostic_running
 import me.matsumo.fanbox.core.resources.error_executed
 import me.matsumo.fanbox.core.resources.error_service_status
 import me.matsumo.fanbox.core.ui.extensition.NavigatorExtension
@@ -35,6 +48,7 @@ import me.matsumo.fanbox.core.ui.theme.center
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
+import kotlin.coroutines.cancellation.CancellationException
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -115,6 +129,8 @@ fun ErrorView(
                 }
             }
 
+            ErrorViewDiagnosticButton()
+
             if (serviceStatus) {
                 TextButton(
                     modifier = Modifier.padding(top = 24.dp),
@@ -159,5 +175,64 @@ fun ErrorView(
         retryTitle = errorState.retryTitle,
         retryAction = retryAction,
         terminate = terminate,
+    )
+}
+
+/** 診断の進み具合。 */
+private enum class DiagnosticState {
+    Idle,
+    Running,
+    Copied,
+    Failed,
+}
+
+// PoP の診断結果を集め、利用者が Issue に貼れるようクリップボードへコピーする。
+// 結果は repository が保持するため、再度押すと診断をやり直さずに同じ結果をコピーする。
+@Composable
+private fun ErrorViewDiagnosticButton(modifier: Modifier = Modifier) {
+    val diagnosticRepository = koinInject<PopDiagnosticRepository>()
+    val clipboard = LocalClipboardManager.current
+    val scope = rememberCoroutineScope()
+    var state by remember { mutableStateOf(DiagnosticState.Idle) }
+
+    TextButton(
+        modifier = modifier,
+        enabled = state != DiagnosticState.Running,
+        onClick = {
+            state = DiagnosticState.Running
+            scope.launch {
+                state = copyDiagnostic(diagnosticRepository) { clipboard.setText(AnnotatedString(it)) }
+            }
+        },
+    ) {
+        val label = when (state) {
+            DiagnosticState.Idle -> Res.string.error_diagnostic_copy
+            DiagnosticState.Running -> Res.string.error_diagnostic_running
+            DiagnosticState.Copied -> Res.string.error_diagnostic_copied
+            DiagnosticState.Failed -> Res.string.error_diagnostic_failed
+        }
+
+        Text(
+            text = stringResource(label),
+            style = MaterialTheme.typography.labelMedium,
+        )
+    }
+}
+
+private suspend fun copyDiagnostic(
+    diagnosticRepository: PopDiagnosticRepository,
+    copy: (String) -> Unit,
+): DiagnosticState {
+    val report = try {
+        diagnosticRepository.run()
+    } catch (exception: CancellationException) {
+        throw exception
+    } catch (exception: Throwable) {
+        "diagnostic failed: ${exception::class.simpleName}"
+    }
+
+    return runCatching { copy("```\n$report```") }.fold(
+        onSuccess = { DiagnosticState.Copied },
+        onFailure = { DiagnosticState.Failed },
     )
 }

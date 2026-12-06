@@ -441,4 +441,8 @@
     <string name="welcome_permission_optional">OPTIONAL</string>
     <string name="welcome_permission_allow_button">許可</string>
     <string name="welcome_permission_complete_button">完了</string>
+    <string name="error_diagnostic_copy">診断情報をコピー</string>
+    <string name="error_diagnostic_running">診断情報を収集しています…</string>
+    <string name="error_diagnostic_copied">コピーしました。GitHub の Issue に貼り付けてください。</string>
+    <string name="error_diagnostic_failed">コピーできませんでした。もう一度押してください。</string>
 </resources>
