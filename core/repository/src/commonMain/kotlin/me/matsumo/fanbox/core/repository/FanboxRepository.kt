@@ -39,6 +39,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import me.matsumo.fanbox.core.common.PixiViewConfig
 import me.matsumo.fanbox.core.common.util.recordException
+import me.matsumo.fanbox.core.common.util.setCrashReportKey
 import me.matsumo.fanbox.core.common.util.suspendRunCatching
 import me.matsumo.fanbox.core.datastore.BlockDataStore
 import me.matsumo.fanbox.core.datastore.BookmarkDataStore
@@ -46,6 +47,7 @@ import me.matsumo.fanbox.core.datastore.OldCookieDataStore
 import me.matsumo.fanbox.core.datastore.SettingDataStore
 import me.matsumo.fanbox.core.datastore.cookie.MigratingFanboxCookieStorage
 import me.matsumo.fanbox.core.model.FanboxErrorKind
+import me.matsumo.fanbox.core.model.FanboxForbiddenReason
 import me.matsumo.fanbox.core.model.GuestSource
 import me.matsumo.fanbox.core.model.LoginState
 import me.matsumo.fanbox.core.model.fanbox.Bell
@@ -67,6 +69,8 @@ import me.matsumo.fanbox.core.model.fanbox.PostDetail
 import me.matsumo.fanbox.core.model.fanbox.PostId
 import me.matsumo.fanbox.core.model.fanbox.Tag
 import me.matsumo.fanbox.core.model.fanbox.UserId
+import me.matsumo.fanbox.core.model.forbiddenReasonOf
+import me.matsumo.fanbox.core.model.toFanboxErrorKind
 import me.matsumo.fanbox.core.model.toLoginState
 import me.matsumo.fanbox.core.repository.mapper.toBell
 import me.matsumo.fanbox.core.repository.mapper.toComment
@@ -308,6 +312,10 @@ class FanboxRepositoryImpl(
     KoinComponent {
 
     private val scope = CoroutineScope(SupervisorJob() + ioDispatcher)
+
+    // 記録済みの 403 の endpoint と理由。同じ障害を何度も記録しないために持つ。
+    private val reportedForbidden = mutableSetOf<String>()
+    private val reportedForbiddenMutex = Mutex()
     private val guestEventReporter = GuestEventReporter(scope)
 
     // guest を読み込み直すときに Fanbox を作り直しても CSRF token が失われないよう、生成した Fanbox のあいだで共有する。
@@ -528,16 +536,54 @@ class FanboxRepositoryImpl(
     }
 
     /**
-     * FANBOX API の認証切れを通知し、呼び出し元へ例外を再送出する。
+     * FANBOX API の認証切れを通知し、呼び出し元へ例外を再送出する。FANBOX 自身が返した 403 は理由を記録してから再送出する。
      *
      * [logout] とセッション設定系は包まない。ログアウト中の 401 で [logoutTrigger] と二重に通知したり、
      * セッションを設定する処理を認証済み API として扱ったりしないため。
      */
     private suspend fun <T> withSessionCheck(block: suspend () -> T): T = try {
-        block()
+        reportingForbidden(isBackground = false, block = block)
     } catch (exception: FanboxException.Unauthorized) {
         _sessionInvalidatedTrigger.send(Random.nextLong())
         throw exception
+    }
+
+    /** FANBOX 自身が返した 403 の理由を記録し、呼び出し元へ例外を再送出する。 */
+    private suspend fun <T> reportingForbidden(isBackground: Boolean, block: suspend () -> T): T = try {
+        block()
+    } catch (exception: FanboxException.Forbidden) {
+        reportFanboxForbidden(exception, isBackground)
+        throw exception
+    }
+
+    /**
+     * FANBOX 自身が返した 403 の理由をクラッシュレポート基盤へ記録する。
+     *
+     * 支援しているのに投稿を閲覧できない 403 の理由を判別できるよう、本文の `error` と遷移先の URL を記録する。
+     * 値は [FanboxForbiddenReason.describe] で識別子を伏せる。本文に `error` がない 403（画像の取得など）と、
+     * Cloudflare による 403 は記録しない。
+     *
+     * 理由は custom key にも設定し、以降に記録されるクラッシュと non-fatal に添える。Crashlytics が送信前に保持する
+     * 記録の数には上限があり、画面側が記録する元の例外で詳しい記録が押し出されても、理由を失わないため。
+     * PoP を求められた場合は `fanbox_pop_seen_*` も設定し、後の別種の 403 で直近の理由が上書きされても判別できるようにする。
+     * 詳しい記録は endpoint・理由の区分・foreground / background の組み合わせごとに、プロセスの中で 1 回だけ残す。
+     */
+    private suspend fun reportFanboxForbidden(exception: FanboxException.Forbidden, isBackground: Boolean) {
+        if (exception.toFanboxErrorKind() != FanboxErrorKind.Forbidden) return
+
+        val reason = forbiddenReasonOf(exception.rawBody) ?: return
+        val context = if (isBackground) "background" else "foreground"
+        val description = "endpoint=${exception.endpoint}, context=$context, ${reason.describe()}"
+
+        setCrashReportKey("fanbox_forbidden_$context", description)
+
+        // 直近の理由は別種の 403 で上書きされるため、PoP を求められた事実はプロセスの中で保持する。
+        if (reason.errorCategory().startsWith("pop_")) setCrashReportKey("fanbox_pop_seen_$context", "true")
+
+        val key = "${exception.endpoint} ${reason.errorCategory()} $context"
+        val isFirst = reportedForbiddenMutex.withLock { reportedForbidden.add(key) }
+
+        if (isFirst) recordException(IllegalStateException("FANBOX forbidden. $description"))
     }
 
     override suspend fun getMetadata(): MetaData = withSessionCheck {
@@ -548,7 +594,9 @@ class FanboxRepositoryImpl(
         fetchHomePosts(cursor)
     }
 
-    override suspend fun getHomePostsInBackground(cursor: Cursor?): PageCursorInfo<Post> = fetchHomePosts(cursor)
+    override suspend fun getHomePostsInBackground(cursor: Cursor?): PageCursorInfo<Post> = reportingForbidden(isBackground = true) {
+        fetchHomePosts(cursor)
+    }
 
     private suspend fun fetchHomePosts(cursor: Cursor?): PageCursorInfo<Post> = fanbox
         .getHomePosts(cursor?.toFanboxCursor(), ::recordSchemaMismatch)
@@ -736,7 +784,9 @@ class FanboxRepositoryImpl(
         fetchNewsLetters()
     }
 
-    override suspend fun getNewsLettersInBackground(): List<NewsLetter> = fetchNewsLetters()
+    override suspend fun getNewsLettersInBackground(): List<NewsLetter> = reportingForbidden(isBackground = true) {
+        fetchNewsLetters()
+    }
 
     private suspend fun fetchNewsLetters(): List<NewsLetter> = fanbox.getNewsLetters().map { it.toNewsLetter() }
 

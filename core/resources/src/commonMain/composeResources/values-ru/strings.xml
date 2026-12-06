@@ -46,6 +46,12 @@
     <string name="error_no_data_payments">Нет истории платежей.</string>
     <string name="error_network">Произошла ошибка соединения</string>
     <string name="error_network_description">Проверьте подключение к сети и попробуйте снова.</string>
+    <string name="error_session_expired">Срок действия сеанса истёк. Войдите снова.</string>
+    <string name="error_forbidden">У вас нет прав на просмотр этого контента.</string>
+    <string name="error_rate_limited">Слишком много запросов. Подождите немного и повторите попытку.</string>
+    <string name="error_server">FANBOX не отвечает. Повторите попытку позже.</string>
+    <string name="error_schema_mismatch">Не удалось прочитать ответ FANBOX. Обновите приложение.</string>
+    <string name="error_guest_failure">Не удалось подготовиться к загрузке FANBOX. Перезапустите приложение.</string>
     <string name="error_paging">Невозможно продолжить постраничный вывод</string>
     <string name="error_developing_feature">Функция в разработке</string>
     <string name="error_billing">Не удалось получить информацию о покупке</string>
