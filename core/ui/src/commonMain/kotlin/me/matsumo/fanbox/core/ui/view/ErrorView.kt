@@ -38,6 +38,7 @@ import me.matsumo.fanbox.core.resources.Res
 import me.matsumo.fanbox.core.resources.common_reload
 import me.matsumo.fanbox.core.resources.error_diagnostic_copied
 import me.matsumo.fanbox.core.resources.error_diagnostic_copy
+import me.matsumo.fanbox.core.resources.error_diagnostic_failed
 import me.matsumo.fanbox.core.resources.error_diagnostic_running
 import me.matsumo.fanbox.core.resources.error_executed
 import me.matsumo.fanbox.core.resources.error_service_status
@@ -47,6 +48,7 @@ import me.matsumo.fanbox.core.ui.theme.center
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
+import kotlin.coroutines.cancellation.CancellationException
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -181,9 +183,11 @@ private enum class DiagnosticState {
     Idle,
     Running,
     Copied,
+    Failed,
 }
 
-// PoP の試行結果を集め、利用者が Issue に貼れるようクリップボードへコピーする。
+// PoP の診断結果を集め、利用者が Issue に貼れるようクリップボードへコピーする。
+// 結果は repository が保持するため、再度押すと診断をやり直さずに同じ結果をコピーする。
 @Composable
 private fun ErrorViewDiagnosticButton(modifier: Modifier = Modifier) {
     val diagnosticRepository = koinInject<PopDiagnosticRepository>()
@@ -196,14 +200,16 @@ private fun ErrorViewDiagnosticButton(modifier: Modifier = Modifier) {
         enabled = state != DiagnosticState.Running,
         onClick = {
             state = DiagnosticState.Running
-            scope.launch { copyDiagnostic(diagnosticRepository) { clipboard.setText(AnnotatedString(it)) } }
-                .invokeOnCompletion { state = DiagnosticState.Copied }
+            scope.launch {
+                state = copyDiagnostic(diagnosticRepository) { clipboard.setText(AnnotatedString(it)) }
+            }
         },
     ) {
         val label = when (state) {
             DiagnosticState.Idle -> Res.string.error_diagnostic_copy
             DiagnosticState.Running -> Res.string.error_diagnostic_running
             DiagnosticState.Copied -> Res.string.error_diagnostic_copied
+            DiagnosticState.Failed -> Res.string.error_diagnostic_failed
         }
 
         Text(
@@ -216,8 +222,17 @@ private fun ErrorViewDiagnosticButton(modifier: Modifier = Modifier) {
 private suspend fun copyDiagnostic(
     diagnosticRepository: PopDiagnosticRepository,
     copy: (String) -> Unit,
-) {
-    val report = runCatching { diagnosticRepository.run() }.getOrElse { "diagnostic failed: ${it::class.simpleName}: ${it.message}" }
+): DiagnosticState {
+    val report = try {
+        diagnosticRepository.run()
+    } catch (exception: CancellationException) {
+        throw exception
+    } catch (exception: Throwable) {
+        "diagnostic failed: ${exception::class.simpleName}"
+    }
 
-    copy("```\n$report```")
+    return runCatching { copy("```\n$report```") }.fold(
+        onSuccess = { DiagnosticState.Copied },
+        onFailure = { DiagnosticState.Failed },
+    )
 }

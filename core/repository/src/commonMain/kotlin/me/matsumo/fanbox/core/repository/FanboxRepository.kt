@@ -68,6 +68,7 @@ import me.matsumo.fanbox.core.model.fanbox.PostId
 import me.matsumo.fanbox.core.model.fanbox.Tag
 import me.matsumo.fanbox.core.model.fanbox.UserId
 import me.matsumo.fanbox.core.model.toLoginState
+import me.matsumo.fanbox.core.repository.diagnostic.FanboxFailureRecorder
 import me.matsumo.fanbox.core.repository.mapper.toBell
 import me.matsumo.fanbox.core.repository.mapper.toComment
 import me.matsumo.fanbox.core.repository.mapper.toCreatorDetail
@@ -304,6 +305,7 @@ class FanboxRepositoryImpl(
     private val cookieStorage: MigratingFanboxCookieStorage,
     private val guestCacheFactory: GuestCacheFactory,
     private val pixiViewConfig: PixiViewConfig,
+    private val failureRecorder: FanboxFailureRecorder,
 ) : FanboxRepository,
     KoinComponent {
 
@@ -535,8 +537,9 @@ class FanboxRepositoryImpl(
      */
     private suspend fun <T> withSessionCheck(block: suspend () -> T): T = try {
         block()
-    } catch (exception: FanboxException.Unauthorized) {
-        _sessionInvalidatedTrigger.send(Random.nextLong())
+    } catch (exception: FanboxException) {
+        failureRecorder.record(exception) { block() }
+        if (exception is FanboxException.Unauthorized) _sessionInvalidatedTrigger.send(Random.nextLong())
         throw exception
     }
 

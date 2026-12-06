@@ -451,4 +451,5 @@
     <string name="error_diagnostic_copy">Copy diagnostic info</string>
     <string name="error_diagnostic_running">Collecting diagnostic info…</string>
     <string name="error_diagnostic_copied">Copied. Please paste it into the GitHub issue.</string>
+    <string name="error_diagnostic_failed">Could not copy. Please tap again.</string>
 </resources>

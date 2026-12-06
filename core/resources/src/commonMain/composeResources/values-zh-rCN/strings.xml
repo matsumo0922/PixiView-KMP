@@ -429,4 +429,5 @@
     <string name="error_diagnostic_copy">复制诊断信息</string>
     <string name="error_diagnostic_running">正在收集诊断信息…</string>
     <string name="error_diagnostic_copied">已复制。请粘贴到 GitHub 的 Issue 中。</string>
+    <string name="error_diagnostic_failed">无法复制。请再点一次。</string>
 </resources>

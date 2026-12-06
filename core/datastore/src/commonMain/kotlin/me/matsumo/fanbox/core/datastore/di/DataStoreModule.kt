@@ -2,6 +2,7 @@ package me.matsumo.fanbox.core.datastore.di
 
 import me.matsumo.fanbox.core.datastore.BlockDataStore
 import me.matsumo.fanbox.core.datastore.BookmarkDataStore
+import me.matsumo.fanbox.core.datastore.DiagnosticDataStore
 import me.matsumo.fanbox.core.datastore.FlagDataStore
 import me.matsumo.fanbox.core.datastore.LaunchLogDataStore
 import me.matsumo.fanbox.core.datastore.NewContentCheckDataStore
@@ -15,6 +16,12 @@ import org.koin.dsl.module
 expect val dataStoreHelperModule: Module
 
 val dataStoreModule = module {
+
+    single {
+        DiagnosticDataStore(
+            preferenceHelper = get(),
+        )
+    }
 
     single {
         SettingDataStore(

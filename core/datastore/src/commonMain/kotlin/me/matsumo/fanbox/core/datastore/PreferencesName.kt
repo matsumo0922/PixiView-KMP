@@ -10,4 +10,5 @@ object PreferencesName {
     const val FLAG = "flag"
     const val NEW_CONTENT_CHECK = "new_content_check"
     const val OFFER_BANNER = "offer_banner"
+    const val DIAGNOSTIC = "diagnostic"
 }

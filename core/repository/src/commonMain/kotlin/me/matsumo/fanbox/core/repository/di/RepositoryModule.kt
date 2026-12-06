@@ -12,6 +12,7 @@ import me.matsumo.fanbox.core.repository.RewardRepositoryImpl
 import me.matsumo.fanbox.core.repository.SettingRepository
 import me.matsumo.fanbox.core.repository.SettingRepositoryImpl
 import me.matsumo.fanbox.core.repository.TranslationRepository
+import me.matsumo.fanbox.core.repository.diagnostic.FanboxFailureRecorder
 import me.matsumo.fanbox.core.repository.diagnostic.PopDiagnosticRepository
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.singleOf
@@ -49,6 +50,7 @@ val repositoryModule = module {
             cookieStorage = get(),
             guestCacheFactory = get(),
             pixiViewConfig = get(),
+            failureRecorder = get(),
         )
     }
 
@@ -74,10 +76,14 @@ val repositoryModule = module {
 
     singleOf(::LaunchLogRepository)
 
+    single { FanboxFailureRecorder() }
+
     single {
         PopDiagnosticRepository(
             cookieStorage = get<MigratingFanboxCookieStorage>(),
             fanboxRepository = get(),
+            failureRecorder = get(),
+            diagnosticDataStore = get(),
             pixiViewConfig = get(),
             ioDispatcher = get(),
         )

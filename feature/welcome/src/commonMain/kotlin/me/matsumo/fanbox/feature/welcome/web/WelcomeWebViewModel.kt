@@ -7,13 +7,23 @@ import me.matsumo.fanbox.core.common.util.suspendRunCatching
 import me.matsumo.fanbox.core.model.LoginState
 import me.matsumo.fanbox.core.repository.FanboxRepository
 import me.matsumo.fanbox.core.repository.SettingRepository
+import me.matsumo.fanbox.core.repository.diagnostic.PopDiagnosticRepository
 import me.matsumo.fanbox.feature.welcome.LoginCheckTrigger
 import me.matsumo.fanbox.feature.welcome.sendLoginChecked
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 import com.multiplatform.webview.cookie.Cookie as WebViewCookie
 
-class WelcomeWebViewModel(private val fanboxRepository: FanboxRepository, private val settingRepository: SettingRepository) : ViewModel() {
+class WelcomeWebViewModel(
+    private val fanboxRepository: FanboxRepository,
+    private val settingRepository: SettingRepository,
+    private val popDiagnosticRepository: PopDiagnosticRepository,
+) : ViewModel() {
+
+    /** ログインの WebView が開いた URL を、PoP の診断に含められるよう記録する。 */
+    suspend fun recordLoginNavigation(url: String?) {
+        suspendRunCatching { popDiagnosticRepository.recordLoginNavigation(url) }
+    }
 
     /**
      * Cookie を保存する。保存できた場合だけ true を返す。

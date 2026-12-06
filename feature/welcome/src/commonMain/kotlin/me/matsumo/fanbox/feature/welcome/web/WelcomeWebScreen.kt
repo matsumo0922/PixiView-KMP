@@ -151,6 +151,7 @@ internal fun WelcomeWebScreen(
     }
 
     LaunchedEffect(webViewState.lastLoadedUrl) {
+        viewModel.recordLoginNavigation(webViewState.lastLoadedUrl)
         onPageLoaded(webViewState.lastLoadedUrl)
     }
 

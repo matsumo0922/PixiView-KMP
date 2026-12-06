@@ -10,8 +10,23 @@ import kotlin.io.encoding.Base64
 
 private const val ECDSA_P256_COMPONENT_SIZE = 32
 
-// 診断結果は利用者が公開の Issue に貼るため、値をそのまま残す key を限る。
-private val VISIBLE_KEYS = setOf("error", "mode", "status", "result", "message", "type")
+// 診断結果は利用者が公開の Issue に貼るため、値を出すものを許可リストで決める。
+private val SAFE_KEY = Regex("^[A-Za-z_]{1,32}$")
+private val CODE_VALUE = Regex("^[a-z][a-z0-9_.-]{0,63}$")
+private val DATETIME_VALUE = Regex("^\\d{4}-\\d{2}-\\d{2}[T ]\\d{2}:\\d{2}(:\\d{2})?([.,]\\d+)?(Z|[+-]\\d{2}:?\\d{2})?$")
+private val CODE_KEYS = setOf("error", "mode", "type", "status", "result", "reason", "kty", "crv")
+private val URL_KEYS = setOf("redirectTo", "returnTo", "url", "redirectUrl")
+private val NUMBER_KEY = Regex("(?i).*(expire|ttl|age|interval|duration|status|code|version).*")
+private val PATH_SEGMENT = Regex("^[a-z][a-z_.-]{0,31}$")
+private val QUERY_NAME = Regex("^[a-z_]{1,32}$")
+private val KNOWN_HOSTS = setOf(
+    "www.fanbox.cc",
+    "api.fanbox.cc",
+    "downloads.fanbox.cc",
+    "fanbox.cc",
+    "accounts.pixiv.net",
+    "www.pixiv.net",
+)
 
 private val base64Url = Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT)
 
@@ -56,9 +71,13 @@ private fun ByteArray.toFixedSize(): ByteArray {
 /**
  * FANBOX の応答を、公開の場に貼っても安全な形に変換する。
  *
- * JSON なら構造と key を残し、[VISIBLE_KEYS] 以外の文字列は長さだけに置き換える。
- * `redirectTo` は query の値を捨てた URL にする。配列は要素数と先頭の要素の形だけを残す。
- * JSON でない応答は長さだけを返す。
+ * JSON の object か array なら構造を残し、次のものだけ値を出す。それ以外は種類と長さだけにする。
+ * - [CODE_KEYS] の key の、英小文字で始まる短いコード値
+ * - 日時の形をした文字列
+ * - [URL_KEYS] の key の URL（[scrubUrl] で識別子を伏せる）
+ * - [NUMBER_KEY] に当たる key の数値と、真偽値
+ *
+ * key も [SAFE_KEY] に当たらないもの（画像 ID を key にした map など）は伏せる。JSON でない応答は長さだけを返す。
  */
 fun redactForDiagnostic(body: String, maxDepth: Int = 4): String {
     // 裸の文字列も JSON の値として読めてしまうため、object と array 以外は本文を出さない。
@@ -82,13 +101,25 @@ private fun redact(
 }
 
 private fun redactPrimitive(primitive: JsonPrimitive, key: String?): String {
-    if (!primitive.isString) return primitive.content
+    val content = primitive.content
 
-    return when (key) {
-        "redirectTo", "returnTo" -> "\"${withoutQueryValues(primitive.content)}\""
-        in VISIBLE_KEYS -> "\"${primitive.content}\""
-        else -> "<string:${primitive.content.length}>"
+    if (!primitive.isString) return redactNonString(content, key)
+
+    val isCode = key in CODE_KEYS && CODE_VALUE.matches(content)
+
+    return when {
+        key in URL_KEYS -> "\"${scrubUrl(content)}\""
+        isCode -> "\"$content\""
+        DATETIME_VALUE.matches(content) -> "\"$content\""
+        else -> "<str:${content.length}>"
     }
+}
+
+private fun redactNonString(content: String, key: String?): String {
+    val isBoolean = content == "true" || content == "false"
+    val isSafeNumber = key != null && NUMBER_KEY.matches(key)
+
+    return if (isBoolean || isSafeNumber) content else "<num>"
 }
 
 private fun redactArray(
@@ -110,23 +141,66 @@ private fun redactObject(
     if (depth >= maxDepth) return "{…${obj.size}}"
 
     return obj.entries.joinToString(prefix = "{", postfix = "}") { (key, value) ->
-        "$key:${redact(value, key, depth + 1, maxDepth)}"
+        val shownKey = if (SAFE_KEY.matches(key)) key else "<key>"
+        "$shownKey:${redact(value, key, depth + 1, maxDepth)}"
     }
 }
 
-/** URL の query の値を捨て、名前だけを残す。`mode` だけは手順の判別に要るため値を残す。 */
-fun withoutQueryValues(url: String): String {
-    val base = url.substringBefore('?')
-    val query = url.substringAfter('?', missingDelimiterValue = "")
+/**
+ * URL から利用者やクリエイター、投稿を特定できる部分を伏せる。
+ *
+ * 既知のホスト以外とクリエイターのサブドメインは伏せ、パスは英小文字の語だけを残す。
+ * query は名前だけを残し、値は `mode` の英小文字の値だけを残す。fragment は捨てる。
+ */
+fun scrubUrl(url: String): String {
+    val withoutFragment = url.substringBefore('#')
+    val scheme = withoutFragment.substringBefore("://", missingDelimiterValue = "")
+    val rest = withoutFragment.substringAfter("://")
+    val host = rest
+        .substringBefore('/')
+        .substringBefore('?')
+    val path = rest
+        .removePrefix(host)
+        .substringBefore('?')
+    val query = rest.substringAfter('?', missingDelimiterValue = "")
 
-    if (query.isEmpty()) return base
+    val shownHost = when {
+        host.isEmpty() -> ""
+        host in KNOWN_HOSTS -> host
+        host.endsWith(".fanbox.cc") -> "<creator>.fanbox.cc"
+        else -> "<host>"
+    }
 
-    val names = query
+    val shownPath = path
+        .split('/')
+        .joinToString("/") { segment -> if (segment.isEmpty() || PATH_SEGMENT.matches(segment)) segment else "<seg>" }
+
+    val shownQuery = query
         .split('&')
-        .joinToString("&") { parameter ->
-            val name = parameter.substringBefore('=')
-            if (name == "mode") parameter else name
-        }
+        .filter { it.isNotEmpty() }
+        .joinToString("&") { parameter -> scrubQueryParameter(parameter) }
 
-    return "$base?$names"
+    val prefix = if (scheme.isEmpty()) "" else "$scheme://"
+    val suffix = if (shownQuery.isEmpty()) "" else "?$shownQuery"
+
+    return "$prefix$shownHost$shownPath$suffix"
 }
+
+private fun scrubQueryParameter(parameter: String): String {
+    val name = parameter.substringBefore('=')
+    val value = parameter.substringAfter('=', missingDelimiterValue = "")
+
+    if (!QUERY_NAME.matches(name)) return "<name>"
+
+    val isSafeMode = name == "mode" && CODE_VALUE.matches(value)
+
+    return if (isSafeMode) "$name=$value" else name
+}
+
+/** URL の query から [name] の値を取り出す。値は伏せずに返すため、結果を診断の出力に含めない。 */
+fun queryValueOf(url: String, name: String): String? = url
+    .substringBefore('#')
+    .substringAfter('?', missingDelimiterValue = "")
+    .split('&')
+    .firstOrNull { it.substringBefore('=') == name }
+    ?.substringAfter('=', missingDelimiterValue = "")
