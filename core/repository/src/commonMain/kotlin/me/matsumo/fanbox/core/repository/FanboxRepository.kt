@@ -39,6 +39,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import me.matsumo.fanbox.core.common.PixiViewConfig
 import me.matsumo.fanbox.core.common.util.recordException
+import me.matsumo.fanbox.core.common.util.setCrashReportKey
 import me.matsumo.fanbox.core.common.util.suspendRunCatching
 import me.matsumo.fanbox.core.datastore.BlockDataStore
 import me.matsumo.fanbox.core.datastore.BookmarkDataStore
@@ -560,20 +561,25 @@ class FanboxRepositoryImpl(
      *
      * 支援しているのに投稿を閲覧できない 403 の理由を判別できるよう、本文の `error` と遷移先の URL を記録する。
      * 値は [FanboxForbiddenReason.describe] で識別子を伏せる。本文に `error` がない 403（画像の取得など）と、
-     * Cloudflare による 403 は記録しない。同じ endpoint と理由はプロセスの中で 1 回だけ記録する。
-     * Crashlytics が送信前に保持する記録の数には上限があり、同じ障害で他の記録を押し出さないため。
+     * Cloudflare による 403 は記録しない。
+     *
+     * 理由は custom key にも設定し、以降に記録されるクラッシュと non-fatal に添える。Crashlytics が送信前に保持する
+     * 記録の数には上限があり、画面側が記録する元の例外で詳しい記録が押し出されても、理由を失わないため。
+     * 詳しい記録は endpoint・理由の区分・foreground / background の組み合わせごとに、プロセスの中で 1 回だけ残す。
      */
     private suspend fun reportFanboxForbidden(exception: FanboxException.Forbidden, isBackground: Boolean) {
         if (exception.toFanboxErrorKind() != FanboxErrorKind.Forbidden) return
 
         val reason = forbiddenReasonOf(exception.rawBody) ?: return
-        val description = reason.describe()
-        val isFirst = reportedForbiddenMutex.withLock { reportedForbidden.add("${exception.endpoint} $description") }
-
-        if (!isFirst) return
-
         val context = if (isBackground) "background" else "foreground"
-        recordException(IllegalStateException("FANBOX forbidden. endpoint=${exception.endpoint}, context=$context, $description"))
+        val description = "endpoint=${exception.endpoint}, context=$context, ${reason.describe()}"
+
+        setCrashReportKey("fanbox_forbidden_$context", description)
+
+        val key = "${exception.endpoint} ${reason.errorCategory()} $context"
+        val isFirst = reportedForbiddenMutex.withLock { reportedForbidden.add(key) }
+
+        if (isFirst) recordException(IllegalStateException("FANBOX forbidden. $description"))
     }
 
     override suspend fun getMetadata(): MetaData = withSessionCheck {

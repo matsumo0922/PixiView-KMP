@@ -15,7 +15,7 @@ class FanboxForbiddenDiagnosticTest {
         val reason = forbiddenReasonOf(body)
 
         assertEquals(
-            expected = "error=pop_key_registration_required, redirectTo=https://www.fanbox.cc/pop?mode=verify&token",
+            expected = "error=pop_key_registration_required, redirectTo=https://www.fanbox.cc/pop?mode=verify&+1",
             actual = reason?.describe(),
         )
     }
@@ -61,11 +61,43 @@ class FanboxForbiddenDiagnosticTest {
         val described = forbiddenReasonOf(body)?.describe().orEmpty()
 
         assertEquals(
-            expected = "error=<other:20>, redirectTo=https://<creator>.fanbox.cc/posts/<seg>?return_to",
+            expected = "error=other, redirectTo=https://<creator>.fanbox.cc/<seg>/<seg>?return_to",
             actual = described,
         )
         assertFalse("12345" in described)
         assertFalse("someone" in described)
         assertFalse("secret" in described)
     }
+
+    // 最初の :// より前を scheme とみなさず、相対 URL の query の値を出さない。
+    @Test
+    fun scrubUrlHandlesRelativeUrl() {
+        val scrubbed = scrubUrl("/pop?token=secret&returnTo=https://www.fanbox.cc/")
+
+        assertEquals("/pop?returnTo&+1", scrubbed)
+        assertFalse("secret" in scrubbed)
+    }
+
+    // 英小文字だけの識別子も、意味を確かめた語でなければ出さない。
+    @Test
+    fun scrubUrlHidesLowercaseIdentifiers() {
+        val scrubbed = scrubUrl("https://www.fanbox.cc/users/alice?mode=alice&alice")
+
+        assertEquals("https://www.fanbox.cc/<seg>/<seg>?mode=other&+1", scrubbed)
+        assertFalse("alice" in scrubbed)
+        assertEquals("https://www.fanbox.cc/pop?mode=verify", scrubUrl("https://www.fanbox.cc/pop?mode=verify"))
+    }
+
+    @Test
+    fun errorCategoryKeepsOnlyKnownCodes() {
+        assertEquals("pop_signature_required", reasonWith("pop_signature_required").errorCategory())
+        assertEquals("pop_other", reasonWith("pop_new_code").errorCategory())
+        assertEquals("other", reasonWith("user_12345").errorCategory())
+    }
+
+    private fun reasonWith(errorCode: String) = FanboxForbiddenReason(
+        errorCode = errorCode,
+        redirectTo = null,
+        isTruncated = false,
+    )
 }
