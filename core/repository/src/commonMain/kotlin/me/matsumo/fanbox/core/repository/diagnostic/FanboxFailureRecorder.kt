@@ -2,17 +2,32 @@ package me.matsumo.fanbox.core.repository.diagnostic
 
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.JsonPrimitive
 import me.matsumo.fankt.fanbox.FanboxException
 import kotlin.time.Clock
 import kotlin.time.Instant
 
 /**
+ * 診断で同じ呼び出しを試し直せる、副作用のない取得処理。
+ *
+ * コメントの投稿や既読化のように状態を変える操作を診断から実行しないよう、取得処理だけをここに列挙する。
+ */
+sealed interface DiagnosticTarget {
+    /** ホームの投稿一覧。 */
+    data object HomePosts : DiagnosticTarget
+
+    /** 支援中の投稿一覧。 */
+    data object SupportedPosts : DiagnosticTarget
+
+    /** 投稿の詳細。[postId] は診断の出力に含めない。 */
+    data class PostDetail(val postId: String) : DiagnosticTarget
+}
+
+/**
  * 直近に失敗した FANBOX API の呼び出し。
  *
  * [redirectTo] は伏せていない URL のため、診断の出力には [scrubUrl] を通してから含める。
- * [retry] は失敗した呼び出しをアプリの通常の通信でやり直す。
+ * [target] は試し直せる取得処理の場合だけ持つ。
  */
 class RecordedFanboxFailure(
     val endpoint: String,
@@ -20,7 +35,7 @@ class RecordedFanboxFailure(
     val errorCode: String?,
     val redirectTo: String?,
     val recordedAt: Instant,
-    val retry: suspend () -> Unit,
+    val target: DiagnosticTarget?,
 )
 
 /**
@@ -32,18 +47,24 @@ class FanboxFailureRecorder {
     var lastFailure: RecordedFanboxFailure? = null
         private set
 
-    fun record(exception: FanboxException, retry: suspend () -> Unit) {
-        val root = exception.rawBody?.let { body -> runCatching { Json.parseToJsonElement(body).jsonObject }.getOrNull() }
+    fun record(exception: FanboxException, target: DiagnosticTarget?) {
+        val root = exception.rawBody?.let { body -> runCatching { Json.parseToJsonElement(body) as? JsonObject }.getOrNull() }
 
         lastFailure = RecordedFanboxFailure(
             endpoint = exception.endpoint,
             statusCode = exception.statusCode,
-            errorCode = root?.stringAt("error"),
-            redirectTo = (root?.get("body") as? JsonObject)?.stringAt("redirectTo"),
+            errorCode = root?.let(::errorCodeOf),
+            redirectTo = root?.let(::redirectToOf),
             recordedAt = Clock.System.now(),
-            retry = retry,
+            target = target,
         )
     }
-
-    private fun JsonObject.stringAt(key: String): String? = runCatching { get(key)?.jsonPrimitive?.content }.getOrNull()
 }
+
+/** 応答の最上位の `error` を返す。 */
+internal fun errorCodeOf(root: JsonObject): String? = (root["error"] as? JsonPrimitive)?.takeIf { it.isString }?.content
+
+/** 応答の `body.redirectTo` を返す。 */
+internal fun redirectToOf(root: JsonObject): String? = ((root["body"] as? JsonObject)?.get("redirectTo") as? JsonPrimitive)
+    ?.takeIf { it.isString }
+    ?.content

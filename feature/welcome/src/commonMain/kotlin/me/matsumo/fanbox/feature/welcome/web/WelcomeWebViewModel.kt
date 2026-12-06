@@ -20,6 +20,12 @@ class WelcomeWebViewModel(
     private val popDiagnosticRepository: PopDiagnosticRepository,
 ) : ViewModel() {
 
+    init {
+        viewModelScope.launch {
+            suspendRunCatching { popDiagnosticRepository.recordLoginStarted() }
+        }
+    }
+
     /** ログインの WebView が開いた URL を、PoP の診断に含められるよう記録する。 */
     suspend fun recordLoginNavigation(url: String?) {
         suspendRunCatching { popDiagnosticRepository.recordLoginNavigation(url) }

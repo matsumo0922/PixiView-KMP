@@ -22,14 +22,15 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 import me.matsumo.fanbox.core.common.PixiViewConfig
 import me.matsumo.fanbox.core.datastore.DiagnosticDataStore
+import me.matsumo.fanbox.core.model.fanbox.PostId
 import me.matsumo.fanbox.core.repository.FanboxRepository
 import me.matsumo.fankt.fanbox.FanboxCookieStorage
 import me.matsumo.fankt.fanbox.FanboxException
@@ -39,11 +40,11 @@ import kotlin.time.Clock
 /**
  * FANBOX の Proof-of-Possession（PoP）の状態を調べ、結果を公開の Issue に貼れる文字列にまとめる。
  *
- * 次の順に調べる。PoP を求められなかった場合は `pop.*` を呼ばず、セッションの状態を変えない。
+ * 次の順に調べる。今の通信で PoP の 403 が再現しなかった場合は `pop.*` を呼ばず、セッションの状態を変えない。
  * 1. ログインの状態、ログインの WebView が開いた URL、直近に失敗した API の呼び出し
- * 2. 主な API と画像の取得（PoP の前）
- * 3. PoP を求められた場合だけ、Keystore の鍵で `pop.registerKey` または `pop.verifySignature`
- * 4. 直近に失敗した呼び出しのやり直し（アプリの通常の通信）と、主な API と画像の取得（PoP の後）
+ * 2. 主な API、調べる投稿の `post.info` と画像、直近に失敗した取得処理のやり直し（PoP の前）
+ * 3. PoP の 403 が再現した場合だけ、Keystore の鍵で `pop.registerKey` または `pop.verifySignature`
+ * 4. 2 と同じ対象をもう一度（PoP の後）
  *
  * 結果には Cookie・CSRF token・challenge・署名・公開鍵・投稿 ID の値を含めない。
  * 1 回目の結果を保持し、画面を離れても診断を続け、再度呼ばれたときは同じ結果を返す。
@@ -68,6 +69,11 @@ class PopDiagnosticRepository(
         return deferred.await()
     }
 
+    /** ログインの画面を開いたことを、URL の記録の区切りとして残す。 */
+    suspend fun recordLoginStarted() {
+        diagnosticDataStore.appendLoginNavigation(LOGIN_STARTED)
+    }
+
     /** ログインの WebView が開いた URL を、識別子を伏せて記録する。 */
     suspend fun recordLoginNavigation(url: String?) {
         if (url.isNullOrBlank()) return
@@ -83,16 +89,23 @@ class PopDiagnosticRepository(
             install(HttpCookies) { storage = diagnosticCookies }
         }
 
-        return client.use { httpClient ->
+        val report = client.use { httpClient ->
             PopProbeSession(
                 client = httpClient,
                 cookies = diagnosticCookies,
                 fanboxRepository = fanboxRepository,
-                failureRecorder = failureRecorder,
+                failure = failureRecorder.lastFailure,
                 diagnosticDataStore = diagnosticDataStore,
                 config = pixiViewConfig,
             ).run()
         }
+
+        return limitReport(report)
+    }
+
+    companion object {
+        /** ログインの画面を開いたときに、URL の記録へ入れる区切り。 */
+        const val LOGIN_STARTED = "--- login started"
     }
 }
 
@@ -102,34 +115,35 @@ private class PopProbeSession(
     private val client: HttpClient,
     private val cookies: DiagnosticCookieStorage,
     private val fanboxRepository: FanboxRepository,
-    private val failureRecorder: FanboxFailureRecorder,
+    private val failure: RecordedFanboxFailure?,
     private val diagnosticDataStore: DiagnosticDataStore,
     private val config: PixiViewConfig,
 ) {
     private val report = StringBuilder()
     private var csrfToken = ""
     private var popRequirement: PopRequirement? = null
+    private var targetPostId: String? = null
+    private var targetImageUrl: String? = null
 
     suspend fun run(): String {
-        report.appendLine("PixiView PoP diagnostic v2")
+        report.appendLine("PixiView PoP diagnostic v3")
         report.appendLine("app=${config.versionName} (${config.versionCode}), os=${config.platform} ${config.platformVersion}")
 
         guarded("context") { reportContext() }
-        guarded("before") { checkEndpoints("before") }
+        checkEndpoints("before")
         guarded("pop") { tryPop() }
-        guarded("retry") { retryLastFailure() }
-        guarded("after") { checkEndpoints("after") }
+        if (popRequirement != null) checkEndpoints("after")
 
         return report.toString()
     }
 
-    private suspend fun guarded(section: String, block: suspend () -> Unit) {
+    private suspend fun guarded(label: String, block: suspend () -> Unit) {
         try {
             block()
         } catch (exception: CancellationException) {
             throw exception
         } catch (exception: Throwable) {
-            report.appendLine("[$section] aborted: ${exception::class.simpleName}")
+            report.appendLine("$label: error ${exception::class.simpleName}")
         }
     }
 
@@ -140,23 +154,32 @@ private class PopProbeSession(
         val csrfState = if (csrfToken.isNotEmpty()) "present" else refreshCsrfToken()
 
         report.appendLine("csrf=$csrfState, cookies=${cookies.names()}")
-        report.appendLine("login-webview=${diagnosticDataStore.loginNavigations()}")
-        report.appendLine("pop-key-registered-before=${diagnosticDataStore.isPopKeyRegistered()}")
 
-        val failure = failureRecorder.lastFailure
+        val navigations = diagnosticDataStore.loginNavigations()
+        val lastLogin = navigations.takeLastWhile { it != PopDiagnosticRepository.LOGIN_STARTED }
+        val isPopPageObserved = lastLogin.any { "/pop" in it }
+        report.appendLine("login-webview(last attempt)=$lastLogin")
+        report.appendLine("login-webview-pop-page-observed=$isPopPageObserved, login-attempts=${navigations.count { it == PopDiagnosticRepository.LOGIN_STARTED }}")
+        report.appendLine("diagnostic-key-registered-before=${diagnosticDataStore.isPopKeyRegistered()}")
+
         if (failure == null) {
             report.appendLine("last-failure=none")
             return
         }
 
         val ageSeconds = (Clock.System.now() - failure.recordedAt).inWholeSeconds
-        val redirect = failure.redirectTo?.let(::scrubUrl)
+        val target = when (failure.target) {
+            is DiagnosticTarget.PostDetail -> "post-detail"
+            DiagnosticTarget.HomePosts -> "home-posts"
+            DiagnosticTarget.SupportedPosts -> "supported-posts"
+            null -> "not-retryable"
+        }
         report.appendLine(
-            "last-failure: endpoint=${failure.endpoint}, status=${failure.statusCode}, " +
-                "error=${safeCode(failure.errorCode)}, redirectTo=$redirect, age=${ageSeconds}s",
+            "last-failure: endpoint=${failure.endpoint}, status=${failure.statusCode}, error=${safeCode(failure.errorCode)}, " +
+                "redirectTo=${failure.redirectTo?.let(::scrubUrl)}, target=$target, age=${ageSeconds}s",
         )
 
-        noticePop(failure.statusCode, failure.errorCode, failure.redirectTo)
+        targetPostId = (failure.target as? DiagnosticTarget.PostDetail)?.postId
     }
 
     private suspend fun refreshCsrfToken(): String {
@@ -169,31 +192,83 @@ private class PopProbeSession(
     private suspend fun checkEndpoints(phase: String) {
         report.appendLine("[$phase]")
 
+        guarded("www /") { checkLoginState() }
+        guarded("post.listSupporting") { checkSupportedPosts() }
+        guarded("post.listHome") { api(HttpMethod.Get, "post.listHome?limit=1", label = "post.listHome") }
+        guarded("plan.listSupporting") { api(HttpMethod.Get, "plan.listSupporting") }
+        guarded("creator.listFollowing") { api(HttpMethod.Get, "creator.listFollowing") }
+        guarded("bell.countUnread") { api(HttpMethod.Get, "bell.countUnread") }
+        guarded("post.info") { checkTargetPost() }
+        guarded("image") { checkTargetImage() }
+        guarded("retry") { retryFailure() }
+    }
+
+    private suspend fun checkLoginState() {
         val homepage = request(HttpMethod.Get, "https://www.fanbox.cc/")
-        val isLoggedIn = Regex("\"userId\"\\s*:\\s*\"\\d+\"").containsMatchIn(homepage.body)
-        report.appendLine("GET www / -> ${homepage.status}, loggedIn=$isLoggedIn")
 
+        report.appendLine("GET www / -> ${homepage.status}, login=${loginStateOf(homepage.body)}")
+    }
+
+    private suspend fun checkSupportedPosts() {
         val supporting = api(HttpMethod.Get, "post.listSupporting?limit=1", label = "post.listSupporting")
-        api(HttpMethod.Get, "post.listHome?limit=1", label = "post.listHome")
-        api(HttpMethod.Get, "plan.listSupporting")
-        api(HttpMethod.Get, "creator.listFollowing")
-        api(HttpMethod.Get, "bell.countUnread")
 
-        val postId = supporting.json?.let(::firstSupportedPostId)
+        if (targetPostId != null) return
+
+        targetPostId = supporting.json?.let(::firstSupportedPostId)
+        report.appendLine("  target-post=${if (targetPostId == null) "none" else "first-supported"}")
+    }
+
+    private suspend fun checkTargetPost() {
+        val postId = targetPostId
         if (postId == null) {
-            report.appendLine("post.info: skipped (no supported post)")
+            report.appendLine("post.info: skipped (no target post)")
             return
         }
 
         val detail = api(HttpMethod.Get, "post.info?postId=$postId", label = "post.info")
-        val imageUrl = detail.json?.let(::findFirstImageUrl)
+
+        if (targetImageUrl == null) targetImageUrl = detail.json?.let(::findFirstImageUrl)
+    }
+
+    private suspend fun checkTargetImage() {
+        val imageUrl = targetImageUrl
         if (imageUrl == null) {
-            report.appendLine("image: skipped (no image url)")
+            report.appendLine("image: skipped (no image url yet)")
             return
         }
 
-        val image = request(HttpMethod.Get, imageUrl)
+        val image = request(HttpMethod.Get, imageUrl, isBinary = true)
         report.appendLine("GET image ${scrubUrl(imageUrl)} -> ${image.status}, type=${image.contentType}, bytes=${image.byteCount}")
+        if (image.status !in 200..299) report.appendLine("  body=${redactForDiagnostic(image.body)}")
+    }
+
+    // 試し直すのは副作用のない取得処理だけ。アプリの通常の通信で試し、診断の通信との違いを判別できるようにする。
+    private suspend fun retryFailure() {
+        val target = failure?.target
+        if (target == null) {
+            report.appendLine("retry: skipped (no retryable failure)")
+            return
+        }
+
+        try {
+            when (target) {
+                DiagnosticTarget.HomePosts -> fanboxRepository.getHomePostsInBackground(null)
+                DiagnosticTarget.SupportedPosts -> fanboxRepository.getSupportedPosts(null, 1)
+                is DiagnosticTarget.PostDetail -> fanboxRepository.getPostDetail(PostId(target.postId))
+            }
+            report.appendLine("retry ${failure.endpoint} (app client) -> success")
+        } catch (exception: CancellationException) {
+            throw exception
+        } catch (exception: FanboxException) {
+            val root = exception.rawBody?.let { runCatching { Json.parseToJsonElement(it) as? JsonObject }.getOrNull() }
+            val errorCode = root?.let(::errorCodeOf)
+
+            report.appendLine(
+                "retry ${failure.endpoint} (app client) -> ${exception::class.simpleName}, status=${exception.statusCode}, " +
+                    "error=${safeCode(errorCode)}",
+            )
+            noticePop(exception.statusCode, errorCode, root?.let(::redirectToOf))
+        }
     }
 
     private suspend fun tryPop() {
@@ -201,7 +276,7 @@ private class PopProbeSession(
 
         val requirement = popRequirement
         if (requirement == null) {
-            report.appendLine("skipped: PoP was not required")
+            report.appendLine("skipped: PoP was not required by the current requests")
             return
         }
 
@@ -214,23 +289,28 @@ private class PopProbeSession(
             ?.decodeURLQueryComponent() ?: "https://www.fanbox.cc/"
 
         report.appendLine(
-            "key=${if (stored.isCreated) "created" else "reused"}, registered-before=$wasRegistered, " +
-                "prefers-verify=$prefersVerify, return-to=${scrubUrl(returnTo)}",
+            "required-by=${requirement.source}, error=${safeCode(requirement.errorCode)}, mode=${safeCode(requirement.mode)}, " +
+                "key=${if (stored.isCreated) "created" else "reused"}, can-verify=$canVerify, return-to=${scrubUrl(returnTo)}",
         )
 
         val first = if (prefersVerify && canVerify) PopStep.Verify else PopStep.Register
-        val isFirstSucceeded = submitPop(first, stored.key, returnTo)
+        val firstOutcome = submitPop(first, stored.key, returnTo)
+        report.appendLine("${first.path}: $firstOutcome")
 
-        // 1 回で判別できるよう、最初の手順が失敗したらもう一方も試し、サーバーがどちらを受け付けるかを記録する。
-        if (!isFirstSucceeded) submitPop(first.other(), stored.key, returnTo)
+        // サーバーが手順そのものを拒否した場合だけ、もう一方も試してどちらを受け付けるかを記録する。
+        // challenge を取得できない場合やサーバーの一時的な失敗では、別の鍵の操作へ進まない。
+        if (firstOutcome is PopOutcome.Rejected && firstOutcome.status in 400..499) {
+            val second = first.other()
+            report.appendLine("${second.path}: ${submitPop(second, stored.key, returnTo)}")
+        }
     }
 
     private suspend fun submitPop(
         step: PopStep,
         key: PopProbeKey,
         returnTo: String,
-    ): Boolean {
-        val challenge = createChallenge() ?: return false
+    ): PopOutcome {
+        val challenge = createChallenge() ?: return PopOutcome.ChallengeFailed
 
         // WebCrypto に合わせ、challenge の各文字のコードを 1 バイトとして署名する。
         val message = ByteArray(challenge.length) { index -> challenge[index].code.toByte() }
@@ -238,58 +318,35 @@ private class PopProbeSession(
         val body = buildPopBody(step, key, signature, returnTo)
 
         val response = api(HttpMethod.Post, step.path, body = body.toString())
-        val isSucceeded = response.status in 200..299
 
-        if (isSucceeded && step == PopStep.Register) diagnosticDataStore.setPopKeyRegistered(true)
+        if (response.status !in 200..299) return PopOutcome.Rejected(response.status)
+        if (step == PopStep.Register) diagnosticDataStore.setPopKeyRegistered(true)
 
-        return isSucceeded
+        return PopOutcome.Accepted
     }
 
-    // Web 版は本文なしで送る。ヘッダーの付け方が違って拒否される場合に備え、失敗したら JSON の空 object でも試す。
+    // Web 版は本文なしで送る。ヘッダーの付け方が違って拒否される場合に備え、4xx なら JSON の空 object でも試す。
     private suspend fun createChallenge(): String? {
         val withoutBody = api(HttpMethod.Post, "pop.createChallenge", label = "pop.createChallenge (no body)")
-        val response = if (withoutBody.status in 200..299) {
-            withoutBody
-        } else {
+        val response = if (withoutBody.status in 400..499) {
             api(
                 method = HttpMethod.Post,
                 path = "pop.createChallenge",
                 label = "pop.createChallenge ({})",
                 body = "{}",
             )
+        } else {
+            withoutBody
         }
 
-        val challenge = (response.json?.get("body") as? JsonObject)
-            ?.get("challenge")
-            ?.let { runCatching { it.jsonPrimitive.content }.getOrNull() }
+        val challenge = ((response.json?.get("body") as? JsonObject)?.get("challenge") as? JsonPrimitive)
+            ?.takeIf { it.isString }
+            ?.content
         val isAscii = challenge?.all { char -> char.code < 128 }
 
-        report.appendLine("challenge=${if (challenge == null) "missing" else "length ${challenge.length}, ascii=$isAscii"}")
+        report.appendLine("  challenge=${if (challenge == null) "missing" else "length ${challenge.length}, ascii=$isAscii"}")
 
         return challenge
-    }
-
-    private suspend fun retryLastFailure() {
-        report.appendLine("[retry]")
-
-        val failure = failureRecorder.lastFailure
-        if (failure == null) {
-            report.appendLine("skipped: no failure recorded")
-            return
-        }
-
-        try {
-            failure.retry()
-            report.appendLine("${failure.endpoint} -> success")
-        } catch (exception: CancellationException) {
-            throw exception
-        } catch (exception: FanboxException) {
-            val root = exception.rawBody?.let { runCatching { Json.parseToJsonElement(it) as? JsonObject }.getOrNull() }
-            report.appendLine(
-                "${failure.endpoint} -> ${exception::class.simpleName}, status=${exception.statusCode}, " +
-                    "error=${safeCode(root?.let(::errorCodeOf))}",
-            )
-        }
     }
 
     private suspend fun api(
@@ -298,15 +355,16 @@ private class PopProbeSession(
         label: String = path.substringBefore('?'),
         body: String? = null,
     ): ProbeResponse {
-        val response = request(method, "https://api.fanbox.cc/$path", body)
+        val response = request(method, "https://api.fanbox.cc/$path", body = body)
+        val isPopCall = path.startsWith("pop.")
         val isSuccess = response.status in 200..299
-        val shown = redactForDiagnostic(response.body, maxDepth = if (isSuccess) 2 else 5)
 
-        report.appendLine("${method.value} $label -> ${response.status} $shown")
-        if (response.setCookies.isNotEmpty()) report.appendLine("  set-cookie=${response.setCookies}")
+        // 成功した取得処理は status だけを出し、投稿や利用者の情報を含む応答の構造を出さない。
+        val shown = if (isSuccess && !isPopCall) "" else " ${redactForDiagnostic(response.body)}"
+        report.appendLine("${method.value} $label -> ${response.status}$shown")
         if (!isSuccess) report.appendLine("  headers=${response.headerNames}")
 
-        noticePop(response.status, response.json?.let(::errorCodeOf), response.json?.let(::redirectToOf))
+        noticePop(response.status, response.json?.let(::errorCodeOf), response.json?.let(::redirectToOf), source = label)
 
         return response
     }
@@ -315,6 +373,7 @@ private class PopProbeSession(
         method: HttpMethod,
         url: String,
         body: String? = null,
+        isBinary: Boolean = false,
     ): ProbeResponse {
         val response: HttpResponse = client.request(url) {
             this.method = method
@@ -327,18 +386,23 @@ private class PopProbeSession(
         }
 
         val bytes = response.readRawBytes()
-        val text = bytes.decodeToString()
+        val contentType = response.headers["content-type"]?.substringBefore(';')
+        val isText = !isBinary || contentType?.startsWith("image/") != true
+        val text = if (isText) bytes.decodeToString() else ""
+        val now = Clock.System.now().toEpochMilliseconds()
+        val setCookies = response.headers
+            .getAll("set-cookie")
+            .orEmpty()
+            .map { describeSetCookie(it, now) }
+
+        if (setCookies.isNotEmpty()) report.appendLine("  set-cookie(${scrubUrl(url).substringBefore('?')})=$setCookies")
 
         return ProbeResponse(
             status = response.status.value,
             body = text,
             byteCount = bytes.size,
             json = runCatching { Json.parseToJsonElement(text) as? JsonObject }.getOrNull(),
-            contentType = response.headers["content-type"]?.substringBefore(';'),
-            setCookies = response.headers
-                .getAll("set-cookie")
-                .orEmpty()
-                .map(::describeSetCookie),
+            contentType = contentType,
             headerNames = response.headers
                 .names()
                 .map { it.lowercase() }
@@ -350,12 +414,14 @@ private class PopProbeSession(
         status: Int?,
         errorCode: String?,
         redirectTo: String?,
+        source: String = "retry",
     ) {
         val isPopError = status == 403 && errorCode?.startsWith("pop_") == true
 
         if (!isPopError || popRequirement != null) return
 
         popRequirement = PopRequirement(
+            source = source,
             errorCode = errorCode,
             redirectTo = redirectTo,
             mode = redirectTo?.let { queryValueOf(it, "mode") },
@@ -363,6 +429,7 @@ private class PopProbeSession(
     }
 
     private class PopRequirement(
+        val source: String,
         val errorCode: String?,
         val redirectTo: String?,
         val mode: String?,
@@ -374,7 +441,6 @@ private class PopProbeSession(
         val byteCount: Int,
         val json: JsonObject?,
         val contentType: String?,
-        val setCookies: List<String>,
         val headerNames: List<String>,
     )
 
@@ -392,6 +458,15 @@ private enum class PopStep(val path: String) {
     ;
 
     fun other(): PopStep = if (this == Register) Verify else Register
+}
+
+/** PoP の手順の結果。 */
+private sealed interface PopOutcome {
+    data object ChallengeFailed : PopOutcome
+
+    data object Accepted : PopOutcome
+
+    data class Rejected(val status: Int) : PopOutcome
 }
 
 private fun buildPopBody(
@@ -414,34 +489,65 @@ private fun buildPopBody(
     put("returnTo", returnTo)
 }
 
-private fun errorCodeOf(root: JsonObject): String? = runCatching { root["error"]?.jsonPrimitive?.content }.getOrNull()
-
-private fun redirectToOf(root: JsonObject): String? = runCatching {
-    (root["body"] as? JsonObject)?.get("redirectTo")?.jsonPrimitive?.content
-}.getOrNull()
-
-private fun firstSupportedPostId(root: JsonObject): String? = runCatching {
+private fun firstSupportedPostId(root: JsonObject): String? {
     val items = (root["body"] as? JsonObject)?.get("items") as? JsonArray
-    (items?.firstOrNull() as? JsonObject)?.get("id")?.jsonPrimitive?.content
-}.getOrNull()
+    val first = items?.firstOrNull() as? JsonObject
+
+    return (first?.get("id") as? JsonPrimitive)?.content
+}
+
+/**
+ * www.fanbox.cc のトップの HTML から、ログインの状態を `logged-in` / `guest` / `unknown` で返す。
+ *
+ * metadata は `meta[name=metadata]` の content に HTML の実体参照で埋め込まれているため、戻してから読む。
+ */
+internal fun loginStateOf(html: String): String {
+    val content = Regex("<meta[^>]*name=\"metadata\"[^>]*content=(['\"])(.*?)\\1", RegexOption.DOT_MATCHES_ALL)
+        .find(html)
+        ?.groupValues
+        ?.get(2)
+        ?.replace("&quot;", "\"")
+        ?.replace("&amp;", "&") ?: return "unknown"
+
+    return when {
+        Regex("\"userId\"\\s*:\\s*\"\\d+\"").containsMatchIn(content) -> "logged-in"
+        Regex("\"userId\"\\s*:\\s*null").containsMatchIn(content) -> "guest"
+        else -> "unknown"
+    }
+}
 
 /** コードの形をした値だけをそのまま返し、それ以外は長さだけにする。 */
 internal fun safeCode(value: String?): String? = when {
     value == null -> null
-    Regex("^[a-z][a-z0-9_.-]{0,63}$").matches(value) -> value
+    value.length <= 64 && Regex("^[a-z]+(?:[_.-][a-z]+)*$").matches(value) -> value
     else -> "<other:${value.length}>"
 }
 
+/**
+ * 診断の出力を GitHub のコメントに貼れる長さに収める。
+ *
+ * 1 行は [MAX_LINE_LENGTH] 文字、全体は [MAX_REPORT_LENGTH] 文字までにする。
+ */
+internal fun limitReport(report: String): String {
+    val lines = report
+        .lineSequence()
+        .map { line -> if (line.length <= MAX_LINE_LENGTH) line else line.take(MAX_LINE_LENGTH) + "…" }
+        .joinToString("\n")
+
+    return if (lines.length <= MAX_REPORT_LENGTH) lines else lines.take(MAX_REPORT_LENGTH) + "\n… (truncated)"
+}
+
+private const val MAX_LINE_LENGTH = 1_200
+private const val MAX_REPORT_LENGTH = 30_000
+
 /** post.info の応答から、最初の画像のサムネイルの URL を探す。 */
-internal fun findFirstImageUrl(root: JsonObject): String? = runCatching {
+internal fun findFirstImageUrl(root: JsonObject): String? {
     val post = (root["body"] as? JsonObject)?.get("post") as? JsonObject
     val body = post?.get("body") as? JsonObject
     val images = (body?.get("images") as? JsonArray)?.mapNotNull { it as? JsonObject }
         ?: (body?.get("imageMap") as? JsonObject)?.values?.mapNotNull { it as? JsonObject }
+    val image = images?.firstOrNull()
+    val url = (image?.get("thumbnailUrl") ?: image?.get("originalUrl")) as? JsonPrimitive
 
-    images
-        ?.firstOrNull()
-        ?.let { it["thumbnailUrl"] ?: it["originalUrl"] }
-        ?.jsonPrimitive
-        ?.content
-}.getOrNull()
+    return url?.takeIf { it.isString }?.content
+}

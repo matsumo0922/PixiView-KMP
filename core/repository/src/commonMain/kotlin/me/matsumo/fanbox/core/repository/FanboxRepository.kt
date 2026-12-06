@@ -68,6 +68,7 @@ import me.matsumo.fanbox.core.model.fanbox.PostId
 import me.matsumo.fanbox.core.model.fanbox.Tag
 import me.matsumo.fanbox.core.model.fanbox.UserId
 import me.matsumo.fanbox.core.model.toLoginState
+import me.matsumo.fanbox.core.repository.diagnostic.DiagnosticTarget
 import me.matsumo.fanbox.core.repository.diagnostic.FanboxFailureRecorder
 import me.matsumo.fanbox.core.repository.mapper.toBell
 import me.matsumo.fanbox.core.repository.mapper.toComment
@@ -535,10 +536,13 @@ class FanboxRepositoryImpl(
      * [logout] とセッション設定系は包まない。ログアウト中の 401 で [logoutTrigger] と二重に通知したり、
      * セッションを設定する処理を認証済み API として扱ったりしないため。
      */
-    private suspend fun <T> withSessionCheck(block: suspend () -> T): T = try {
+    private suspend fun <T> withSessionCheck(
+        diagnosticTarget: DiagnosticTarget? = null,
+        block: suspend () -> T,
+    ): T = try {
         block()
     } catch (exception: FanboxException) {
-        failureRecorder.record(exception) { block() }
+        failureRecorder.record(exception, diagnosticTarget)
         if (exception is FanboxException.Unauthorized) _sessionInvalidatedTrigger.send(Random.nextLong())
         throw exception
     }
@@ -547,7 +551,7 @@ class FanboxRepositoryImpl(
         fanbox.getMetadata().toMetaData()
     }
 
-    override suspend fun getHomePosts(cursor: Cursor?, loadSize: Int): PageCursorInfo<Post> = withSessionCheck {
+    override suspend fun getHomePosts(cursor: Cursor?, loadSize: Int): PageCursorInfo<Post> = withSessionCheck(DiagnosticTarget.HomePosts) {
         fetchHomePosts(cursor)
     }
 
@@ -557,7 +561,7 @@ class FanboxRepositoryImpl(
         .getHomePosts(cursor?.toFanboxCursor(), ::recordSchemaMismatch)
         .toPageCursorInfo { it.toPost() }
 
-    override suspend fun getSupportedPosts(cursor: Cursor?, loadSize: Int): PageCursorInfo<Post> = withSessionCheck {
+    override suspend fun getSupportedPosts(cursor: Cursor?, loadSize: Int): PageCursorInfo<Post> = withSessionCheck(DiagnosticTarget.SupportedPosts) {
         fanbox.getSupportedPosts(cursor?.toFanboxCursor(), ::recordSchemaMismatch).toPageCursorInfo { it.toPost() }
     }
 
@@ -597,7 +601,7 @@ class FanboxRepositoryImpl(
         fanbox.searchTags(query).map { it.toTag() }
     }
 
-    override suspend fun getPostDetail(postId: PostId): PostDetail = withSessionCheck {
+    override suspend fun getPostDetail(postId: PostId): PostDetail = withSessionCheck(DiagnosticTarget.PostDetail(postId.value)) {
         fanbox.getPostDetail(postId.toFanboxPostId()).toPostDetail()
     }
 
@@ -809,7 +813,7 @@ class FanboxRepositoryImpl(
         recordFollowState(creatorUserId, isFollowed)
 
         try {
-            withSessionCheck(request)
+            withSessionCheck(block = request)
         } catch (exception: Throwable) {
             _followStates.update { states -> previous?.let { states + (creatorUserId to it) } ?: (states - creatorUserId) }
             throw exception

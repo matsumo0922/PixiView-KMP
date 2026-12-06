@@ -1,5 +1,7 @@
 package me.matsumo.fanbox.core.repository.diagnostic
 
+import io.ktor.http.Cookie
+import io.ktor.http.Url
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import java.math.BigInteger
@@ -63,15 +65,17 @@ class PopProbeFormatTest {
     // 投稿 ID などの数値、自由記述の文字列、画像 ID を key にした map は値を出さない。
     @Test
     fun redactForDiagnosticHidesIdentifiersAndFreeText() {
-        val body = """{"id":12345,"message":"post 12345 is restricted","expiresIn":3600,"isRestricted":true,"imageMap":{"86dm2s8wtyK3UZWKAgC5WyyO":{"width":800}}}"""
+        val body = """{"id":12345,"imageId":123456,"message":"post 12345 is restricted","expiresIn":3600,"isRestricted":true,"imageMap":{"86dm2s8wtyK3UZWKAgC5WyyO":{"width":800}},"error":"tina1213"}"""
 
         val redacted = redactForDiagnostic(body)
 
         assertEquals(
-            expected = "{id:<num>, message:<str:24>, expiresIn:3600, isRestricted:true, imageMap:{<key>:{width:<num>}}}",
+            expected = "{id:<num>, imageId:<num>, message:<str:24>, expiresIn:3600, isRestricted:true, imageMap:{<key>:{width:<num>}}, error:<str:8>}",
             actual = redacted,
         )
         assertFalse("12345" in redacted)
+        assertFalse("123456" in redacted)
+        assertFalse("tina1213" in redacted)
         assertFalse("86dm2s8wtyK3UZWKAgC5WyyO" in redacted)
     }
 
@@ -88,27 +92,68 @@ class PopProbeFormatTest {
             actual = scrubUrl("https://someone.fanbox.cc/posts/12345?mode=verify&return_to=https%3A%2F%2Fwww.fanbox.cc%2F#token=secret"),
         )
         assertEquals("https://<host>/<seg>?<name>", scrubUrl("https://example.com/AbC123?X-Token=1"))
-        assertEquals("https://www.fanbox.cc/pop", scrubUrl("https://www.fanbox.cc/pop"))
+        assertEquals("https://www.fanbox.cc/<seg>/posts", scrubUrl("https://www.fanbox.cc/lambda/posts"))
+        assertEquals("https://www.fanbox.cc/pop?mode", scrubUrl("https://www.fanbox.cc/pop?mode=v2x"))
     }
 
     @Test
     fun queryValueOfReturnsRawValue() {
-        assertEquals("https%3A%2F%2Fwww.fanbox.cc%2F", queryValueOf("https://www.fanbox.cc/pop?return_to=https%3A%2F%2Fwww.fanbox.cc%2F", "return_to"))
+        assertEquals(
+            expected = "https%3A%2F%2Fwww.fanbox.cc%2F",
+            actual = queryValueOf("https://www.fanbox.cc/pop?return_to=https%3A%2F%2Fwww.fanbox.cc%2F", "return_to"),
+        )
         assertNull(queryValueOf("https://www.fanbox.cc/pop", "mode"))
     }
 
     @Test
-    fun describeSetCookieOmitsValue() {
-        val described = describeSetCookie("pop_verified=abcdef; Max-Age=86400; Domain=.fanbox.cc; Path=/; Secure; HttpOnly; SameSite=Lax")
+    fun describeSetCookieOmitsValueAndIdentifiers() {
+        val described = describeSetCookie(
+            header = "pop_verified=abcdef; Max-Age=86400; Domain=.fanbox.cc; Path=/posts/123456; Secure; HttpOnly; SameSite=Lax",
+            nowEpochMilliseconds = 0,
+        )
 
-        assertEquals("pop_verified(set, maxAge=86400, domain=.fanbox.cc, path=/, secure, httpOnly, sameSite=Lax)", described)
+        assertEquals("pop_verified(set, maxAge=86400s, domain=fanbox.cc, path=limited, secure, httpOnly, sameSite=Lax)", described)
         assertFalse("abcdef" in described)
+        assertFalse("123456" in described)
+    }
+
+    @Test
+    fun isAcceptableRejectsUnrelatedDomains() {
+        val api = Url("https://api.fanbox.cc/post.info")
+
+        assertTrue(isAcceptable(api, Cookie(name = "a", value = "1", domain = ".fanbox.cc")))
+        assertTrue(isAcceptable(api, Cookie(name = "a", value = "1")))
+        assertFalse(isAcceptable(api, Cookie(name = "a", value = "1", domain = "pixiv.net")))
+        assertFalse(isAcceptable(api, Cookie(name = "a", value = "1", domain = "www.fanbox.cc")))
+        assertFalse(isAcceptable(Url("https://example.com/"), Cookie(name = "a", value = "1")))
+    }
+
+    // fankt の認証済みの HTML と同じく、metadata は実体参照で埋め込まれている。
+    @Test
+    fun loginStateOfReadsEscapedMetadata() {
+        val loggedIn = """<meta name="metadata" content='{&quot;context&quot;:{&quot;user&quot;:{&quot;userId&quot;:&quot;123&quot;}}}'>"""
+        val guest = """<meta name="metadata" content='{&quot;context&quot;:{&quot;user&quot;:{&quot;userId&quot;:null}}}'>"""
+
+        assertEquals("logged-in", loginStateOf(loggedIn))
+        assertEquals("guest", loginStateOf(guest))
+        assertEquals("unknown", loginStateOf("<html>error</html>"))
+    }
+
+    @Test
+    fun limitReportCapsLinesAndTotal() {
+        val longLine = "x".repeat(2_000)
+        val limited = limitReport((1..40).joinToString("\n") { longLine })
+
+        assertTrue(limited.lines().first().length <= 1_201)
+        assertTrue(limited.length <= 30_000 + "\n… (truncated)".length)
+        assertTrue(limited.endsWith("… (truncated)"))
     }
 
     @Test
     fun safeCodeKeepsOnlyCodeShapedValues() {
         assertEquals("pop_signature_required", safeCode("pop_signature_required"))
         assertEquals("<other:12>", safeCode("Free text 1!"))
+        assertEquals("<other:8>", safeCode("tina1213"))
         assertNull(safeCode(null))
     }
 

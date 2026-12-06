@@ -28,6 +28,9 @@ class DiagnosticCookieStorage(private val storage: FanboxCookieStorage) : Cookie
     }
 
     override suspend fun addCookie(requestUrl: Url, cookie: Cookie) {
+        // 応答元が設定できない Domain の Cookie は、既存の Cookie に作用させない。
+        if (!isAcceptable(requestUrl, cookie)) return
+
         val now = Clock.System.now().toEpochMilliseconds()
         val record = cookie.toRecord(requestUrl, now)
 
@@ -49,34 +52,69 @@ class DiagnosticCookieStorage(private val storage: FanboxCookieStorage) : Cookie
 }
 
 /**
+ * 応答元のホストが [cookie] を設定できるかを返す。
+ *
+ * FANBOX のホストからの Cookie だけを受け付け、Domain 属性は応答元のホストを含む FANBOX のドメインに限る。
+ */
+fun isAcceptable(requestUrl: Url, cookie: Cookie): Boolean {
+    val host = requestUrl.host.lowercase()
+    val isFanboxHost = host == "fanbox.cc" || host.endsWith(".fanbox.cc")
+
+    if (!isFanboxHost) return false
+
+    val domain = cookie.domain?.trimStart('.')?.lowercase() ?: return true
+    val isFanboxDomain = domain == "fanbox.cc" || domain.endsWith(".fanbox.cc")
+
+    return isFanboxDomain && (host == domain || host.endsWith(".$domain"))
+}
+
+/**
  * Set-Cookie を、値を含めずに属性だけで表す。
  *
  * PoP の確認済みの状態が Cookie で保たれるのか、期限がどれくらいかを判別するために使う。
+ * Domain と Path は区分だけにし、期限は [nowEpochMilliseconds] からの秒数で表す。
  */
-fun describeSetCookie(header: String): String {
-    val cookie = runCatching { parseServerSetCookieHeader(header) }.getOrNull() ?: return "<unparsable:${header.length}>"
-    val lifetime = when {
-        cookie.maxAge != null -> "maxAge=${cookie.maxAge}"
-        cookie.expires != null -> "expires=${cookie.expires?.toHttpDateOrNull()}"
-        else -> "session"
-    }
-    val isDeletion = cookie.value.isEmpty() || cookie.maxAge == 0
+fun describeSetCookie(header: String, nowEpochMilliseconds: Long): String {
+    val cookie = runCatching { parseServerSetCookieHeader(header) }.getOrNull() ?: return "<unparsable>"
+    val expiresAt = cookie.expires?.timestamp
+    val isExpired = expiresAt != null && expiresAt <= nowEpochMilliseconds
+    val isDeletion = cookie.value.isEmpty() || cookie.maxAge == 0 || isExpired
+    val name = if (Regex("^[A-Za-z_][A-Za-z0-9_-]{0,40}$").matches(cookie.name)) cookie.name else "<name>"
+    val path = if (cookie.path.isNullOrEmpty() || cookie.path == "/") "path=root" else "path=limited"
+    val flags = listOfNotNull(
+        "secure".takeIf { cookie.secure },
+        "httpOnly".takeIf { cookie.httpOnly },
+        cookie.extensions["SameSite"]?.let { "sameSite=$it" },
+    )
+    val attributes = listOf(
+        if (isDeletion) "delete" else "set",
+        lifetimeOf(cookie.maxAge, expiresAt, nowEpochMilliseconds),
+        domainCategoryOf(cookie.domain),
+        path,
+    ) + flags
 
-    return buildString {
-        append(cookie.name)
-        append("(")
-        append(if (isDeletion) "delete" else "set")
-        append(", $lifetime")
-        append(", domain=${cookie.domain ?: "host-only"}")
-        append(", path=${cookie.path ?: "-"}")
-        if (cookie.secure) append(", secure")
-        if (cookie.httpOnly) append(", httpOnly")
-        cookie.extensions["SameSite"]?.let { append(", sameSite=$it") }
-        append(")")
-    }
+    return "$name(${attributes.joinToString(", ")})"
 }
 
-private fun GMTDate.toHttpDateOrNull(): String = "$year-${(month.ordinal + 1).toString().padStart(2, '0')}-${dayOfMonth.toString().padStart(2, '0')}"
+private fun lifetimeOf(
+    maxAge: Int?,
+    expiresAt: Long?,
+    nowEpochMilliseconds: Long,
+): String = when {
+    maxAge != null -> "maxAge=${maxAge}s"
+    expiresAt != null -> "expiresIn=${(expiresAt - nowEpochMilliseconds) / 1_000}s"
+    else -> "session"
+}
+
+private fun domainCategoryOf(domain: String?): String {
+    val value = domain?.trimStart('.')?.lowercase() ?: return "host-only"
+
+    return when {
+        value == "fanbox.cc" -> "domain=fanbox.cc"
+        value.endsWith(".fanbox.cc") -> "domain=subdomain"
+        else -> "domain=other"
+    }
+}
 
 private fun FanboxCookieRecord.isExpired(now: Long): Boolean = expiresAtEpochMilliseconds?.let { it <= now } == true
 

@@ -11,13 +11,33 @@ import kotlin.io.encoding.Base64
 private const val ECDSA_P256_COMPONENT_SIZE = 32
 
 // 診断結果は利用者が公開の Issue に貼るため、値を出すものを許可リストで決める。
-private val SAFE_KEY = Regex("^[A-Za-z_]{1,32}$")
-private val CODE_VALUE = Regex("^[a-z][a-z0-9_.-]{0,63}$")
+// key は API の項目名の形（camelCase か snake_case の英字だけ）に限る。ID を key にした map を伏せるため。
+private val SAFE_KEY = Regex("^(?:[a-z]+(?:[A-Z][a-z]*)*|[a-z]+(?:_[a-z]+)*)$")
+private const val MAX_KEY_LENGTH = 32
+
+// コード値は数字を含まない英小文字の語に限る。数字を含む ID やクリエイター ID を出さないため。
+private val CODE_VALUE = Regex("^[a-z]+(?:[_.-][a-z]+)*$")
 private val DATETIME_VALUE = Regex("^\\d{4}-\\d{2}-\\d{2}[T ]\\d{2}:\\d{2}(:\\d{2})?([.,]\\d+)?(Z|[+-]\\d{2}:?\\d{2})?$")
 private val CODE_KEYS = setOf("error", "mode", "type", "status", "result", "reason", "kty", "crv")
 private val URL_KEYS = setOf("redirectTo", "returnTo", "url", "redirectUrl")
-private val NUMBER_KEY = Regex("(?i).*(expire|ttl|age|interval|duration|status|code|version).*")
-private val PATH_SEGMENT = Regex("^[a-z][a-z_.-]{0,31}$")
+private val NUMBER_KEYS = setOf(
+    "status",
+    "statusCode",
+    "code",
+    "expiresIn",
+    "expires_in",
+    "expiresAt",
+    "maxAge",
+    "ttl",
+    "interval",
+    "retryAfter",
+    "version",
+)
+private val PATH_SEGMENTS = setOf(
+    "pop", "login", "logout", "auth", "oauth", "authorize", "callback", "verify", "register", "challenge",
+    "start", "redirect", "signup", "account", "images", "post", "posts", "files", "w", "creators",
+    "supporting", "following", "plans", "home", "notifications", "messages", "settings", "manage",
+)
 private val QUERY_NAME = Regex("^[a-z_]{1,32}$")
 private val KNOWN_HOSTS = setOf(
     "www.fanbox.cc",
@@ -25,6 +45,7 @@ private val KNOWN_HOSTS = setOf(
     "downloads.fanbox.cc",
     "fanbox.cc",
     "accounts.pixiv.net",
+    "oauth.secure.pixiv.net",
     "www.pixiv.net",
 )
 
@@ -72,10 +93,10 @@ private fun ByteArray.toFixedSize(): ByteArray {
  * FANBOX の応答を、公開の場に貼っても安全な形に変換する。
  *
  * JSON の object か array なら構造を残し、次のものだけ値を出す。それ以外は種類と長さだけにする。
- * - [CODE_KEYS] の key の、英小文字で始まる短いコード値
+ * - [CODE_KEYS] の key の、数字を含まない英小文字のコード値
  * - 日時の形をした文字列
  * - [URL_KEYS] の key の URL（[scrubUrl] で識別子を伏せる）
- * - [NUMBER_KEY] に当たる key の数値と、真偽値
+ * - [NUMBER_KEYS] の key の数値と、真偽値
  *
  * key も [SAFE_KEY] に当たらないもの（画像 ID を key にした map など）は伏せる。JSON でない応答は長さだけを返す。
  */
@@ -105,7 +126,7 @@ private fun redactPrimitive(primitive: JsonPrimitive, key: String?): String {
 
     if (!primitive.isString) return redactNonString(content, key)
 
-    val isCode = key in CODE_KEYS && CODE_VALUE.matches(content)
+    val isCode = key in CODE_KEYS && content.length <= 64 && CODE_VALUE.matches(content)
 
     return when {
         key in URL_KEYS -> "\"${scrubUrl(content)}\""
@@ -117,7 +138,7 @@ private fun redactPrimitive(primitive: JsonPrimitive, key: String?): String {
 
 private fun redactNonString(content: String, key: String?): String {
     val isBoolean = content == "true" || content == "false"
-    val isSafeNumber = key != null && NUMBER_KEY.matches(key)
+    val isSafeNumber = key in NUMBER_KEYS
 
     return if (isBoolean || isSafeNumber) content else "<num>"
 }
@@ -141,7 +162,7 @@ private fun redactObject(
     if (depth >= maxDepth) return "{…${obj.size}}"
 
     return obj.entries.joinToString(prefix = "{", postfix = "}") { (key, value) ->
-        val shownKey = if (SAFE_KEY.matches(key)) key else "<key>"
+        val shownKey = if (key.length <= MAX_KEY_LENGTH && SAFE_KEY.matches(key)) key else "<key>"
         "$shownKey:${redact(value, key, depth + 1, maxDepth)}"
     }
 }
@@ -149,7 +170,7 @@ private fun redactObject(
 /**
  * URL から利用者やクリエイター、投稿を特定できる部分を伏せる。
  *
- * 既知のホスト以外とクリエイターのサブドメインは伏せ、パスは英小文字の語だけを残す。
+ * 既知のホスト以外とクリエイターのサブドメインは伏せ、パスは [PATH_SEGMENTS] の語だけを残す。
  * query は名前だけを残し、値は `mode` の英小文字の値だけを残す。fragment は捨てる。
  */
 fun scrubUrl(url: String): String {
@@ -173,7 +194,7 @@ fun scrubUrl(url: String): String {
 
     val shownPath = path
         .split('/')
-        .joinToString("/") { segment -> if (segment.isEmpty() || PATH_SEGMENT.matches(segment)) segment else "<seg>" }
+        .joinToString("/") { segment -> if (segment.isEmpty() || segment in PATH_SEGMENTS) segment else "<seg>" }
 
     val shownQuery = query
         .split('&')
@@ -192,7 +213,7 @@ private fun scrubQueryParameter(parameter: String): String {
 
     if (!QUERY_NAME.matches(name)) return "<name>"
 
-    val isSafeMode = name == "mode" && CODE_VALUE.matches(value)
+    val isSafeMode = name == "mode" && value.length <= 32 && CODE_VALUE.matches(value)
 
     return if (isSafeMode) "$name=$value" else name
 }
