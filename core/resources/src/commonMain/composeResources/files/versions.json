@@ -278,5 +278,12 @@
     "date": "2026/12/06",
     "logJp": "・新規ユーザー向けの初月割引のオファーに対応\n・一部のエラーメッセージが英語のまま表示される問題の修正\n・広告の表示の調整",
     "logEn": "・Added a first-month discount offer for new users.\n・Fixed an issue where some error messages were shown in English.\n・Adjusted how ads are shown."
+  },
+  {
+    "versionName": "2.4.2",
+    "versionCode": 79,
+    "date": "2026/12/07",
+    "logJp": "・一部のアカウントで支援中の投稿が閲覧できない問題の修正",
+    "logEn": "・Fixed an issue where some accounts could not view posts from creators they support."
   }
 ]
