@@ -1,5 +1,6 @@
 package me.matsumo.fanbox.core.repository.pop
 
+import io.github.aakira.napier.Napier
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.alloc
@@ -19,6 +20,7 @@ import platform.CoreFoundation.CFDataGetLength
 import platform.CoreFoundation.CFDataRef
 import platform.CoreFoundation.CFDictionaryAddValue
 import platform.CoreFoundation.CFDictionaryCreateMutable
+import platform.CoreFoundation.CFErrorGetCode
 import platform.CoreFoundation.CFErrorRefVar
 import platform.CoreFoundation.CFMutableDictionaryRef
 import platform.CoreFoundation.CFNumberCreate
@@ -43,6 +45,8 @@ import platform.Security.kSecAttrAccessible
 import platform.Security.kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
 import platform.Security.kSecAttrApplicationTag
 import platform.Security.kSecAttrIsPermanent
+import platform.Security.kSecAttrKeyClass
+import platform.Security.kSecAttrKeyClassPrivate
 import platform.Security.kSecAttrKeySizeInBits
 import platform.Security.kSecAttrKeyType
 import platform.Security.kSecAttrKeyTypeECSECPrimeRandom
@@ -61,7 +65,9 @@ import platform.posix.int32_tVar
  * 端末のロックを一度解除した後は背景でも使えるよう、`AfterFirstUnlockThisDeviceOnly` にする。
  */
 @OptIn(ExperimentalForeignApi::class)
-internal class KeychainPopKeyStore(private val tag: String = "me.matsumo.fanbox.pop-key") : FanboxPopKeyStore {
+internal class KeychainPopKeyStore(
+    private val tag: String = "me.matsumo.fanbox.pop-key",
+) : FanboxPopKeyStore {
 
     override suspend fun load(): FanboxPopKey? = memScoped {
         val query = keyQuery()
@@ -79,7 +85,8 @@ internal class KeychainPopKeyStore(private val tag: String = "me.matsumo.fanbox.
     }
 
     override suspend fun create(): FanboxPopKey = memScoped {
-        delete()
+        // 消せない項目が残っていても、鍵の生成は試す。生成できなければ、その失敗が手続きの失敗として記録される。
+        runCatching { delete() }.onFailure { failure -> Napier.w(failure) { "Failed to delete the FANBOX PoP key before creating one." } }
 
         val tagData = tagData()
         val privateAttributes = mutableDictionary()
@@ -90,6 +97,8 @@ internal class KeychainPopKeyStore(private val tag: String = "me.matsumo.fanbox.
         val keySizeValue = alloc<int32_tVar>().apply { value = 256 }
         val keySize = CFNumberCreate(kCFAllocatorDefault, kCFNumberIntType, keySizeValue.ptr)
         val attributes = mutableDictionary()
+        // 秘密鍵の属性だけに置くと無視される環境があるため、最上位にも置く。
+        CFDictionaryAddValue(attributes, kSecAttrAccessible, kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly)
         CFDictionaryAddValue(attributes, kSecAttrKeyType, kSecAttrKeyTypeECSECPrimeRandom)
         CFDictionaryAddValue(attributes, kSecAttrKeySizeInBits, keySize)
         CFDictionaryAddValue(attributes, kSecPrivateKeyAttrs, privateAttributes)
@@ -99,7 +108,7 @@ internal class KeychainPopKeyStore(private val tag: String = "me.matsumo.fanbox.
         // dictionary は追加した値を retain するため、作った値は dictionary と一緒に解放する。
         listOf(attributes, privateAttributes, keySize, tagData).forEach { value -> value?.let(::CFRelease) }
 
-        KeychainPopKey(checkNotNull(key) { "SecKeyCreateRandomKey failed" })
+        KeychainPopKey(key ?: error(error.describe("SecKeyCreateRandomKey")))
     }
 
     override suspend fun delete() {
@@ -114,6 +123,7 @@ internal class KeychainPopKeyStore(private val tag: String = "me.matsumo.fanbox.
         val tagData = tagData()
         val query = mutableDictionary()
         CFDictionaryAddValue(query, kSecClass, kSecClassKey)
+        CFDictionaryAddValue(query, kSecAttrKeyClass, kSecAttrKeyClassPrivate)
         CFDictionaryAddValue(query, kSecAttrKeyType, kSecAttrKeyTypeECSECPrimeRandom)
         CFDictionaryAddValue(query, kSecAttrApplicationTag, tagData)
         tagData?.let(::CFRelease)
@@ -134,7 +144,7 @@ private class KeychainPopKey(private val privateKey: SecKeyRef) : FanboxPopKey {
         CFRelease(publicKeyRef)
 
         // P-256 の公開鍵は ANSI X9.63 の非圧縮形式（0x04 ‖ x ‖ y、65 バイト）で返る。
-        val bytes = checkNotNull(representation) { "SecKeyCopyExternalRepresentation failed" }.toByteArrayAndRelease()
+        val bytes = (representation ?: error(error.describe("SecKeyCopyExternalRepresentation"))).toByteArrayAndRelease()
         check(bytes.size == 65 && bytes[0] == 0x04.toByte()) { "Unexpected public key representation: ${bytes.size}" }
 
         FanboxPopPublicKey(x = bytes.copyOfRange(1, 33), y = bytes.copyOfRange(33, 65))
@@ -147,7 +157,7 @@ private class KeychainPopKey(private val privateKey: SecKeyRef) : FanboxPopKey {
         val signature = SecKeyCreateSignature(privateKey, kSecKeyAlgorithmECDSASignatureMessageX962SHA256, data, error.ptr)
         data?.let(::CFRelease)
 
-        checkNotNull(signature) { "SecKeyCreateSignature failed" }.toByteArrayAndRelease()
+        (signature ?: error(error.describe("SecKeyCreateSignature"))).toByteArrayAndRelease()
     }
 }
 
@@ -162,8 +172,21 @@ private fun mutableDictionary(): CFMutableDictionaryRef = checkNotNull(
 )
 
 @OptIn(ExperimentalForeignApi::class)
-private fun ByteArray.toCFData(): CFDataRef? = usePinned { pinned ->
-    CFDataCreate(kCFAllocatorDefault, pinned.addressOf(0).reinterpret(), size.convert())
+private fun ByteArray.toCFData(): CFDataRef? {
+    // 空の配列では addressOf(0) を取れない。
+    if (isEmpty()) return CFDataCreate(kCFAllocatorDefault, null, 0)
+
+    return usePinned { pinned -> CFDataCreate(kCFAllocatorDefault, pinned.addressOf(0).reinterpret(), size.convert()) }
+}
+
+/** Security の関数が返した CFError のコードを添えた失敗の説明を返し、CFError を解放する。 */
+@OptIn(ExperimentalForeignApi::class)
+private fun CFErrorRefVar.describe(function: String): String {
+    val failure = value ?: return "$function failed"
+    val code = CFErrorGetCode(failure)
+    CFRelease(failure)
+
+    return "$function failed: $code"
 }
 
 @OptIn(ExperimentalForeignApi::class)

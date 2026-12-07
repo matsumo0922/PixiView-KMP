@@ -12,6 +12,8 @@ PoP の手続きを 1 回行い、元のリクエストを再送したときの�
   - 手続きで使った鍵の状態。unused、loaded（保存済み）、created（新規）、recreated（作り直し）、unavailable（用意できなかった）
 - steps: !string 100
   - 送った pop.* の手順と HTTP status を、送った順に並べたもの。challenge:200,register:200 など。拒否の応答が PoP の種類を求めた場合は verify:403/register のように添える。応答が無い手順の status は none
+- is_csrf_refreshed: !boolean
+  - CSRF token が空だったため、手続きの前に取り直したか
 - failure: !string 32
   - 手続きを最後まで進められなかった理由。none、csrf_unavailable、challenge_missing、key_unavailable、network、timeout
 - retry_status: !integer

@@ -36,7 +36,7 @@ class PopEventReporterTest {
 
         assertEquals(
             expected = "endpoint=post.info, required=verify, key=loaded, " +
-                "steps=challenge:200,verify:403/register,challenge:200,register:200, failure=none, set_cookie=true, retry=200",
+                "steps=challenge:200,verify:403/register,challenge:200,register:200, csrf_refreshed=false, failure=none, set_cookie=true, retry=200",
             actual = attempt.summary(),
         )
     }
@@ -54,7 +54,7 @@ class PopEventReporterTest {
         )
 
         assertEquals(
-            expected = "endpoint=post.info, required=register, key=created, steps=challenge:none, failure=network, set_cookie=false, retry=none",
+            expected = "endpoint=post.info, required=register, key=created, steps=challenge:none, csrf_refreshed=true, failure=network, set_cookie=false, retry=none",
             actual = attempt.summary(),
         )
     }

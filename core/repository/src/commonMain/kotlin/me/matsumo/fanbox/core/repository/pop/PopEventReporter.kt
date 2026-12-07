@@ -34,26 +34,39 @@ internal class PopEventReporter(private val scope: CoroutineScope) {
 
         setCrashReportKey("fanbox_pop_last", summary)
 
-        // ログの送信先の設定より先に手続きが終わりうる。設定前に送ると失敗するため、設定を待ってから送る。
         scope.launch {
-            LogConfigurator.isConfigured.first { it }
-            attempt.toLog().send()
-
-            val isFirst = reportedSummariesMutex.withLock { reportedSummaries.add(summary) }
-            if (isFirst) recordException(PopAttemptException("FANBOX PoP. $summary"))
+            recordOnce(summary)
+            sendLog(attempt)
         }
+    }
+
+    private suspend fun recordOnce(summary: String) {
+        val isFirst = reportedSummariesMutex.withLock { reportedSummaries.add(summary) }
+
+        if (isFirst) recordException(PopAttemptException("FANBOX PoP. $summary"))
+    }
+
+    // ログの送信先の設定より先に手続きが終わりうる。設定前に送ると失敗するため、設定を待ってから送る。
+    private suspend fun sendLog(attempt: FanboxPopAttempt) {
+        LogConfigurator.isConfigured.first { it }
+        attempt.toLog().send()
     }
 }
 
 /** PoP の手続きの結果を、Crashlytics で同じ結果をまとめられるように記録する例外。 */
 internal class PopAttemptException(message: String) : IllegalStateException(message)
 
-/** 手続きの結果の要約。`endpoint=post.info, required=verify, key=loaded, steps=challenge:200,verify:200, failure=none, set_cookie=false, retry=200` の形にする。 */
+/**
+ * 手続きの結果の要約。
+ *
+ * `endpoint=post.info, required=verify, key=loaded, steps=challenge:200,verify:200, csrf_refreshed=false, failure=none, set_cookie=false, retry=200` の形にする。
+ */
 internal fun FanboxPopAttempt.summary(): String = listOf(
     "endpoint=$endpoint",
     "required=${requiredError.label()}",
     "key=${keyState.name.lowercase()}",
     "steps=${stepsLabel()}",
+    "csrf_refreshed=$isCsrfTokenRefreshed",
     "failure=${failure?.name?.lowercase() ?: "none"}",
     "set_cookie=$hasSetCookie",
     "retry=${retryStatusCode ?: "none"}",
@@ -64,6 +77,7 @@ private fun FanboxPopAttempt.toLog(): PopLog.Attempted = PopLog.attempted(
     required = requiredError.label(),
     keyState = keyState.name.lowercase(),
     steps = stepsLabel(),
+    isCsrfRefreshed = isCsrfTokenRefreshed,
     failure = failure?.name?.lowercase() ?: "none",
     retryStatus = retryStatusCode ?: 0,
 )

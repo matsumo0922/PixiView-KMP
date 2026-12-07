@@ -12,6 +12,7 @@ sealed interface PopLog : LogCategory {
         required: String,
         keyState: String,
         steps: String,
+        isCsrfRefreshed: Boolean,
         failure: String,
         retryStatus: Int,
     ) : PopLog {
@@ -22,6 +23,7 @@ sealed interface PopLog : LogCategory {
             put("required", required)
             put("key_state", keyState)
             put("steps", steps)
+            put("is_csrf_refreshed", isCsrfRefreshed)
             put("failure", failure)
             put("retry_status", retryStatus)
         }
@@ -34,8 +36,9 @@ sealed interface PopLog : LogCategory {
             required: String,
             keyState: String,
             steps: String,
+            isCsrfRefreshed: Boolean,
             failure: String,
             retryStatus: Int,
-        ) = Attempted(endpoint, required, keyState, steps, failure, retryStatus)
+        ) = Attempted(endpoint, required, keyState, steps, isCsrfRefreshed, failure, retryStatus)
     }
 }

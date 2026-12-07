@@ -2,6 +2,7 @@ package me.matsumo.fanbox.core.repository.pop
 
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
+import io.github.aakira.napier.Napier
 import me.matsumo.fankt.fanbox.pop.FanboxPopKey
 import me.matsumo.fankt.fanbox.pop.FanboxPopKeyStore
 import me.matsumo.fankt.fanbox.pop.FanboxPopPublicKey
@@ -13,14 +14,14 @@ import java.security.Signature
 import java.security.interfaces.ECPublicKey
 import java.security.spec.ECGenParameterSpec
 
-private const val ANDROID_KEY_STORE = "AndroidKeyStore"
-
 /**
  * FANBOX の PoP の鍵を Android Keystore に保存する。
  *
  * 秘密鍵は Keystore の外へ出さない。診断用のアプリが使う別名（`pixiview_pop_probe`）とは分け、診断の鍵と混ざらないようにする。
  */
-internal class AndroidKeystorePopKeyStore(private val alias: String = "pixiview_pop_key") : FanboxPopKeyStore {
+internal class AndroidKeystorePopKeyStore(
+    private val alias: String = "pixiview_pop_key",
+) : FanboxPopKeyStore {
 
     override suspend fun load(): FanboxPopKey? {
         val entry = keyStore().getEntry(alias, null) as? KeyStore.PrivateKeyEntry ?: return null
@@ -32,9 +33,10 @@ internal class AndroidKeystorePopKeyStore(private val alias: String = "pixiview_
     }
 
     override suspend fun create(): FanboxPopKey {
-        delete()
+        // 壊れた entry を消せなくても、同じ別名で生成すれば置き換わるため、鍵の生成は続ける。
+        runCatching { delete() }.onFailure { failure -> Napier.w(failure) { "Failed to delete the FANBOX PoP key before creating one." } }
 
-        val generator = KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_EC, ANDROID_KEY_STORE)
+        val generator = KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_EC, "AndroidKeyStore")
         val spec = KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_SIGN)
             .setAlgorithmParameterSpec(ECGenParameterSpec("secp256r1"))
             .setDigests(KeyProperties.DIGEST_SHA256)
@@ -56,7 +58,7 @@ internal class AndroidKeystorePopKeyStore(private val alias: String = "pixiview_
         if (keyStore.containsAlias(alias)) keyStore.deleteEntry(alias)
     }
 
-    private fun keyStore(): KeyStore = KeyStore.getInstance(ANDROID_KEY_STORE).apply { load(null) }
+    private fun keyStore(): KeyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
 }
 
 private class KeystorePopKey(
@@ -80,7 +82,7 @@ private class KeystorePopKey(
 }
 
 // BigInteger は符号のための 0 を先頭に付け、上位の 0 を省くため、32 バイトに揃える。
-private fun BigInteger.toFixedBytes(): ByteArray {
+internal fun BigInteger.toFixedBytes(): ByteArray {
     val bytes = toByteArray().takeLast(32).toByteArray()
 
     return ByteArray(32 - bytes.size) + bytes
