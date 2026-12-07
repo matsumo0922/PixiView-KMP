@@ -4,7 +4,9 @@ import android.content.Context
 import me.matsumo.fanbox.core.repository.DownloadPostsRepository
 import me.matsumo.fanbox.core.repository.DownloadPostsRepositoryImpl
 import me.matsumo.fanbox.core.repository.GuestCacheFactory
+import me.matsumo.fanbox.core.repository.pop.AndroidKeystorePopKeyStore
 import me.matsumo.fankt.fanbox.FanboxGuestCache
+import me.matsumo.fankt.fanbox.pop.FanboxPopKeyStore
 import org.koin.core.module.Module
 import org.koin.dsl.module
 import java.io.File
@@ -18,6 +20,8 @@ actual val repositorySubModule: Module = module {
             scope = get(),
         )
     }
+
+    single<FanboxPopKeyStore> { AndroidKeystorePopKeyStore() }
 
     // guest bundle は配信先から取得し直せるため、OS が消せる cacheDir に置く。
     single<GuestCacheFactory> {
