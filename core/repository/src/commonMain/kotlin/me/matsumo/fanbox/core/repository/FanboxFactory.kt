@@ -11,6 +11,8 @@ import me.matsumo.fankt.fanbox.FanboxGuestCache
 import me.matsumo.fankt.fanbox.FanboxGuestEvent
 import me.matsumo.fankt.fanbox.FanboxLogLevel
 import me.matsumo.fankt.fanbox.FanboxTokenStore
+import me.matsumo.fankt.fanbox.pop.FanboxPopAttempt
+import me.matsumo.fankt.fanbox.pop.FanboxPopKeyStore
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -124,6 +126,8 @@ internal fun createFanbox(
     tokenStore: FanboxTokenStore,
     guestCacheFactory: GuestCacheFactory,
     guestEventListener: (FanboxGuestEvent) -> Unit,
+    popKeyStore: FanboxPopKeyStore,
+    popEventListener: (FanboxPopAttempt) -> Unit,
     bypassesCdnCache: Boolean = false,
 ): Fanbox {
     val manifestUrl = if (bypassesCdnCache) {
@@ -141,5 +145,7 @@ internal fun createFanbox(
         ioDispatcher = ioDispatcher,
         cookieStorage = cookieStorage,
         tokenStore = tokenStore,
+        popKeyStore = popKeyStore,
+        popEventListener = popEventListener,
     )
 }

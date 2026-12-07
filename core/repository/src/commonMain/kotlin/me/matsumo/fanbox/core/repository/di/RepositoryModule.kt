@@ -47,6 +47,7 @@ val repositoryModule = module {
             cookieStorage = get(),
             guestCacheFactory = get(),
             pixiViewConfig = get(),
+            popKeyStore = get(),
         )
     }
 

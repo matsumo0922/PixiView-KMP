@@ -100,12 +100,14 @@ import me.matsumo.fanbox.core.repository.paging.HomePostsPagingSource
 import me.matsumo.fanbox.core.repository.paging.SearchCreatorsPagingSource
 import me.matsumo.fanbox.core.repository.paging.SearchPostsPagingSource
 import me.matsumo.fanbox.core.repository.paging.SupportedPostsPagingSource
+import me.matsumo.fanbox.core.repository.pop.PopEventReporter
 import me.matsumo.fankt.fanbox.Fanbox
 import me.matsumo.fankt.fanbox.FanboxCookieRecord
 import me.matsumo.fankt.fanbox.FanboxException
 import me.matsumo.fankt.fanbox.FanboxListItemSchemaMismatch
 import me.matsumo.fankt.fanbox.FanboxLogLevel
 import me.matsumo.fankt.fanbox.InMemoryFanboxTokenStore
+import me.matsumo.fankt.fanbox.pop.FanboxPopKeyStore
 import org.koin.core.component.KoinComponent
 import kotlin.random.Random
 
@@ -308,6 +310,7 @@ class FanboxRepositoryImpl(
     private val cookieStorage: MigratingFanboxCookieStorage,
     private val guestCacheFactory: GuestCacheFactory,
     private val pixiViewConfig: PixiViewConfig,
+    private val popKeyStore: FanboxPopKeyStore,
 ) : FanboxRepository,
     KoinComponent {
 
@@ -317,6 +320,7 @@ class FanboxRepositoryImpl(
     private val reportedForbidden = mutableSetOf<String>()
     private val reportedForbiddenMutex = Mutex()
     private val guestEventReporter = GuestEventReporter(scope)
+    private val popEventReporter = PopEventReporter(scope)
 
     // guest を読み込み直すときに Fanbox を作り直しても CSRF token が失われないよう、生成した Fanbox のあいだで共有する。
     private val tokenStore = InMemoryFanboxTokenStore()
@@ -391,6 +395,8 @@ class FanboxRepositoryImpl(
             tokenStore = tokenStore,
             guestCacheFactory = guestCacheFactory,
             guestEventListener = guestEventReporter::report,
+            popKeyStore = popKeyStore,
+            popEventListener = popEventReporter::report,
             bypassesCdnCache = bypassesCdnCache,
         ),
     )
@@ -410,10 +416,16 @@ class FanboxRepositoryImpl(
      * 呼び出し元が取り消されても最後まで行う。途中で止まると資格情報が消し残り、
      * どこかの保存先から復活するため。
      *
-     * 資格情報に加えて、ブックマークとブロックの設定も消す。
+     * 資格情報に加えて、ブックマークとブロックの設定と、PoP の鍵も消す。PoP の鍵はアカウントに登録されるため、
+     * 別のアカウントでログインし直したときに、前のアカウントの鍵で署名しないようにする。
+     * 再ログインのための [clearSession] では、同じアカウントで登録済みの鍵を使い続けるため消さない。
      */
     override suspend fun logout() = withContext(ioDispatcher + NonCancellable) {
         clearSession()
+
+        runCatching { popKeyStore.delete() }.onFailure { failure ->
+            Napier.w(failure) { "Failed to delete the FANBOX PoP key while logging out." }
+        }
 
         bookmarkDataStore.clear()
         blockDataStore.clear()
