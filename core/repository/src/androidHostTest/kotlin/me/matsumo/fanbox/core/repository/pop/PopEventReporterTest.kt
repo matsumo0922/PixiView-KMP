@@ -58,4 +58,30 @@ class PopEventReporterTest {
             actual = attempt.summary(),
         )
     }
+
+    @Test
+    fun rejectionWithoutPopErrorIsSummarizedWithItsErrorCode() {
+        val attempt = FanboxPopAttempt(
+            endpoint = "post.info",
+            requiredError = FanboxPopError.SIGNATURE_REQUIRED,
+            keyState = FanboxPopKeyState.CREATED,
+            isCsrfTokenRefreshed = false,
+            steps = listOf(
+                FanboxPopStepResult(FanboxPopStep.CREATE_CHALLENGE, statusCode = 200, error = null),
+                FanboxPopStepResult(
+                    step = FanboxPopStep.REGISTER_KEY,
+                    statusCode = 401,
+                    error = FanboxPopError.OTHER,
+                    errorCode = "general_error",
+                ),
+            ),
+            failure = null,
+            hasSetCookie = true,
+        )
+
+        assertEquals(
+            expected = "endpoint=post.info, required=verify, key=created, steps=challenge:200,register:401/general_error, csrf_refreshed=false, failure=none, set_cookie=true, retry=none",
+            actual = attempt.summary(),
+        )
+    }
 }
