@@ -53,7 +53,6 @@ import me.matsumo.fanbox.core.logs.logger.send
 import me.matsumo.fanbox.core.model.LoginState
 import me.matsumo.fanbox.core.model.SimpleAlertContents
 import me.matsumo.fanbox.core.repository.cookie.FANBOX_WEBVIEW_USER_AGENT
-import me.matsumo.fanbox.core.repository.pop.PopFallbackController
 import me.matsumo.fanbox.core.repository.pop.isFanboxPopUrl
 import me.matsumo.fanbox.core.resources.Res
 import me.matsumo.fanbox.core.resources.welcome_login_title
@@ -76,7 +75,6 @@ internal fun WelcomeWebScreen(
     modifier: Modifier = Modifier,
     viewModel: WelcomeWebViewModel = koinViewModel(),
     snackExtension: ToastExtension = koinInject(),
-    popFallbackController: PopFallbackController = koinInject(),
 ) {
     val fanboxOrigin = "https://www.fanbox.cc"
     val fanboxUrl = "$fanboxOrigin/login"
@@ -147,11 +145,6 @@ internal fun WelcomeWebScreen(
     LaunchedEffect(true) {
         navigateToLoginAlert.invoke(SimpleAlertContents.Login)
         withContext(Dispatchers.Main) { WebViewCookieManager().removeAllCookies() }
-    }
-
-    DisposableEffect(popFallbackController) {
-        popFallbackController.setWelcomeWebVisible(true)
-        onDispose { popFallbackController.setWelcomeWebVisible(false) }
     }
 
     // どの画面で利用者が諦めたかを数える。認証画面で止まったのか、ログイン後の FANBOX まで戻れなかったのかを分けるため。

@@ -102,18 +102,14 @@ import me.matsumo.fanbox.core.repository.paging.SearchCreatorsPagingSource
 import me.matsumo.fanbox.core.repository.paging.SearchPostsPagingSource
 import me.matsumo.fanbox.core.repository.paging.SupportedPostsPagingSource
 import me.matsumo.fanbox.core.repository.pop.PopEventReporter
-import me.matsumo.fanbox.core.repository.pop.PopFallbackController
-import me.matsumo.fanbox.core.repository.pop.PopFallbackOutcome
-import me.matsumo.fanbox.core.repository.pop.shouldSuppressPopFallback
+import me.matsumo.fanbox.core.repository.pop.PopFallbackReport
 import me.matsumo.fankt.fanbox.Fanbox
 import me.matsumo.fankt.fanbox.FanboxCookieRecord
 import me.matsumo.fankt.fanbox.FanboxException
 import me.matsumo.fankt.fanbox.FanboxListItemSchemaMismatch
 import me.matsumo.fankt.fanbox.FanboxLogLevel
 import me.matsumo.fankt.fanbox.InMemoryFanboxTokenStore
-import me.matsumo.fankt.fanbox.pop.FanboxPopAttempt
 import me.matsumo.fankt.fanbox.pop.FanboxPopError
-import me.matsumo.fankt.fanbox.pop.FanboxPopFallbackResult
 import me.matsumo.fankt.fanbox.pop.FanboxPopKeyStore
 import org.koin.core.component.KoinComponent
 import kotlin.random.Random
@@ -159,6 +155,24 @@ interface FanboxRepository {
     suspend fun importPreRoomSession(): Boolean
 
     suspend fun setCookies(cookies: List<FanboxCookieRecord>)
+
+    /** 現在保存している Cookie の一覧を返す。PoP の予備手続き WebView へ渡すために使う。 */
+    suspend fun getCookieSnapshot(): List<FanboxCookieRecord>
+
+    /**
+     * WebView の PoP 予備手続きで得た Cookie のうち、変化したものだけを保存先へ書き戻す。
+     *
+     * `FANBOXSESSID` が変わった場合は CSRF token も取り直す。変化があった場合は true を返す。
+     */
+    suspend fun applyPopFallbackCookies(webViewCookies: List<FanboxCookieRecord>): Boolean
+
+    /** WebView の PoP 予備手続きが終了した結果を Crashlytics と Analytics へ記録する。 */
+    fun reportPopFallbackCompleted(
+        requiredError: FanboxPopError,
+        report: PopFallbackReport,
+        reloadStatus: String,
+    )
+
     suspend fun updateCsrfToken()
     suspend fun getMetadata(): MetaData
 
@@ -318,7 +332,6 @@ class FanboxRepositoryImpl(
     private val guestCacheFactory: GuestCacheFactory,
     private val pixiViewConfig: PixiViewConfig,
     private val popKeyStore: FanboxPopKeyStore,
-    private val popFallbackController: PopFallbackController,
 ) : FanboxRepository,
     KoinComponent {
 
@@ -404,56 +417,45 @@ class FanboxRepositoryImpl(
             guestCacheFactory = guestCacheFactory,
             guestEventListener = guestEventReporter::report,
             popKeyStore = popKeyStore,
-            popEventListener = ::onPopAttempt,
-            popFallback = ::runPopFallback,
+            popEventListener = popEventReporter::report,
             bypassesCdnCache = bypassesCdnCache,
         ),
     )
 
-    private fun onPopAttempt(attempt: FanboxPopAttempt) {
-        if (shouldSuppressPopFallback(attempt)) {
-            popFallbackController.suppressForProcess()
-        }
+    override suspend fun getCookieSnapshot(): List<FanboxCookieRecord> = cookieStorage.snapshot()
 
-        popEventReporter.report(attempt)
-    }
+    override suspend fun applyPopFallbackCookies(webViewCookies: List<FanboxCookieRecord>): Boolean {
+        if (webViewCookies.isEmpty()) return false
 
-    private suspend fun runPopFallback(requiredError: FanboxPopError): FanboxPopFallbackResult {
         val initialCookies = cookieStorage.snapshot()
         val initialSessionId = initialCookies.find { it.name == FANBOX_SESSION_ID_NAME }?.value
-        val sheetResult = popFallbackController.requestFallback(
+        val changedCookies = diffFanboxCookies(initialCookies, webViewCookies)
+
+        if (changedCookies.isEmpty()) return false
+
+        fanbox.setCookies(changedCookies, reset = false)
+
+        val newSessionId = changedCookies.find { it.name == FANBOX_SESSION_ID_NAME }?.value
+        val isSessionChanged = newSessionId != null && newSessionId != initialSessionId
+        if (isSessionChanged) {
+            suspendRunCatching { fanbox.updateCsrfToken() }.onFailure { failure ->
+                Napier.w(failure) { "Failed to refresh CSRF token after PoP WebView fallback." }
+            }
+        }
+
+        return true
+    }
+
+    override fun reportPopFallbackCompleted(
+        requiredError: FanboxPopError,
+        report: PopFallbackReport,
+        reloadStatus: String,
+    ) {
+        popEventReporter.reportFallback(
             requiredError = requiredError,
-            initialCookies = initialCookies,
+            report = report,
+            reloadStatus = reloadStatus,
         )
-
-        if (sheetResult.report.outcome == PopFallbackOutcome.Skipped) {
-            popEventReporter.recordFallbackReport(sheetResult.report)
-            return FanboxPopFallbackResult.SKIPPED
-        }
-
-        val isSucceeded = sheetResult.report.isFallbackSucceeded
-        var isCookieChanged = false
-
-        if (isSucceeded && sheetResult.cookies.isNotEmpty()) {
-            val changedCookies = diffFanboxCookies(initialCookies, sheetResult.cookies)
-            isCookieChanged = changedCookies.isNotEmpty()
-
-            if (changedCookies.isNotEmpty()) {
-                fanbox.setCookies(changedCookies, reset = false)
-            }
-
-            val newSessionId = changedCookies.find { it.name == FANBOX_SESSION_ID_NAME }?.value
-            val isSessionChanged = newSessionId != null && newSessionId != initialSessionId
-            if (isSessionChanged) {
-                suspendRunCatching { fanbox.updateCsrfToken() }.onFailure { failure ->
-                    Napier.w(failure) { "Failed to refresh CSRF token after PoP WebView fallback." }
-                }
-            }
-        }
-
-        popEventReporter.recordFallbackReport(sheetResult.report.copy(isCookieChanged = isCookieChanged))
-
-        return if (isSucceeded) FanboxPopFallbackResult.SUCCEEDED else FanboxPopFallbackResult.FAILED
     }
 
     /**
@@ -477,7 +479,6 @@ class FanboxRepositoryImpl(
      */
     override suspend fun logout() = withContext(ioDispatcher + NonCancellable) {
         clearSession()
-        popFallbackController.clearSuppression()
 
         runCatching { popKeyStore.delete() }.onFailure { failure ->
             Napier.w(failure) { "Failed to delete the FANBOX PoP key while logging out." }
@@ -514,7 +515,6 @@ class FanboxRepositoryImpl(
 
     override suspend fun setSessionId(sessionId: String) {
         resetUnreadableSession()
-        popFallbackController.clearSuppression()
         fanbox.setFanboxSessionId(sessionId)
     }
 
@@ -537,7 +537,6 @@ class FanboxRepositoryImpl(
 
     override suspend fun setCookies(cookies: List<FanboxCookieRecord>) {
         resetUnreadableSession()
-        popFallbackController.clearSuppression()
         fanbox.setCookies(cookies, reset = true)
     }
 

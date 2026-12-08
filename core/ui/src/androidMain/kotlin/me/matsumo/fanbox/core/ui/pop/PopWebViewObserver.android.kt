@@ -1,4 +1,4 @@
-package me.matsumo.fanbox.pop
+package me.matsumo.fanbox.core.ui.pop
 
 import androidx.webkit.ScriptHandler
 import androidx.webkit.WebViewCompat

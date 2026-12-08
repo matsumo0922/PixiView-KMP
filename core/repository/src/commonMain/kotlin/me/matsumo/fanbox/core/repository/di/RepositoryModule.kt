@@ -11,7 +11,6 @@ import me.matsumo.fanbox.core.repository.RewardRepositoryImpl
 import me.matsumo.fanbox.core.repository.SettingRepository
 import me.matsumo.fanbox.core.repository.SettingRepositoryImpl
 import me.matsumo.fanbox.core.repository.TranslationRepository
-import me.matsumo.fanbox.core.repository.pop.PopFallbackController
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.singleOf
 import org.koin.dsl.module
@@ -38,8 +37,6 @@ val repositoryModule = module {
         )
     }
 
-    singleOf(::PopFallbackController)
-
     single<FanboxRepository> {
         FanboxRepositoryImpl(
             bookmarkDataStore = get(),
@@ -51,7 +48,6 @@ val repositoryModule = module {
             guestCacheFactory = get(),
             pixiViewConfig = get(),
             popKeyStore = get(),
-            popFallbackController = get(),
         )
     }
 

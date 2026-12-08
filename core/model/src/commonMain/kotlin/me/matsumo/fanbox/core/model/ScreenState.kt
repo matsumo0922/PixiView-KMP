@@ -12,6 +12,7 @@ sealed interface ScreenState<out T> {
     data class Error(
         val message: StringResource,
         val retryTitle: StringResource? = null,
+        val title: StringResource? = null,
     ) : ScreenState<Nothing>
 
     data class Idle<T>(var data: T) : ScreenState<T>

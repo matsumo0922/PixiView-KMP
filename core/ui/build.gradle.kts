@@ -47,6 +47,7 @@ kotlin {
                 api(libs.placeholder)
                 api(libs.rich.editor)
                 api(libs.autolink)
+                implementation(libs.webview.compose)
             }
         }
 

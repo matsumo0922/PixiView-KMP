@@ -1,4 +1,4 @@
-package me.matsumo.fanbox.pop
+package me.matsumo.fanbox.core.ui.pop
 
 import com.multiplatform.webview.web.NativeWebView
 import io.github.aakira.napier.Napier

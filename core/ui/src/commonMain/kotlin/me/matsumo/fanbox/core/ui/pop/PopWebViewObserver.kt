@@ -1,4 +1,4 @@
-package me.matsumo.fanbox.pop
+package me.matsumo.fanbox.core.ui.pop
 
 import com.multiplatform.webview.web.NativeWebView
 import kotlinx.serialization.json.Json
@@ -31,10 +31,10 @@ private val POP_SEND_HELPER_JS: String = """
 """.trimIndent()
 
 /**
- * ページ読み込み開始時に注入し、`api.fanbox.cc/pop.*` の応答から手順名・HTTP status・`error` コードだけを観測する JS。
+ * ページ読み込み開始時に注入し、`api.fanbox.cc/pop.*` の応答と `history` によるパス遷移を観測する JS。
  *
  * `fetch` の応答本文は必ず `response.clone()` から読み、FANBOX 本体の処理に影響させない。
- * challenge・署名・Cookie・本文そのものはアプリへ渡さない。
+ * challenge・署名・Cookie・本文・クエリはアプリへ渡さない。
  */
 internal val POP_DOCUMENT_START_SCRIPT: String = """
 (function() {

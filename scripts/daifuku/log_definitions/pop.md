@@ -1,5 +1,5 @@
 # Pop
-FANBOX の Proof-of-Possession（PoP）に関するログです。API が PoP を求めて 403 を返したときに、アプリが行った鍵の登録か署名の検証の結果を数えます
+FANBOX の Proof-of-Possession（PoP）に関するログです。API が PoP を求めて 403 を返したときに、アプリが行った鍵の登録か署名の検証、および WebView による予備手続きの結果を数えます
 
 ## attempted
 PoP の手続きを 1 回行い、元のリクエストを再送したときのログ。手続きが失敗して再送しなかった場合も送る
@@ -18,17 +18,31 @@ PoP の手続きを 1 回行い、元のリクエストを再送したときの�
   - 手続きを最後まで進められなかった理由。none、csrf_unavailable、challenge_missing、key_unavailable、network、timeout
 - retry_status: !integer
   - 手続きの後に再送した元のリクエストの HTTP status。再送しなかったか、応答を受け取れなかった場合は 0
-- fallback: !string 16
-  - ネイティブ失敗時の予備手続きの結果。none、skipped、succeeded、failed
-- fb_outcome: !string 32
-  - WebView の予備手続きの終了理由。none、returned、unexpected_page、closed、load_error、login_redirect、skipped、suppressed
-- fb_pop_db: !string 16
-  - WebView の indexedDB に fanbox_pop があるか。none、true、false、unknown
-- fb_steps: !string 100
+
+## required_shown
+PoP が要る 403 により、認証が必要である旨のエラー画面を表示したときのログ
+
+- endpoint: !string 64
+  - PoP を求められたリクエストの endpoint。post.info など
+- required: !string 16
+  - 403 が求めた PoP の種類。register（鍵の登録）、verify（署名の検証）
+
+## fallback_completed
+利用者がボタンから開いた WebView の PoP 予備手続きシートが閉じ、成功時は投稿を読み込み直したときのログ
+
+- required: !string 16
+  - 最初の 403 が求めた PoP の種類。register、verify
+- outcome: !string 32
+  - WebView の終了理由。returned、unexpected_page、closed、load_error、login_redirect
+- pop_db: !string 16
+  - WebView の indexedDB に fanbox_pop があるか。true、false、unknown
+- steps: !string 100
   - WebView の中で観測した pop.* の手順と HTTP status。challenge:200,verify:200 など。無い場合は none
-- fb_last_path: !string 32
+- last_path: !string 32
   - WebView が最後に表示した既知パス（先頭 1〜2 段、query なし）。none、/pop、/creators/find、/、/login、/logout、other
-- fb_cookie_changed: !boolean
+- cookie_changed: !boolean
   - WebView から戻した Cookie に変化があったか
-- fb_elapsed_s: !integer
-  - WebView の予備手続きにかかった秒数
+- elapsed_s: !integer
+  - WebView シートを開いてから閉じるまでにかかった秒数
+- reload_status: !string 32
+  - 成功後に投稿を読み込み直した結果。succeeded、pop_required、failed、none（読み込み直さなかった場合）

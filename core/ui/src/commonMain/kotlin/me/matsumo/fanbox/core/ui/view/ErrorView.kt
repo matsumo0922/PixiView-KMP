@@ -154,7 +154,7 @@ fun ErrorView(
 ) {
     ErrorView(
         modifier = modifier,
-        title = Res.string.error_executed,
+        title = errorState.title ?: Res.string.error_executed,
         message = errorState.message,
         retryTitle = errorState.retryTitle,
         retryAction = retryAction,

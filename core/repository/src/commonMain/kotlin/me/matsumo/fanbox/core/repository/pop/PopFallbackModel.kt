@@ -1,7 +1,6 @@
 package me.matsumo.fanbox.core.repository.pop
 
 import me.matsumo.fankt.fanbox.FanboxCookieRecord
-import me.matsumo.fankt.fanbox.pop.FanboxPopError
 
 /** WebView による PoP の予備手続きの終了理由。 */
 enum class PopFallbackOutcome(val label: String) {
@@ -19,12 +18,6 @@ enum class PopFallbackOutcome(val label: String) {
 
     /** ログイン・ログアウト画面へ移った。 */
     LoginRedirect("login_redirect"),
-
-    /** UI ホストが前面に無いか、ログイン画面を表示中だったため試さなかった。 */
-    Skipped("skipped"),
-
-    /** 以前の予備手続き成功後に再送が失敗したため、このプロセスでは以後抑止している。 */
-    Suppressed("suppressed"),
 }
 
 /** WebView の IndexedDB に `fanbox_pop` が存在するか。 */
@@ -91,18 +84,11 @@ data class PopFallbackReport(
 }
 
 /**
- * WebView の予備手続きシートからコントローラーへ返す結果。
+ * WebView の予備手続きシートから呼び出し元へ返す結果。
  *
  * [cookies] は fankt の Cookie 保存先へ戻すためだけに使用し、記録には載せない。
  */
 data class PopFallbackSheetResult(
     val report: PopFallbackReport,
     val cookies: List<FanboxCookieRecord> = emptyList(),
-)
-
-/** UI ホストへ渡す WebView 予備手続きの表示要求。 */
-data class PopFallbackRequest(
-    val requiredError: FanboxPopError,
-    val initialCookies: List<FanboxCookieRecord>,
-    val onComplete: (PopFallbackSheetResult) -> Unit,
 )

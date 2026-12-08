@@ -56,7 +56,6 @@ kotlin {
             implementation(libs.moko.permissions.compose)
             implementation(libs.moko.biometry)
             implementation(libs.moko.biometry.compose)
-            implementation(libs.webview.compose)
         }
     }
 }

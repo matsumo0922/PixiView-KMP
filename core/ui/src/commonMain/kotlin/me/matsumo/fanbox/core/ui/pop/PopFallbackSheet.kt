@@ -1,4 +1,4 @@
-package me.matsumo.fanbox.pop
+package me.matsumo.fanbox.core.ui.pop
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -40,6 +40,7 @@ import com.multiplatform.webview.web.WebViewState
 import com.multiplatform.webview.web.rememberWebViewNavigator
 import com.multiplatform.webview.web.rememberWebViewState
 import io.github.aakira.napier.Napier
+import kotlinx.collections.immutable.ImmutableList
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -49,7 +50,6 @@ import me.matsumo.fanbox.core.repository.cookie.toFanboxCookieRecords
 import me.matsumo.fanbox.core.repository.cookie.toWebViewCookies
 import me.matsumo.fanbox.core.repository.pop.PopFallbackOutcome
 import me.matsumo.fanbox.core.repository.pop.PopFallbackReport
-import me.matsumo.fanbox.core.repository.pop.PopFallbackRequest
 import me.matsumo.fanbox.core.repository.pop.PopFallbackSheetResult
 import me.matsumo.fanbox.core.repository.pop.PopFallbackStep
 import me.matsumo.fanbox.core.repository.pop.PopIndexedDbState
@@ -63,31 +63,34 @@ import me.matsumo.fanbox.core.resources.pop_verification_title
 import me.matsumo.fanbox.core.ui.extensition.Platform
 import me.matsumo.fanbox.core.ui.extensition.currentPlatform
 import me.matsumo.fankt.fanbox.FanboxCookieRecord
+import me.matsumo.fankt.fanbox.pop.FanboxPopError
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Clock
 import kotlin.time.ComparableTimeMark
 import kotlin.time.TimeSource
 
 /**
- * ネイティブの PoP 手続きが受け付けられなかったときに、FANBOX の `/pop` ページを開くモーダルボトムシート。
+ * FANBOX の `/pop` ページを開くモーダルボトムシート。
  *
- * 既存のアプリ Cookie を WebView へ渡してから `/pop` を開き、`/pop` 以外の FANBOX ページ（戻り先）へ移ったら
- * WebView の Cookie を回収して呼び出し元へ返す。ログイン画面への遷移・読み込み失敗・手動の終了は失敗として返す。
+ * 既存のアプリ Cookie を WebView へ渡してから `/pop` を開き、戻り先（`/creators/find`）へ移ったら
+ * WebView の Cookie を回収して [onComplete] へ返す。ログイン画面への遷移・想定外ページ・読み込み失敗・手動の終了は失敗として返す。
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun PixiViewPopFallbackSheet(
-    request: PopFallbackRequest,
+fun PopFallbackSheet(
+    requiredError: FanboxPopError,
+    initialCookies: ImmutableList<FanboxCookieRecord>,
+    onComplete: (PopFallbackSheetResult) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
-    val startedAt = remember(request) { TimeSource.Monotonic.markNow() }
-    val observedSteps = remember(request) { mutableStateListOf<PopFallbackStep>() }
-    var popDbState by remember(request) { mutableStateOf(PopIndexedDbState.Unknown) }
-    var lastObservedUrl by remember(request) { mutableStateOf<String?>(null) }
-    var isCookiesSeeded by remember(request) { mutableStateOf(false) }
-    var isCompleted by remember(request) { mutableStateOf(false) }
+    val startedAt = remember(requiredError) { TimeSource.Monotonic.markNow() }
+    val observedSteps = remember(requiredError) { mutableStateListOf<PopFallbackStep>() }
+    var popDbState by remember(requiredError) { mutableStateOf(PopIndexedDbState.Unknown) }
+    var lastObservedUrl by remember(requiredError) { mutableStateOf<String?>(null) }
+    var isCookiesSeeded by remember(requiredError) { mutableStateOf(false) }
+    var isCompleted by remember(requiredError) { mutableStateOf(false) }
 
     fun finish(
         outcome: PopFallbackOutcome,
@@ -104,7 +107,7 @@ internal fun PixiViewPopFallbackSheet(
             startedAt = startedAt,
         )
 
-        request.onComplete(PopFallbackSheetResult(report = report, cookies = cookies))
+        onComplete(PopFallbackSheetResult(report = report, cookies = cookies))
     }
 
     fun finishWithOutcome(
@@ -117,10 +120,10 @@ internal fun PixiViewPopFallbackSheet(
         }
     }
 
-    LaunchedEffect(request) {
+    LaunchedEffect(requiredError, initialCookies) {
         seedWebViewCookies(
             cookieManager = WebViewCookieManager(),
-            cookies = request.initialCookies,
+            cookies = initialCookies,
             isIos = currentPlatform == Platform.IOS,
         )
         isCookiesSeeded = true
@@ -150,7 +153,7 @@ internal fun PixiViewPopFallbackSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f),
-                    initialUrl = popFallbackUrlOf(request.requiredError),
+                    initialUrl = popFallbackUrlOf(requiredError),
                     onUrlChange = { url -> lastObservedUrl = url },
                     onObserverEvent = { event, cookieManager ->
                         when (event) {
