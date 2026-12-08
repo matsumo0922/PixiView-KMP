@@ -285,5 +285,12 @@
     "date": "2026/12/07",
     "logJp": "・一部のアカウントで支援中の投稿が閲覧できない問題の修正",
     "logEn": "・Fixed an issue where some accounts could not view posts from creators they support."
+  },
+  {
+    "versionName": "2.4.3",
+    "versionCode": 80,
+    "date": "2026/12/09",
+    "logJp": "・支援中の投稿を表示するために FANBOX の認証が必要な場合に、アプリ内で認証できるように対応",
+    "logEn": "・When FANBOX verification is required to view posts from creators you support, you can now complete it in the app."
   }
 ]
