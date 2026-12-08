@@ -447,4 +447,9 @@
     <string name="welcome_permission_optional">OPTIONAL</string>
     <string name="welcome_permission_allow_button">許可</string>
     <string name="welcome_permission_complete_button">完了</string>
+    <string name="pop_verification_title">FANBOX の認証</string>
+    <string name="error_pop_required_title">FANBOX の認証が必要です</string>
+    <string name="error_pop_required_description">この投稿を表示するには、FANBOX での認証が必要です。認証を完了すると自動的に読み込み直します。</string>
+    <string name="error_pop_required_generic">FANBOX の認証が必要です。投稿を開いて認証を完了してください。</string>
+    <string name="error_pop_verify_button">認証する</string>
 </resources>

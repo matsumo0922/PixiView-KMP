@@ -3,6 +3,7 @@ package me.matsumo.fanbox.core.model
 import me.matsumo.fanbox.core.resources.Res
 import me.matsumo.fanbox.core.resources.common_back
 import me.matsumo.fanbox.core.resources.creator_fan_card_not_supported
+import me.matsumo.fankt.fanbox.pop.FanboxPopError
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -54,6 +55,20 @@ class FanboxErrorKindTest {
     fun forbiddenKindOfKeepsFanboxRejections() {
         assertEquals(FanboxErrorKind.Forbidden, forbiddenKindOf("{\"error\":\"general_error\"}"))
         assertEquals(FanboxErrorKind.Forbidden, forbiddenKindOf(null))
+    }
+
+    @Test
+    fun forbiddenKindOfDetectsPopRequiredAndExtractsMode() {
+        val signatureBody = """{"error":"pop_signature_required","body":{}}"""
+        val registerBody = """{"error":"pop_key_registration_required","body":{}}"""
+
+        assertEquals(FanboxErrorKind.PopRequired, forbiddenKindOf(signatureBody))
+        assertEquals(FanboxErrorKind.PopRequired, forbiddenKindOf(registerBody))
+        assertEquals(FanboxPopError.SIGNATURE_REQUIRED, popRequiredErrorOf(signatureBody))
+        assertEquals(FanboxPopError.KEY_REGISTRATION_REQUIRED, popRequiredErrorOf(registerBody))
+        assertNull(popRequiredErrorOf("""{"error":"general_error"}"""))
+        assertNull(popRequiredErrorOf("""{"error":true}"""))
+        assertNull(popRequiredErrorOf("<html>forbidden</html>"))
     }
 
     @Test

@@ -29,6 +29,43 @@ sealed interface PopLog : LogCategory {
         }
     }
 
+    class RequiredShown internal constructor(
+        endpoint: String,
+        required: String,
+    ) : PopLog {
+        override val properties: JsonObject = buildJsonObject {
+            put("event_category", "pop")
+            put("event_name", "required_shown")
+            put("endpoint", endpoint)
+            put("required", required)
+        }
+    }
+
+    @Suppress("LongParameterList")
+    class FallbackCompleted internal constructor(
+        required: String,
+        outcome: String,
+        popDb: String,
+        steps: String,
+        lastPath: String,
+        cookieChanged: Boolean,
+        elapsedS: Int,
+        reloadStatus: String,
+    ) : PopLog {
+        override val properties: JsonObject = buildJsonObject {
+            put("event_category", "pop")
+            put("event_name", "fallback_completed")
+            put("required", required)
+            put("outcome", outcome)
+            put("pop_db", popDb)
+            put("steps", steps)
+            put("last_path", lastPath)
+            put("cookie_changed", cookieChanged)
+            put("elapsed_s", elapsedS)
+            put("reload_status", reloadStatus)
+        }
+    }
+
     companion object {
         // PoP の手続きを 1 回行い、元のリクエストを再送したときのログ。手続きが失敗して再送しなかった場合も送る
         fun attempted(
@@ -40,5 +77,30 @@ sealed interface PopLog : LogCategory {
             failure: String,
             retryStatus: Int,
         ) = Attempted(endpoint, required, keyState, steps, isCsrfRefreshed, failure, retryStatus)
+
+        // PoP が要る 403 で「認証が必要」のエラー画面を出したときのログ
+        fun requiredShown(endpoint: String, required: String) = RequiredShown(endpoint, required)
+
+        // WebView の PoP 予備手続きシートを閉じ、必要なら投稿を読み込み直したときのログ
+        @Suppress("LongParameterList")
+        fun fallbackCompleted(
+            required: String,
+            outcome: String,
+            popDb: String,
+            steps: String,
+            lastPath: String,
+            cookieChanged: Boolean,
+            elapsedS: Int,
+            reloadStatus: String,
+        ) = FallbackCompleted(
+            required = required,
+            outcome = outcome,
+            popDb = popDb,
+            steps = steps,
+            lastPath = lastPath,
+            cookieChanged = cookieChanged,
+            elapsedS = elapsedS,
+            reloadStatus = reloadStatus,
+        )
     }
 }

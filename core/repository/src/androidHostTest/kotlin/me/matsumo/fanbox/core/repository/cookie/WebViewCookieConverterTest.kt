@@ -1,12 +1,13 @@
-package me.matsumo.fanbox.feature.welcome.web
+package me.matsumo.fanbox.core.repository.cookie
 
+import me.matsumo.fankt.fanbox.FanboxCookieRecord
 import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import com.multiplatform.webview.cookie.Cookie as WebViewCookie
 
 /**
- * WebView の Cookie を fankt の保存形式へ変換する処理を検証するテスト。
+ * WebView の Cookie と fankt の保存形式の相互変換を検証するテスト。
  *
  * `expiresDate` の単位はプラットフォームで揃っておらず、iOS は秒、Android は `Expires` 属性由来なら
  * ミリ秒、`Max-Age` 属性由来なら「現在時刻のミリ秒 + 相対秒」を返す。秒をミリ秒として扱うと必ず過去の
@@ -131,5 +132,86 @@ class WebViewCookieConverterTest {
             .toFanboxCookieRecords(now)
 
         assertEquals(listOf("a", "b", "c"), records.map { it.name })
+    }
+
+    @Test
+    fun fanboxRecordConvertsExpiryDomainAndHttpOnlyForWebView() {
+        val expiresAtMilliseconds = now + 3_600_000L
+        val record = FanboxCookieRecord(
+            domain = "fanbox.cc",
+            path = "/",
+            name = FANBOX_SESSION_COOKIE_NAME,
+            value = "session-value",
+            expiresAtEpochMilliseconds = expiresAtMilliseconds,
+            secure = true,
+            hostOnly = false,
+        )
+
+        val androidCookie = listOf(record).toWebViewCookies(isIos = false).single()
+        val iosCookie = listOf(record).toWebViewCookies(isIos = true).single()
+
+        assertEquals(expiresAtMilliseconds, androidCookie.expiresDate)
+        assertEquals("fanbox.cc", androidCookie.domain)
+        assertEquals(true, androidCookie.isHttpOnly)
+
+        assertEquals(expiresAtMilliseconds / 1000L, iosCookie.expiresDate)
+        assertEquals(".fanbox.cc", iosCookie.domain)
+        assertEquals(true, iosCookie.isHttpOnly)
+    }
+
+    @Test
+    fun normalizeWebViewCookieDomainPrependsDotOnceForIos() {
+        assertEquals(".fanbox.cc", normalizeWebViewCookieDomain("fanbox.cc", prependDot = true))
+        assertEquals(".fanbox.cc", normalizeWebViewCookieDomain(".fanbox.cc", prependDot = true))
+        assertEquals(".fanbox.cc", normalizeWebViewCookieDomain("", prependDot = true))
+        assertEquals("fanbox.cc", normalizeWebViewCookieDomain("fanbox.cc", prependDot = false))
+    }
+
+    @Test
+    fun diffFanboxCookiesMatchesNormalizedIdentityAndSkipsDuplicateSessionId() {
+        val before = listOf(
+            FanboxCookieRecord(
+                domain = "fanbox.cc",
+                path = "/",
+                name = FANBOX_SESSION_COOKIE_NAME,
+                value = "current-session",
+                expiresAtEpochMilliseconds = null,
+                secure = true,
+                hostOnly = false,
+            ),
+        )
+        val after = listOf(
+            FanboxCookieRecord(
+                domain = ".fanbox.cc",
+                path = "/",
+                name = FANBOX_SESSION_COOKIE_NAME,
+                value = "current-session",
+                expiresAtEpochMilliseconds = null,
+                secure = true,
+                hostOnly = false,
+            ),
+            FanboxCookieRecord(
+                domain = "www.fanbox.cc",
+                path = "/",
+                name = FANBOX_SESSION_COOKIE_NAME,
+                value = "stale-session",
+                expiresAtEpochMilliseconds = null,
+                secure = true,
+                hostOnly = false,
+            ),
+            FanboxCookieRecord(
+                domain = ".fanbox.cc",
+                path = "/",
+                name = "pop_token",
+                value = "new-value",
+                expiresAtEpochMilliseconds = null,
+                secure = true,
+                hostOnly = false,
+            ),
+        )
+
+        val diff = diffFanboxCookies(before, after)
+
+        assertEquals(listOf("pop_token"), diff.map { it.name })
     }
 }

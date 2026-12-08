@@ -16,6 +16,9 @@ internal enum class LoginCheckTrigger(val method: String, val logName: String) {
     /** WebView で、`return_to` 以外の FANBOX のページを開いた。 */
     FanboxPage("web", "fanbox_page"),
 
+    /** WebView で `/pop` への遷移を抑止した。 */
+    PopBlocked("web", "pop_blocked"),
+
     /** WebView のヘルプから、ログインを押した。 */
     Help("web", "help"),
 

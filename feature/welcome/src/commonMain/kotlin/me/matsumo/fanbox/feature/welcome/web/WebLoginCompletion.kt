@@ -1,5 +1,7 @@
 package me.matsumo.fanbox.feature.welcome.web
 
+import me.matsumo.fanbox.core.repository.pop.isFanboxPopUrl
+
 /**
  * WebView でのログインが終わったとみなし、セッションを確かめに行くかを決める。
  *
@@ -39,6 +41,7 @@ private fun String.isFanboxPageAfterLogin(): Boolean {
     val host = urlHost() ?: return false
     val path = removePrefix("https://").removePrefix(host)
     val isFanboxHost = host == "fanbox.cc" || host.endsWith(".fanbox.cc")
+    val isAllowedPath = !path.startsWith("/login") && !isFanboxPopUrl(this)
 
-    return isFanboxHost && !path.startsWith("/login")
+    return isFanboxHost && isAllowedPath
 }
