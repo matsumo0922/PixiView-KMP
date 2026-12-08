@@ -411,5 +411,6 @@
     <string name="pop_verification_title">FANBOX 驗證</string>
     <string name="error_pop_required_title">需要 FANBOX 驗證</string>
     <string name="error_pop_required_description">檢視此投稿需要完成 FANBOX 驗證。驗證完成後會自動重新載入。</string>
+    <string name="error_pop_required_generic">需要完成 FANBOX 驗證。請開啟投稿以完成驗證。</string>
     <string name="error_pop_verify_button">前往驗證</string>
 </resources>

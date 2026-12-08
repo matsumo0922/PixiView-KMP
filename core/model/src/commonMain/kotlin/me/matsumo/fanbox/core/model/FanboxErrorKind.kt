@@ -11,7 +11,7 @@ import me.matsumo.fanbox.core.resources.error_guest_failure
 import me.matsumo.fanbox.core.resources.error_network
 import me.matsumo.fanbox.core.resources.error_network_description
 import me.matsumo.fanbox.core.resources.error_no_data
-import me.matsumo.fanbox.core.resources.error_pop_required_description
+import me.matsumo.fanbox.core.resources.error_pop_required_generic
 import me.matsumo.fanbox.core.resources.error_rate_limited
 import me.matsumo.fanbox.core.resources.error_region_blocked
 import me.matsumo.fanbox.core.resources.error_schema_mismatch
@@ -166,7 +166,7 @@ fun Throwable.popRequiredErrorOrNull(): FanboxPopError? = (this as? FanboxExcept
 fun FanboxErrorKind.messageOrNull(): StringResource? = when (this) {
     FanboxErrorKind.Unauthorized -> Res.string.error_session_expired
     FanboxErrorKind.Forbidden -> Res.string.error_forbidden
-    FanboxErrorKind.PopRequired -> Res.string.error_pop_required_description
+    FanboxErrorKind.PopRequired -> Res.string.error_pop_required_generic
     FanboxErrorKind.Challenged -> Res.string.error_challenged
     FanboxErrorKind.RegionBlocked -> Res.string.error_region_blocked
     FanboxErrorKind.Blocked -> Res.string.error_blocked

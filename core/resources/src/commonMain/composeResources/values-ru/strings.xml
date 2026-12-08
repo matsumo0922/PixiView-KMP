@@ -438,5 +438,6 @@
     <string name="pop_verification_title">Проверка FANBOX</string>
     <string name="error_pop_required_title">Требуется проверка FANBOX</string>
     <string name="error_pop_required_description">Для просмотра этой публикации требуется проверка FANBOX. После её завершения страница обновится автоматически.</string>
+    <string name="error_pop_required_generic">Требуется проверка FANBOX. Откройте публикацию, чтобы пройти проверку.</string>
     <string name="error_pop_verify_button">Пройти проверку</string>
 </resources>

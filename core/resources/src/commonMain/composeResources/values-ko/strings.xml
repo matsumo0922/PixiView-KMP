@@ -437,5 +437,6 @@
     <string name="pop_verification_title">FANBOX 인증</string>
     <string name="error_pop_required_title">FANBOX 인증이 필요합니다</string>
     <string name="error_pop_required_description">이 게시물을 보려면 FANBOX 인증이 필요합니다. 인증을 완료하면 자동으로 다시 불러옵니다.</string>
+    <string name="error_pop_required_generic">FANBOX 인증이 필요합니다. 게시물을 열어 인증을 완료해 주세요.</string>
     <string name="error_pop_verify_button">인증하기</string>
 </resources>
