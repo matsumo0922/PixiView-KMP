@@ -92,8 +92,8 @@ private fun FanboxPopStepResult.label(isErrorCodeIncluded: Boolean): String {
         FanboxPopStep.VERIFY_SIGNATURE -> "verify"
     }
     // 拒否の応答が求めた PoP の種類は、次に送るべき手順を決める手掛かりになるため、status に添える。
-    // PoP の種類でない拒否は、理由を区別できるよう、fankt が読めた `error` の値をそのまま添える。
-    val errorCodeLabel = errorCode?.takeIf { isErrorCodeIncluded }
+    // PoP の種類でない拒否は、理由を区別できるよう、fankt が読めた `error` の値を添える。PoP の種類の表記と混ざらないよう `code=` を付ける。
+    val errorCodeLabel = errorCode?.takeIf { isErrorCodeIncluded }?.let { code -> "code=$code" }
     val errorLabel = error?.let { "/${errorCodeLabel ?: it.label()}" }.orEmpty()
 
     return "$name:${statusCode ?: "none"}$errorLabel"

@@ -80,7 +80,7 @@ class PopEventReporterTest {
         )
 
         assertEquals(
-            expected = "endpoint=post.info, required=verify, key=created, steps=challenge:200,register:401/general_error, csrf_refreshed=false, failure=none, set_cookie=true, retry=none",
+            expected = "endpoint=post.info, required=verify, key=created, steps=challenge:200,register:401/code=general_error, csrf_refreshed=false, failure=none, set_cookie=true, retry=none",
             actual = attempt.summary(),
         )
     }
