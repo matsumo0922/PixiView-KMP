@@ -21,6 +21,7 @@ import me.matsumo.fankt.fanbox.pop.FanboxPopStepResult
  * 直った割合を数えるため、手続きごとに Analytics の `pop_attempted` を送る。直らなかったときに次の一手を決めるため、
  * 結果の要約を Crashlytics の custom key `fanbox_pop_last` に設定し、要約ごとにプロセスの中で 1 回だけ non-fatal を記録する。
  * 要約は既知の列挙・HTTP status・拒否の応答の `error` の値だけで組み立て、challenge・署名・鍵・Cookie は含まない。
+ * Analytics の `steps` は 100 文字の上限に収めるため、拒否の応答の `error` の値を含めず、既知の列挙だけで表す。
  *
  * fankt はこの処理を背景の thread から呼び、ここで投げた例外は記録して捨てる。
  */
@@ -65,7 +66,7 @@ internal fun FanboxPopAttempt.summary(): String = listOf(
     "endpoint=$endpoint",
     "required=${requiredError.label()}",
     "key=${keyState.name.lowercase()}",
-    "steps=${stepsLabel()}",
+    "steps=${stepsLabel(isErrorCodeIncluded = true)}",
     "csrf_refreshed=$isCsrfTokenRefreshed",
     "failure=${failure?.name?.lowercase() ?: "none"}",
     "set_cookie=$hasSetCookie",
@@ -76,15 +77,15 @@ private fun FanboxPopAttempt.toLog(): PopLog.Attempted = PopLog.attempted(
     endpoint = endpoint,
     required = requiredError.label(),
     keyState = keyState.name.lowercase(),
-    steps = stepsLabel(),
+    steps = stepsLabel(isErrorCodeIncluded = false),
     isCsrfRefreshed = isCsrfTokenRefreshed,
     failure = failure?.name?.lowercase() ?: "none",
     retryStatus = retryStatusCode ?: 0,
 )
 
-private fun FanboxPopAttempt.stepsLabel(): String = steps.joinToString(",") { step -> step.label() }
+private fun FanboxPopAttempt.stepsLabel(isErrorCodeIncluded: Boolean): String = steps.joinToString(",") { step -> step.label(isErrorCodeIncluded) }
 
-private fun FanboxPopStepResult.label(): String {
+private fun FanboxPopStepResult.label(isErrorCodeIncluded: Boolean): String {
     val name = when (step) {
         FanboxPopStep.CREATE_CHALLENGE -> "challenge"
         FanboxPopStep.REGISTER_KEY -> "register"
@@ -92,7 +93,8 @@ private fun FanboxPopStepResult.label(): String {
     }
     // 拒否の応答が求めた PoP の種類は、次に送るべき手順を決める手掛かりになるため、status に添える。
     // PoP の種類でない拒否は、理由を区別できるよう、fankt が読めた `error` の値をそのまま添える。
-    val errorLabel = error?.let { "/${errorCode ?: it.label()}" }.orEmpty()
+    val errorCodeLabel = errorCode?.takeIf { isErrorCodeIncluded }
+    val errorLabel = error?.let { "/${errorCodeLabel ?: it.label()}" }.orEmpty()
 
     return "$name:${statusCode ?: "none"}$errorLabel"
 }
