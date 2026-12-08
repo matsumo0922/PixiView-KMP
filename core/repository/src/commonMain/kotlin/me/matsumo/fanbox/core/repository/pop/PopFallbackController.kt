@@ -22,24 +22,29 @@ class PopFallbackController {
     private val isWelcomeWebVisible = MutableStateFlow(false)
     private val isSuppressed = MutableStateFlow(false)
 
-    /** このプロセス内で以後の予備手続きシートを抑止する。予備手続き成功後の再送が失敗した場合に呼ぶ。 */
+    /** このプロセス内で以後の予備手続きシートを抑止する。予備手続き成功後の再送が 403 だった場合に呼ぶ。 */
     fun suppressForProcess() {
         isSuppressed.value = true
     }
 
-    /** UI ホストの前面状態を更新する。ホストが破棄される場合は進行中の要求も閉じた扱いで終了させる。 */
+    /** プロセス内の抑止を解除する。ログアウトまたはログインし直したときに呼ぶ。 */
+    fun clearSuppression() {
+        isSuppressed.value = false
+    }
+
+    /** UI ホストの前面状態を更新する。 */
     fun setUiHostForeground(isForeground: Boolean) {
         isUiHostForeground.value = isForeground
     }
 
-    /** UI ホストが破棄されたときに呼び、待ち続けている要求を閉じる。 */
+    /**
+     * UI ホストが破棄されたときに呼び、前面状態を false に戻す。
+     *
+     * 画面回転などの構成変更で Activity が作り直される場合も呼ばれるため、進行中の要求は
+     * 完了させずに保持し、再生成された UI ホストがシートを出し直せるようにする。
+     */
     fun onUiHostDisposed() {
         isUiHostForeground.value = false
-        _activeRequest.value?.onComplete?.invoke(
-            PopFallbackSheetResult(
-                report = PopFallbackReport(outcome = PopFallbackOutcome.Closed),
-            ),
-        )
     }
 
     /** ログイン WebView の表示状態を更新する。表示中は予備手続きのシートを出さない。 */
@@ -50,8 +55,8 @@ class PopFallbackController {
     /**
      * WebView シートの表示を依頼して結果を待つ。
      *
-     * プロセス内で抑止中なら [PopFallbackOutcome.Suppressed]、前面に UI が無いかログイン画面表示中なら
-     * [PopFallbackOutcome.Skipped] を待たずに返す。
+     * プロセス内で抑止中なら [PopFallbackOutcome.Suppressed]、前面に UI が無い・ログイン画面表示中・
+     * または別の要求が進行中なら [PopFallbackOutcome.Skipped] を待たずに返す。
      */
     suspend fun requestFallback(
         requiredError: FanboxPopError,
@@ -77,7 +82,11 @@ class PopFallbackController {
             onComplete = { result -> deferred.complete(result) },
         )
 
-        _activeRequest.value = request
+        if (!_activeRequest.compareAndSet(null, request)) {
+            return PopFallbackSheetResult(
+                report = PopFallbackReport(outcome = PopFallbackOutcome.Skipped),
+            )
+        }
 
         return try {
             deferred.await()

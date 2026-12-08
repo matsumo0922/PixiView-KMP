@@ -43,6 +43,7 @@ import io.github.aakira.napier.Napier
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import me.matsumo.fanbox.core.common.util.suspendRunCatching
 import me.matsumo.fanbox.core.repository.cookie.FANBOX_WEBVIEW_USER_AGENT
 import me.matsumo.fanbox.core.repository.cookie.toFanboxCookieRecords
 import me.matsumo.fanbox.core.repository.cookie.toWebViewCookies
@@ -52,6 +53,7 @@ import me.matsumo.fanbox.core.repository.pop.PopFallbackRequest
 import me.matsumo.fanbox.core.repository.pop.PopFallbackSheetResult
 import me.matsumo.fanbox.core.repository.pop.PopFallbackStep
 import me.matsumo.fanbox.core.repository.pop.PopIndexedDbState
+import me.matsumo.fanbox.core.repository.pop.classifyPopWebViewPath
 import me.matsumo.fanbox.core.repository.pop.classifyPopWebViewUrl
 import me.matsumo.fanbox.core.repository.pop.isFanboxPopUrl
 import me.matsumo.fanbox.core.repository.pop.popFallbackUrlOf
@@ -105,11 +107,21 @@ internal fun PixiViewPopFallbackSheet(
         request.onComplete(PopFallbackSheetResult(report = report, cookies = cookies))
     }
 
+    fun finishWithOutcome(
+        outcome: PopFallbackOutcome,
+        cookieManager: CookieManager,
+    ) {
+        scope.launch {
+            val cookies = if (outcome == PopFallbackOutcome.Returned) collectFanboxCookies(cookieManager) else emptyList()
+            finish(outcome = outcome, cookies = cookies)
+        }
+    }
+
     LaunchedEffect(request) {
         seedWebViewCookies(
             cookieManager = WebViewCookieManager(),
             cookies = request.initialCookies,
-            usesSecondExpiry = currentPlatform == Platform.IOS,
+            isIos = currentPlatform == Platform.IOS,
         )
         isCookiesSeeded = true
     }
@@ -140,23 +152,19 @@ internal fun PixiViewPopFallbackSheet(
                         .weight(1f),
                     initialUrl = popFallbackUrlOf(request.requiredError),
                     onUrlChange = { url -> lastObservedUrl = url },
-                    onObserverMessage = { raw ->
-                        handlePopObserverMessage(
-                            raw = raw,
-                            onStep = observedSteps::add,
-                            onPopDb = { state -> popDbState = state },
-                        )
-                    },
-                    onOutcome = { outcome, cookieManager ->
-                        scope.launch {
-                            val cookies = if (outcome == PopFallbackOutcome.Returned) {
-                                collectFanboxCookies(cookieManager)
-                            } else {
-                                emptyList()
+                    onObserverEvent = { event, cookieManager ->
+                        when (event) {
+                            is PopObserverEvent.Step -> observedSteps.add(event.step)
+
+                            is PopObserverEvent.PopDb -> popDbState = event.state
+
+                            is PopObserverEvent.Location -> {
+                                lastObservedUrl = "$POP_OBSERVER_ORIGIN${event.path}"
+                                classifyPopWebViewPath(event.path)?.let { outcome -> finishWithOutcome(outcome, cookieManager) }
                             }
-                            finish(outcome = outcome, cookies = cookies)
                         }
                     },
+                    onOutcome = ::finishWithOutcome,
                 )
             } else {
                 Box(
@@ -200,13 +208,14 @@ private fun PopFallbackSheetHeader(
 private fun PopFallbackWebViewBody(
     initialUrl: String,
     onUrlChange: (String?) -> Unit,
-    onObserverMessage: (String) -> Unit,
+    onObserverEvent: (PopObserverEvent, CookieManager) -> Unit,
     onOutcome: (PopFallbackOutcome, CookieManager) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val webViewState = rememberWebViewState(initialUrl)
     val navigator = rememberWebViewNavigator()
     val currentOnUrlChange by rememberUpdatedState(onUrlChange)
+    val currentOnObserverEvent by rememberUpdatedState(onObserverEvent)
     val currentOnOutcome by rememberUpdatedState(onOutcome)
     var observerHandle by remember { mutableStateOf<PopWebViewObserverHandle?>(null) }
     var hasCheckedPopDb by remember { mutableStateOf(false) }
@@ -214,11 +223,12 @@ private fun PopFallbackWebViewBody(
     configurePopWebViewSettings(webViewState)
 
     LaunchedEffect(webViewState.lastLoadedUrl) {
-        val currentUrl = webViewState.lastLoadedUrl
-        currentOnUrlChange(currentUrl)
-
-        val outcome = classifyPopWebViewUrl(currentUrl) ?: return@LaunchedEffect
-        currentOnOutcome(outcome, webViewState.cookieManager)
+        handlePopWebViewUrlChange(
+            currentUrl = webViewState.lastLoadedUrl,
+            cookieManager = webViewState.cookieManager,
+            onUrlChange = currentOnUrlChange,
+            onOutcome = currentOnOutcome,
+        )
     }
 
     LaunchedEffect(webViewState.loadingState, webViewState.lastLoadedUrl) {
@@ -244,7 +254,11 @@ private fun PopFallbackWebViewBody(
             onCreated = { nativeWebView ->
                 observerHandle = attachPopWebViewObserver(
                     webView = nativeWebView,
-                    onMessage = onObserverMessage,
+                    onMessage = { raw ->
+                        parsePopObserverMessage(raw)?.let { event ->
+                            currentOnObserverEvent(event, webViewState.cookieManager)
+                        }
+                    },
                 )
             },
             onDispose = {
@@ -276,16 +290,16 @@ private fun configurePopWebViewSettings(webViewState: WebViewState) {
     }
 }
 
-private fun handlePopObserverMessage(
-    raw: String,
-    onStep: (PopFallbackStep) -> Unit,
-    onPopDb: (PopIndexedDbState) -> Unit,
+private fun handlePopWebViewUrlChange(
+    currentUrl: String?,
+    cookieManager: CookieManager,
+    onUrlChange: (String?) -> Unit,
+    onOutcome: (PopFallbackOutcome, CookieManager) -> Unit,
 ) {
-    when (val event = parsePopObserverMessage(raw)) {
-        is PopObserverEvent.Step -> onStep(event.step)
-        is PopObserverEvent.PopDb -> onPopDb(event.state)
-        null -> Unit
-    }
+    onUrlChange(currentUrl)
+
+    val outcome = classifyPopWebViewUrl(currentUrl) ?: return
+    onOutcome(outcome, cookieManager)
 }
 
 private fun buildFallbackReport(
@@ -305,13 +319,13 @@ private fun buildFallbackReport(
 private suspend fun seedWebViewCookies(
     cookieManager: CookieManager,
     cookies: List<FanboxCookieRecord>,
-    usesSecondExpiry: Boolean,
+    isIos: Boolean,
 ) {
-    val webViewCookies = cookies.toWebViewCookies(usesSecondExpiry = usesSecondExpiry)
+    val webViewCookies = cookies.toWebViewCookies(isIos = isIos)
 
     withContext(Dispatchers.Main) {
         for (cookie in webViewCookies) {
-            runCatching {
+            suspendRunCatching {
                 cookieManager.setCookie(POP_OBSERVER_ORIGIN, cookie)
             }.onFailure { failure ->
                 Napier.w(failure) { "Failed to seed WebView cookie for PoP fallback: ${cookie.name}" }
@@ -320,7 +334,7 @@ private suspend fun seedWebViewCookies(
     }
 }
 
-private suspend fun collectFanboxCookies(cookieManager: CookieManager): List<FanboxCookieRecord> = runCatching {
+private suspend fun collectFanboxCookies(cookieManager: CookieManager): List<FanboxCookieRecord> = suspendRunCatching {
     withContext(Dispatchers.Main) {
         cookieManager.getCookies(POP_OBSERVER_ORIGIN)
     }.toFanboxCookieRecords(Clock.System.now().toEpochMilliseconds())

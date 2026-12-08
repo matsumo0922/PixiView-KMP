@@ -49,6 +49,7 @@ private class PopScriptMessageHandler(
         userContentController: WKUserContentController,
         didReceiveScriptMessage: WKScriptMessage,
     ) {
+        if (didReceiveScriptMessage.frameInfo.securityOrigin.host != "www.fanbox.cc") return
         val body = didReceiveScriptMessage.body as? String ?: return
         onMessage(body)
     }

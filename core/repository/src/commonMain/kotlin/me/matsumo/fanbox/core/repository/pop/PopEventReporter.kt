@@ -72,8 +72,8 @@ internal class PopEventReporter(private val scope: CoroutineScope) {
 /** PoP の手続きの結果を、Crashlytics で同じ結果をまとめられるように記録する例外。 */
 internal class PopAttemptException(message: String) : IllegalStateException(message)
 
-/** 予備手続きが成功したのに元のリクエストの再送が 2xx でなかったかを判定する。 */
-internal fun shouldSuppressPopFallback(attempt: FanboxPopAttempt): Boolean = attempt.fallback == FanboxPopFallbackResult.SUCCEEDED && attempt.retryStatusCode !in 200..299
+/** 予備手続きが成功したのに元のリクエストの再送が 403 だったかを判定する。 */
+internal fun shouldSuppressPopFallback(attempt: FanboxPopAttempt): Boolean = attempt.fallback == FanboxPopFallbackResult.SUCCEEDED && attempt.retryStatusCode == 403
 
 /**
  * 手続きの結果の要約。

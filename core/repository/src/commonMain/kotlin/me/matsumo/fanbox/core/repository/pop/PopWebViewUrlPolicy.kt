@@ -34,7 +34,7 @@ fun classifyPopWebViewUrl(url: String?): PopFallbackOutcome? {
     if (url.isNullOrBlank()) return null
 
     val host = urlHostOf(url) ?: return null
-    val path = urlPathOf(url, host).trimEnd('/')
+    val path = urlPathOf(url, host)
 
     if (host == "accounts.pixiv.net" || host == "oauth.secure.pixiv.net") {
         return PopFallbackOutcome.LoginRedirect
@@ -42,9 +42,22 @@ fun classifyPopWebViewUrl(url: String?): PopFallbackOutcome? {
 
     if (!isFanboxHost(host)) return null
 
-    if (path.matchesSegment("/pop")) return null
-    if (path.matchesSegment("/login") || path.matchesSegment("/logout")) return PopFallbackOutcome.LoginRedirect
-    if (path == "/creators/find") return PopFallbackOutcome.Returned
+    return classifyPopWebViewPath(path)
+}
+
+/**
+ * `www.fanbox.cc` 上のパス（`location.pathname`）から終了判定を行う。
+ *
+ * SPA の `history.pushState` / `replaceState` / `popstate` で URL が変わった場合の判定にも使う。
+ */
+fun classifyPopWebViewPath(path: String?): PopFallbackOutcome? {
+    if (path.isNullOrBlank()) return null
+
+    val normalizedPath = path.substringBefore('?').substringBefore('#').trimEnd('/')
+
+    if (normalizedPath.matchesSegment("/pop")) return null
+    if (normalizedPath.matchesSegment("/login") || normalizedPath.matchesSegment("/logout")) return PopFallbackOutcome.LoginRedirect
+    if (normalizedPath == "/creators/find") return PopFallbackOutcome.Returned
 
     return PopFallbackOutcome.UnexpectedPage
 }

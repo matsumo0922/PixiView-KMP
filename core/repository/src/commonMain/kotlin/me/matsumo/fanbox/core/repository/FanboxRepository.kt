@@ -72,6 +72,7 @@ import me.matsumo.fanbox.core.model.fanbox.UserId
 import me.matsumo.fanbox.core.model.forbiddenReasonOf
 import me.matsumo.fanbox.core.model.toFanboxErrorKind
 import me.matsumo.fanbox.core.model.toLoginState
+import me.matsumo.fanbox.core.repository.cookie.diffFanboxCookies
 import me.matsumo.fanbox.core.repository.mapper.toBell
 import me.matsumo.fanbox.core.repository.mapper.toComment
 import me.matsumo.fanbox.core.repository.mapper.toCreatorDetail
@@ -434,14 +435,14 @@ class FanboxRepositoryImpl(
         var isCookieChanged = false
 
         if (isSucceeded && sheetResult.cookies.isNotEmpty()) {
-            val changedCookies = diffCookies(initialCookies, sheetResult.cookies)
+            val changedCookies = diffFanboxCookies(initialCookies, sheetResult.cookies)
             isCookieChanged = changedCookies.isNotEmpty()
 
             if (changedCookies.isNotEmpty()) {
                 fanbox.setCookies(changedCookies, reset = false)
             }
 
-            val newSessionId = sheetResult.cookies.find { it.name == FANBOX_SESSION_ID_NAME }?.value
+            val newSessionId = changedCookies.find { it.name == FANBOX_SESSION_ID_NAME }?.value
             val isSessionChanged = newSessionId != null && newSessionId != initialSessionId
             if (isSessionChanged) {
                 suspendRunCatching { fanbox.updateCsrfToken() }.onFailure { failure ->
@@ -453,15 +454,6 @@ class FanboxRepositoryImpl(
         popEventReporter.recordFallbackReport(sheetResult.report.copy(isCookieChanged = isCookieChanged))
 
         return if (isSucceeded) FanboxPopFallbackResult.SUCCEEDED else FanboxPopFallbackResult.FAILED
-    }
-
-    private fun diffCookies(
-        before: List<FanboxCookieRecord>,
-        after: List<FanboxCookieRecord>,
-    ): List<FanboxCookieRecord> {
-        val beforeValues = before.associate { record -> record.name to record.value }
-
-        return after.filter { record -> beforeValues[record.name] != record.value }
     }
 
     /**
@@ -485,6 +477,7 @@ class FanboxRepositoryImpl(
      */
     override suspend fun logout() = withContext(ioDispatcher + NonCancellable) {
         clearSession()
+        popFallbackController.clearSuppression()
 
         runCatching { popKeyStore.delete() }.onFailure { failure ->
             Napier.w(failure) { "Failed to delete the FANBOX PoP key while logging out." }
@@ -521,6 +514,7 @@ class FanboxRepositoryImpl(
 
     override suspend fun setSessionId(sessionId: String) {
         resetUnreadableSession()
+        popFallbackController.clearSuppression()
         fanbox.setFanboxSessionId(sessionId)
     }
 
@@ -543,6 +537,7 @@ class FanboxRepositoryImpl(
 
     override suspend fun setCookies(cookies: List<FanboxCookieRecord>) {
         resetUnreadableSession()
+        popFallbackController.clearSuppression()
         fanbox.setCookies(cookies, reset = true)
     }
 

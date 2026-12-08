@@ -138,8 +138,9 @@ class PopEventReporterTest {
         )
 
         assertTrue(shouldSuppressPopFallback(base.copy(retryStatusCode = 403)))
-        assertTrue(shouldSuppressPopFallback(base.copy(retryStatusCode = null)))
+        assertFalse(shouldSuppressPopFallback(base.copy(retryStatusCode = null)))
+        assertFalse(shouldSuppressPopFallback(base.copy(retryStatusCode = 500)))
         assertFalse(shouldSuppressPopFallback(base.copy(retryStatusCode = 200)))
-        assertFalse(shouldSuppressPopFallback(base.copy(fallback = FanboxPopFallbackResult.FAILED, retryStatusCode = null)))
+        assertFalse(shouldSuppressPopFallback(base.copy(fallback = FanboxPopFallbackResult.FAILED, retryStatusCode = 403)))
     }
 }

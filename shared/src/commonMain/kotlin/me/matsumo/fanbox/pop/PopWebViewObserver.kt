@@ -39,10 +39,37 @@ private val POP_SEND_HELPER_JS: String = """
 internal val POP_DOCUMENT_START_SCRIPT: String = """
 (function() {
   try {
+    if (location.origin !== '$POP_OBSERVER_ORIGIN') return;
     if (window.__pvPopObserved) return;
     window.__pvPopObserved = true;
     var codeRegex = /^[a-z][a-z_]{2,31}$/;
 $POP_SEND_HELPER_JS
+    function reportLocation() {
+      try {
+        if (location.origin === '$POP_OBSERVER_ORIGIN' && typeof location.pathname === 'string') {
+          send({ type: 'location', path: location.pathname });
+        }
+      } catch (_) {}
+    }
+    if (typeof history !== 'undefined') {
+      if (typeof history.pushState === 'function') {
+        var origPushState = history.pushState;
+        history.pushState = function() {
+          var result = origPushState.apply(this, arguments);
+          reportLocation();
+          return result;
+        };
+      }
+      if (typeof history.replaceState === 'function') {
+        var origReplaceState = history.replaceState;
+        history.replaceState = function() {
+          var result = origReplaceState.apply(this, arguments);
+          reportLocation();
+          return result;
+        };
+      }
+    }
+    window.addEventListener('popstate', reportLocation);
     function stepOf(url) {
       if (typeof url !== 'string' || url.indexOf('api.fanbox.cc/pop.') === -1) return null;
       if (url.indexOf('pop.createChallenge') !== -1) return 'challenge';
@@ -67,7 +94,7 @@ $POP_SEND_HELPER_JS
     if (typeof window.fetch === 'function') {
       var origFetch = window.fetch;
       window.fetch = function(input) {
-        var url = typeof input === 'string' ? input : (input && input.url ? input.url : '');
+        var url = typeof input === 'string' ? input : String((input && input.url) || input || '');
         var step = stepOf(url);
         var promise = origFetch.apply(this, arguments);
         if (!step) return promise;
@@ -118,6 +145,7 @@ $POP_SEND_HELPER_JS
 internal val POP_INDEXED_DB_CHECK_SCRIPT: String = """
 (function() {
   try {
+    if (location.origin !== '$POP_OBSERVER_ORIGIN') return;
 $POP_SEND_HELPER_JS
     if (typeof indexedDB === 'undefined' || typeof indexedDB.databases !== 'function') {
       send({ type: 'pop_db', state: 'unknown' });
@@ -140,6 +168,9 @@ internal sealed interface PopObserverEvent {
 
     /** `indexedDB.databases()` の `fanbox_pop` 有無。 */
     data class PopDb(val state: PopIndexedDbState) : PopObserverEvent
+
+    /** `history.pushState` / `replaceState` / `popstate` によるパス遷移（クエリなし）。 */
+    data class Location(val path: String) : PopObserverEvent
 }
 
 /** 観測スクリプトとメッセージリスナーを解除するためのハンドル。 */
@@ -164,6 +195,7 @@ internal fun parsePopObserverMessage(raw: String?): PopObserverEvent? {
     return when (type) {
         "step" -> parseStepEvent(jsonObject)
         "pop_db" -> parsePopDbEvent(jsonObject)
+        "location" -> jsonObject["path"]?.jsonPrimitive?.contentOrNull?.let(PopObserverEvent::Location)
         else -> null
     }
 }
