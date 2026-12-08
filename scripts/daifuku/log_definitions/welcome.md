@@ -28,7 +28,7 @@
 - method: !string 32
   - ログインの方法。web は WebView、session_id は FANBOXSESSID の直接入力
 - trigger: !string 32
-  - 確かめた契機。redirect は戻り先の URL を開いたとき、fanbox_page はそれ以外の FANBOX のページを開いたとき、help はヘルプからログインを押したとき、input は FANBOXSESSID を入力したとき
+  - 確かめた契機。redirect は戻り先の URL を開いたとき、fanbox_page はそれ以外の FANBOX のページを開いたとき、pop_blocked は /pop への遷移を抑止したとき、help はヘルプからログインを押したとき、input は FANBOXSESSID を入力したとき
 - result: !string 32
   - 確かめた結果。logged_in / logged_out / session_unreadable / unverified のいずれか
 - error_kind: !string 32
@@ -41,3 +41,9 @@ WebView のログイン画面を閉じたときのログ
   - 最後に読み込んだページのホスト。読み込んでいない場合は空文字
 - is_logged_in: !boolean
   - ログインできたかどうか
+
+## web_login_pop_blocked
+WebView のログイン画面で /pop への遷移を抑止したときのログ
+
+- source: !string 32
+  - 抑止した箇所。interceptor は RequestInterceptor、url_observer は URL 監視

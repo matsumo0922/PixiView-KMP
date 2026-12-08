@@ -7,6 +7,7 @@ import me.matsumo.fanbox.core.common.util.suspendRunCatching
 import me.matsumo.fanbox.core.model.LoginState
 import me.matsumo.fanbox.core.repository.FanboxRepository
 import me.matsumo.fanbox.core.repository.SettingRepository
+import me.matsumo.fanbox.core.repository.cookie.toFanboxCookieRecords
 import me.matsumo.fanbox.feature.welcome.LoginCheckTrigger
 import me.matsumo.fanbox.feature.welcome.sendLoginChecked
 import kotlin.time.Clock

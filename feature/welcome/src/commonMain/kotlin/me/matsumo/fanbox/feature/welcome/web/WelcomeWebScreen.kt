@@ -34,8 +34,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.multiplatform.webview.cookie.Cookie
 import com.multiplatform.webview.cookie.WebViewCookieManager
+import com.multiplatform.webview.request.RequestInterceptor
+import com.multiplatform.webview.request.WebRequest
+import com.multiplatform.webview.request.WebRequestInterceptResult
 import com.multiplatform.webview.web.LoadingState
 import com.multiplatform.webview.web.WebView
+import com.multiplatform.webview.web.WebViewNavigator
+import com.multiplatform.webview.web.WebViewState
+import com.multiplatform.webview.web.rememberWebViewNavigator
 import com.multiplatform.webview.web.rememberWebViewState
 import io.github.aakira.napier.Napier
 import kotlinx.collections.immutable.toImmutableList
@@ -46,6 +52,9 @@ import me.matsumo.fanbox.core.logs.category.WelcomeLog
 import me.matsumo.fanbox.core.logs.logger.send
 import me.matsumo.fanbox.core.model.LoginState
 import me.matsumo.fanbox.core.model.SimpleAlertContents
+import me.matsumo.fanbox.core.repository.cookie.FANBOX_WEBVIEW_USER_AGENT
+import me.matsumo.fanbox.core.repository.pop.PopFallbackController
+import me.matsumo.fanbox.core.repository.pop.isFanboxPopUrl
 import me.matsumo.fanbox.core.resources.Res
 import me.matsumo.fanbox.core.resources.welcome_login_title
 import me.matsumo.fanbox.core.resources.welcome_login_web_help
@@ -67,6 +76,7 @@ internal fun WelcomeWebScreen(
     modifier: Modifier = Modifier,
     viewModel: WelcomeWebViewModel = koinViewModel(),
     snackExtension: ToastExtension = koinInject(),
+    popFallbackController: PopFallbackController = koinInject(),
 ) {
     val fanboxOrigin = "https://www.fanbox.cc"
     val fanboxUrl = "$fanboxOrigin/login"
@@ -96,19 +106,52 @@ internal fun WelcomeWebScreen(
         }
     }
 
-    webViewState.webSettings.apply {
-        isJavaScriptEnabled = true
-        customUserAgentString = "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36"
+    suspend fun refreshFanboxCookies(): String? {
+        // FANBOX オリジンの Cookie だけを保持する。ログインは oauth.secure.pixiv.net を経由するが、
+        // そのオリジンの Cookie は FANBOX のリクエストに不要であり、保存すると以降のすべての
+        // リクエストに送信され続ける。
+        val fanboxCookies = webViewState.cookieManager.getCookies(fanboxOrigin)
 
-        androidWebSettings.apply {
-            domStorageEnabled = true
-            isJavaScriptEnabled = true
+        currentCookies.clear()
+        currentCookies.addAll(fanboxCookies)
+
+        return currentCookies.find { it.name == "FANBOXSESSID" }?.value
+    }
+
+    suspend fun handlePopBlocked(source: String) {
+        WelcomeLog.webLoginPopBlocked(source = source).send()
+
+        val sessionId = refreshFanboxCookies()
+        val isUncheckedSession = sessionId != null && sessionId != checkedSessionId
+        if (!isUncheckedSession) return
+
+        // Cookie の値は認証情報そのものであり、logcat に残すと他経路から読み取られうるため出力しない。
+        Napier.d { "blocked /pop during web login ($source). cookies: ${currentCookies.map { it.name }}" }
+
+        checkedSessionId = sessionId
+        tryLogin(LoginCheckTrigger.PopBlocked)
+    }
+
+    val requestInterceptor = remember(scope) {
+        createPopBlockingRequestInterceptor {
+            scope.launch { handlePopBlocked("interceptor") }
         }
     }
+    val navigator = rememberWebViewNavigator(
+        coroutineScope = scope,
+        requestInterceptor = requestInterceptor,
+    )
+
+    configureWelcomeWebViewSettings(webViewState)
 
     LaunchedEffect(true) {
         navigateToLoginAlert.invoke(SimpleAlertContents.Login)
         withContext(Dispatchers.Main) { WebViewCookieManager().removeAllCookies() }
+    }
+
+    DisposableEffect(popFallbackController) {
+        popFallbackController.setWelcomeWebVisible(true)
+        onDispose { popFallbackController.setWelcomeWebVisible(false) }
     }
 
     // どの画面で利用者が諦めたかを数える。認証画面で止まったのか、ログイン後の FANBOX まで戻れなかったのかを分けるため。
@@ -123,15 +166,13 @@ internal fun WelcomeWebScreen(
 
     // ページを読み込むたびに Cookie を取り直し、ログインが終わっていれば確かめに行く。
     suspend fun onPageLoaded(url: String?) {
-        // FANBOX オリジンの Cookie だけを保持する。ログインは oauth.secure.pixiv.net を経由するが、
-        // そのオリジンの Cookie は FANBOX のリクエストに不要であり、保存すると以降のすべての
-        // リクエストに送信され続ける。
-        val fanboxCookies = webViewState.cookieManager.getCookies(fanboxOrigin)
+        if (isFanboxPopUrl(url)) {
+            navigator.stopLoading()
+            handlePopBlocked("url_observer")
+            return
+        }
 
-        currentCookies.clear()
-        currentCookies.addAll(fanboxCookies)
-
-        val sessionId = currentCookies.find { it.name == "FANBOXSESSID" }?.value
+        val sessionId = refreshFanboxCookies()
         val shouldCheck = shouldCheckWebLogin(
             url = url,
             redirectUrl = fanboxRedirectUrl,
@@ -209,6 +250,7 @@ internal fun WelcomeWebScreen(
             WebView(
                 modifier = Modifier.fillMaxSize(),
                 state = webViewState,
+                navigator = navigator,
             )
 
             (webViewState.loadingState as? LoadingState.Loading)?.also {
@@ -234,5 +276,30 @@ internal fun WelcomeWebScreen(
                 }
             },
         )
+    }
+}
+
+private fun configureWelcomeWebViewSettings(webViewState: WebViewState) {
+    webViewState.webSettings.apply {
+        isJavaScriptEnabled = true
+        customUserAgentString = FANBOX_WEBVIEW_USER_AGENT
+
+        androidWebSettings.apply {
+            domStorageEnabled = true
+            isJavaScriptEnabled = true
+        }
+    }
+}
+
+private fun createPopBlockingRequestInterceptor(onPopBlocked: () -> Unit): RequestInterceptor = object : RequestInterceptor {
+    override fun onInterceptUrlRequest(
+        request: WebRequest,
+        navigator: WebViewNavigator,
+    ): WebRequestInterceptResult {
+        if (!isFanboxPopUrl(request.url)) return WebRequestInterceptResult.Allow
+
+        onPopBlocked()
+
+        return WebRequestInterceptResult.Reject
     }
 }

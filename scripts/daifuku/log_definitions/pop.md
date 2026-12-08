@@ -18,3 +18,17 @@ PoP の手続きを 1 回行い、元のリクエストを再送したときの�
   - 手続きを最後まで進められなかった理由。none、csrf_unavailable、challenge_missing、key_unavailable、network、timeout
 - retry_status: !integer
   - 手続きの後に再送した元のリクエストの HTTP status。再送しなかったか、応答を受け取れなかった場合は 0
+- fallback: !string 16
+  - ネイティブ失敗時の予備手続きの結果。none、skipped、succeeded、failed
+- fb_outcome: !string 32
+  - WebView の予備手続きの終了理由。none、returned、closed、load_error、login_redirect、skipped
+- fb_pop_db: !string 16
+  - WebView の indexedDB に fanbox_pop があるか。none、true、false、unknown
+- fb_steps: !string 100
+  - WebView の中で観測した pop.* の手順と HTTP status。challenge:200,verify:200 など。無い場合は none
+- fb_last_path: !string 32
+  - WebView が最後に表示した既知パス（先頭 1〜2 段、query なし）。none、/pop、/creators/find、/、/login、/logout、other
+- fb_cookie_changed: !boolean
+  - WebView から戻した Cookie に変化があったか
+- fb_elapsed_s: !integer
+  - WebView の予備手続きにかかった秒数

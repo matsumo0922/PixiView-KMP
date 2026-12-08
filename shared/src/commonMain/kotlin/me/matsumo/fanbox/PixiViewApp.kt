@@ -31,6 +31,7 @@ import me.matsumo.fanbox.core.model.GuestSource
 import me.matsumo.fanbox.core.model.ScreenState
 import me.matsumo.fanbox.core.model.Setting
 import me.matsumo.fanbox.core.model.ThemeConfig
+import me.matsumo.fanbox.core.repository.pop.PopFallbackController
 import me.matsumo.fanbox.core.resources.Res
 import me.matsumo.fanbox.core.resources.guest_updating
 import me.matsumo.fanbox.core.ui.AsyncLoadContents
@@ -48,6 +49,7 @@ import me.matsumo.fanbox.core.ui.theme.LightDefaultColorScheme
 import me.matsumo.fanbox.core.ui.theme.PixiViewTheme
 import me.matsumo.fanbox.core.ui.view.LoadingView
 import me.matsumo.fanbox.core.ui.view.NativeView
+import me.matsumo.fanbox.pop.PixiViewPopFallbackSheet
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
@@ -62,10 +64,12 @@ fun PixiViewApp(
     viewModel: PixiViewViewModel = koinViewModel(),
     navigatorExtension: NavigatorExtension = koinInject(),
     pixiViewConfig: PixiViewConfig = koinInject(),
+    popFallbackController: PopFallbackController = koinInject(),
 ) {
     val scope = rememberCoroutineScope()
     val screenState by viewModel.screenState.collectAsStateWithLifecycle()
     val guestSource by viewModel.guestSource.collectAsStateWithLifecycle()
+    val activePopFallbackRequest by popFallbackController.activeRequest.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
     val shouldUseDarkTheme = shouldUseDarkTheme(screenState)
 
@@ -153,18 +157,27 @@ fun PixiViewApp(
                             }
                         }
                     }
+
+                    activePopFallbackRequest?.takeIf { !uiState.isAppLocked }?.let { request ->
+                        PixiViewPopFallbackSheet(request)
+                    }
                 }
             }
 
-            DisposableEffect(lifecycleOwner) {
+            DisposableEffect(lifecycleOwner, popFallbackController) {
                 val observer = object : DefaultLifecycleObserver {
                     override fun onCreate(owner: LifecycleOwner) {
                         // viewModel.billingClientInitialize()
                     }
 
                     override fun onResume(owner: LifecycleOwner) {
+                        popFallbackController.setUiHostForeground(true)
                         viewModel.setAppLock(true)
                         viewModel.billingClientUpdate()
+                    }
+
+                    override fun onPause(owner: LifecycleOwner) {
+                        popFallbackController.setUiHostForeground(false)
                     }
 
                     override fun onDestroy(owner: LifecycleOwner) {
@@ -173,7 +186,10 @@ fun PixiViewApp(
                 }
 
                 lifecycleOwner.lifecycle.addObserver(observer)
-                onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+                onDispose {
+                    lifecycleOwner.lifecycle.removeObserver(observer)
+                    popFallbackController.onUiHostDisposed()
+                }
             }
         }
     }

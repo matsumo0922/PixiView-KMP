@@ -101,12 +101,16 @@ import me.matsumo.fanbox.core.repository.paging.SearchCreatorsPagingSource
 import me.matsumo.fanbox.core.repository.paging.SearchPostsPagingSource
 import me.matsumo.fanbox.core.repository.paging.SupportedPostsPagingSource
 import me.matsumo.fanbox.core.repository.pop.PopEventReporter
+import me.matsumo.fanbox.core.repository.pop.PopFallbackController
+import me.matsumo.fanbox.core.repository.pop.PopFallbackOutcome
 import me.matsumo.fankt.fanbox.Fanbox
 import me.matsumo.fankt.fanbox.FanboxCookieRecord
 import me.matsumo.fankt.fanbox.FanboxException
 import me.matsumo.fankt.fanbox.FanboxListItemSchemaMismatch
 import me.matsumo.fankt.fanbox.FanboxLogLevel
 import me.matsumo.fankt.fanbox.InMemoryFanboxTokenStore
+import me.matsumo.fankt.fanbox.pop.FanboxPopError
+import me.matsumo.fankt.fanbox.pop.FanboxPopFallbackResult
 import me.matsumo.fankt.fanbox.pop.FanboxPopKeyStore
 import org.koin.core.component.KoinComponent
 import kotlin.random.Random
@@ -311,6 +315,7 @@ class FanboxRepositoryImpl(
     private val guestCacheFactory: GuestCacheFactory,
     private val pixiViewConfig: PixiViewConfig,
     private val popKeyStore: FanboxPopKeyStore,
+    private val popFallbackController: PopFallbackController,
 ) : FanboxRepository,
     KoinComponent {
 
@@ -397,9 +402,57 @@ class FanboxRepositoryImpl(
             guestEventListener = guestEventReporter::report,
             popKeyStore = popKeyStore,
             popEventListener = popEventReporter::report,
+            popFallback = ::runPopFallback,
             bypassesCdnCache = bypassesCdnCache,
         ),
     )
+
+    private suspend fun runPopFallback(requiredError: FanboxPopError): FanboxPopFallbackResult {
+        val initialCookies = cookieStorage.snapshot()
+        val initialSessionId = initialCookies.find { it.name == FANBOX_SESSION_ID_NAME }?.value
+        val sheetResult = popFallbackController.requestFallback(
+            requiredError = requiredError,
+            initialCookies = initialCookies,
+        )
+
+        if (sheetResult.report.outcome == PopFallbackOutcome.Skipped) {
+            popEventReporter.recordFallbackReport(sheetResult.report)
+            return FanboxPopFallbackResult.SKIPPED
+        }
+
+        val isSucceeded = sheetResult.report.outcome == PopFallbackOutcome.Returned
+        var isCookieChanged = false
+
+        if (isSucceeded && sheetResult.cookies.isNotEmpty()) {
+            val changedCookies = diffCookies(initialCookies, sheetResult.cookies)
+            isCookieChanged = changedCookies.isNotEmpty()
+
+            if (changedCookies.isNotEmpty()) {
+                fanbox.setCookies(changedCookies, reset = false)
+            }
+
+            val newSessionId = sheetResult.cookies.find { it.name == FANBOX_SESSION_ID_NAME }?.value
+            val isSessionChanged = newSessionId != null && newSessionId != initialSessionId
+            if (isSessionChanged) {
+                suspendRunCatching { fanbox.updateCsrfToken() }.onFailure { failure ->
+                    Napier.w(failure) { "Failed to refresh CSRF token after PoP WebView fallback." }
+                }
+            }
+        }
+
+        popEventReporter.recordFallbackReport(sheetResult.report.copy(isCookieChanged = isCookieChanged))
+
+        return if (isSucceeded) FanboxPopFallbackResult.SUCCEEDED else FanboxPopFallbackResult.FAILED
+    }
+
+    private fun diffCookies(
+        before: List<FanboxCookieRecord>,
+        after: List<FanboxCookieRecord>,
+    ): List<FanboxCookieRecord> {
+        val beforeValues = before.associate { record -> record.name to record.value }
+
+        return after.filter { record -> beforeValues[record.name] != record.value }
+    }
 
     /**
      * ログアウトする。

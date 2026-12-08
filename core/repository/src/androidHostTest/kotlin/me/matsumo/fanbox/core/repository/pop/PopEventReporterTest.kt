@@ -3,6 +3,7 @@ package me.matsumo.fanbox.core.repository.pop
 import me.matsumo.fankt.fanbox.pop.FanboxPopAttempt
 import me.matsumo.fankt.fanbox.pop.FanboxPopError
 import me.matsumo.fankt.fanbox.pop.FanboxPopFailure
+import me.matsumo.fankt.fanbox.pop.FanboxPopFallbackResult
 import me.matsumo.fankt.fanbox.pop.FanboxPopKeyState
 import me.matsumo.fankt.fanbox.pop.FanboxPopStep
 import me.matsumo.fankt.fanbox.pop.FanboxPopStepResult
@@ -36,7 +37,7 @@ class PopEventReporterTest {
 
         assertEquals(
             expected = "endpoint=post.info, required=verify, key=loaded, " +
-                "steps=challenge:200,verify:403/register,challenge:200,register:200, csrf_refreshed=false, failure=none, set_cookie=true, retry=200",
+                "steps=challenge:200,verify:403/register,challenge:200,register:200, csrf_refreshed=false, failure=none, set_cookie=true, retry=200, fallback=none",
             actual = attempt.summary(),
         )
     }
@@ -54,7 +55,7 @@ class PopEventReporterTest {
         )
 
         assertEquals(
-            expected = "endpoint=post.info, required=register, key=created, steps=challenge:none, csrf_refreshed=true, failure=network, set_cookie=false, retry=none",
+            expected = "endpoint=post.info, required=register, key=created, steps=challenge:none, csrf_refreshed=true, failure=network, set_cookie=false, retry=none, fallback=none",
             actual = attempt.summary(),
         )
     }
@@ -80,8 +81,44 @@ class PopEventReporterTest {
         )
 
         assertEquals(
-            expected = "endpoint=post.info, required=verify, key=created, steps=challenge:200,register:401/code=general_error, csrf_refreshed=false, failure=none, set_cookie=true, retry=none",
+            expected = "endpoint=post.info, required=verify, key=created, steps=challenge:200,register:401/code=general_error, csrf_refreshed=false, failure=none, set_cookie=true, retry=none, fallback=none",
             actual = attempt.summary(),
+        )
+    }
+
+    @Test
+    fun fallbackReportIsIncludedInSummary() {
+        val attempt = FanboxPopAttempt(
+            endpoint = "post.info",
+            requiredError = FanboxPopError.SIGNATURE_REQUIRED,
+            keyState = FanboxPopKeyState.LOADED,
+            isCsrfTokenRefreshed = false,
+            steps = listOf(
+                FanboxPopStepResult(FanboxPopStep.CREATE_CHALLENGE, statusCode = 200, error = null),
+                FanboxPopStepResult(FanboxPopStep.VERIFY_SIGNATURE, statusCode = 401, error = FanboxPopError.OTHER, errorCode = "general_error"),
+            ),
+            failure = null,
+            hasSetCookie = false,
+            retryStatusCode = 200,
+            fallback = FanboxPopFallbackResult.SUCCEEDED,
+        )
+        val report = PopFallbackReport(
+            outcome = PopFallbackOutcome.Returned,
+            popDb = PopIndexedDbState.Present,
+            steps = listOf(
+                PopFallbackStep("challenge", 200),
+                PopFallbackStep("verify", 200),
+            ),
+            lastPath = "/creators/find",
+            isCookieChanged = true,
+            elapsedSeconds = 12,
+        )
+
+        assertEquals(
+            expected = "endpoint=post.info, required=verify, key=loaded, " +
+                "steps=challenge:200,verify:401/code=general_error, csrf_refreshed=false, failure=none, set_cookie=false, retry=200, " +
+                "fallback=succeeded, fb_outcome=returned, fb_pop_db=true, fb_steps=challenge:200,verify:200, fb_last_path=/creators/find, fb_cookie_changed=true, fb_elapsed_s=12",
+            actual = attempt.summary(report),
         )
     }
 }

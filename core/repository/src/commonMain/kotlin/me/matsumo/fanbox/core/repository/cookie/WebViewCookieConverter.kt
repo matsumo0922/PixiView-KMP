@@ -1,4 +1,4 @@
-package me.matsumo.fanbox.feature.welcome.web
+package me.matsumo.fanbox.core.repository.cookie
 
 import me.matsumo.fankt.fanbox.FanboxCookieRecord
 import com.multiplatform.webview.cookie.Cookie as WebViewCookie
@@ -16,7 +16,7 @@ import com.multiplatform.webview.cookie.Cookie as WebViewCookie
  * fankt の Room storage も schema v3 で全レコードをドメイン Cookie として保存するため、ここで true を
  * 立てても永続化を経た時点で false に戻る。
  */
-internal fun List<WebViewCookie>.toFanboxCookieRecords(nowEpochMilliseconds: Long): List<FanboxCookieRecord> = map { cookie ->
+fun List<WebViewCookie>.toFanboxCookieRecords(nowEpochMilliseconds: Long): List<FanboxCookieRecord> = map { cookie ->
     FanboxCookieRecord(
         domain = cookie.domain ?: FANBOX_COOKIE_DOMAIN,
         path = cookie.path ?: "/",
@@ -25,6 +25,26 @@ internal fun List<WebViewCookie>.toFanboxCookieRecords(nowEpochMilliseconds: Lon
         expiresAtEpochMilliseconds = cookie.expiresAtEpochMilliseconds(nowEpochMilliseconds),
         secure = cookie.isSecure ?: false,
         hostOnly = false,
+    )
+}
+
+/**
+ * fankt の保存形式の Cookie を WebView へ渡す形式へ変換する。
+ *
+ * `compose-webview-multiplatform` の `setCookie` は iOS が秒、Android がミリ秒を期待するため、
+ * [usesSecondExpiry] で有効期限の単位を切り替える。
+ */
+fun List<FanboxCookieRecord>.toWebViewCookies(usesSecondExpiry: Boolean): List<WebViewCookie> = map { record ->
+    WebViewCookie(
+        name = record.name,
+        value = record.value,
+        domain = record.domain.ifBlank { FANBOX_COOKIE_DOMAIN },
+        path = record.path.ifBlank { "/" },
+        expiresDate = record.expiresAtEpochMilliseconds?.let { millis ->
+            if (usesSecondExpiry) millis / MILLISECONDS_PER_SECOND else millis
+        },
+        isSessionOnly = record.expiresAtEpochMilliseconds == null,
+        isSecure = record.secure,
     )
 }
 
@@ -55,7 +75,11 @@ private fun WebViewCookie.expiresAtEpochMilliseconds(nowEpochMilliseconds: Long)
 }
 
 /** Cookie の domain 属性が取れない場合に補うドメイン。サブドメインにも送られる。 */
-internal const val FANBOX_COOKIE_DOMAIN: String = "fanbox.cc"
+const val FANBOX_COOKIE_DOMAIN: String = "fanbox.cc"
+
+/** FANBOX 向けの WebView（ログインと PoP の予備手続き）で共通して使う User-Agent。 */
+const val FANBOX_WEBVIEW_USER_AGENT: String =
+    "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36"
 
 private const val MILLISECONDS_PER_SECOND: Long = 1000L
 
