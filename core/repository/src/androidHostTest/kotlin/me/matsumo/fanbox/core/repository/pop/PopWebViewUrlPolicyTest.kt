@@ -37,11 +37,38 @@ class PopWebViewUrlPolicyTest {
     fun classifyPopWebViewUrlDistinguishesReturnLoginAndPop() {
         assertNull(classifyPopWebViewUrl("https://www.fanbox.cc/pop?mode=verify"))
         assertEquals(PopFallbackOutcome.Returned, classifyPopWebViewUrl("https://www.fanbox.cc/creators/find"))
-        assertEquals(PopFallbackOutcome.Returned, classifyPopWebViewUrl("https://www.fanbox.cc/"))
+        assertEquals(PopFallbackOutcome.Returned, classifyPopWebViewUrl("https://www.fanbox.cc/creators/find?x=1"))
+        assertEquals(PopFallbackOutcome.UnexpectedPage, classifyPopWebViewUrl("https://www.fanbox.cc/"))
+        assertEquals(PopFallbackOutcome.UnexpectedPage, classifyPopWebViewUrl("https://www.fanbox.cc/manage"))
         assertEquals(PopFallbackOutcome.LoginRedirect, classifyPopWebViewUrl("https://www.fanbox.cc/login"))
         assertEquals(PopFallbackOutcome.LoginRedirect, classifyPopWebViewUrl("https://www.fanbox.cc/logout?return_to=foo"))
         assertEquals(PopFallbackOutcome.LoginRedirect, classifyPopWebViewUrl("https://accounts.pixiv.net/login"))
         assertNull(classifyPopWebViewUrl("https://challenges.cloudflare.com/turnstile"))
+    }
+
+    @Test
+    fun fallbackReportRequiresAcceptedKeyStepWhenObserved() {
+        val acceptedKeyStep = PopFallbackReport(
+            outcome = PopFallbackOutcome.Returned,
+            steps = listOf(PopFallbackStep("challenge", 200), PopFallbackStep("verify", 200)),
+        )
+        val rejectedKeyStep = PopFallbackReport(
+            outcome = PopFallbackOutcome.Returned,
+            steps = listOf(PopFallbackStep("challenge", 200), PopFallbackStep("verify", 401, "general_error")),
+        )
+        val unobservedSteps = PopFallbackReport(
+            outcome = PopFallbackOutcome.Returned,
+            steps = emptyList(),
+        )
+        val unexpectedPage = PopFallbackReport(
+            outcome = PopFallbackOutcome.UnexpectedPage,
+            steps = listOf(PopFallbackStep("verify", 200)),
+        )
+
+        assertTrue(acceptedKeyStep.isFallbackSucceeded)
+        assertFalse(rejectedKeyStep.isFallbackSucceeded)
+        assertTrue(unobservedSteps.isFallbackSucceeded)
+        assertFalse(unexpectedPage.isFallbackSucceeded)
     }
 
     @Test

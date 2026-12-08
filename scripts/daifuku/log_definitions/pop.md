@@ -21,7 +21,7 @@ PoP の手続きを 1 回行い、元のリクエストを再送したときの�
 - fallback: !string 16
   - ネイティブ失敗時の予備手続きの結果。none、skipped、succeeded、failed
 - fb_outcome: !string 32
-  - WebView の予備手続きの終了理由。none、returned、closed、load_error、login_redirect、skipped
+  - WebView の予備手続きの終了理由。none、returned、unexpected_page、closed、load_error、login_redirect、skipped、suppressed
 - fb_pop_db: !string 16
   - WebView の indexedDB に fanbox_pop があるか。none、true、false、unknown
 - fb_steps: !string 100

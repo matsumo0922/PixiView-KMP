@@ -9,6 +9,8 @@ import me.matsumo.fankt.fanbox.pop.FanboxPopStep
 import me.matsumo.fankt.fanbox.pop.FanboxPopStepResult
 import org.junit.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 /**
  * PoP の手続きの結果を、Crashlytics に記録する要約にする処理を検証するテスト。
@@ -117,8 +119,27 @@ class PopEventReporterTest {
         assertEquals(
             expected = "endpoint=post.info, required=verify, key=loaded, " +
                 "steps=challenge:200,verify:401/code=general_error, csrf_refreshed=false, failure=none, set_cookie=false, retry=200, " +
-                "fallback=succeeded, fb_outcome=returned, fb_pop_db=true, fb_steps=challenge:200,verify:200, fb_last_path=/creators/find, fb_cookie_changed=true, fb_elapsed_s=12",
+                "fallback=succeeded, fb_outcome=returned, fb_pop_db=true, fb_steps=challenge:200,verify:200, fb_last_path=/creators/find, fb_cookie_changed=true",
             actual = attempt.summary(report),
         )
+    }
+
+    @Test
+    fun fallbackSuppressionTriggersOnlyWhenRetryFailsAfterFallbackSuccess() {
+        val base = FanboxPopAttempt(
+            endpoint = "post.info",
+            requiredError = FanboxPopError.SIGNATURE_REQUIRED,
+            keyState = FanboxPopKeyState.LOADED,
+            isCsrfTokenRefreshed = false,
+            steps = emptyList(),
+            failure = null,
+            hasSetCookie = false,
+            fallback = FanboxPopFallbackResult.SUCCEEDED,
+        )
+
+        assertTrue(shouldSuppressPopFallback(base.copy(retryStatusCode = 403)))
+        assertTrue(shouldSuppressPopFallback(base.copy(retryStatusCode = null)))
+        assertFalse(shouldSuppressPopFallback(base.copy(retryStatusCode = 200)))
+        assertFalse(shouldSuppressPopFallback(base.copy(fallback = FanboxPopFallbackResult.FAILED, retryStatusCode = null)))
     }
 }

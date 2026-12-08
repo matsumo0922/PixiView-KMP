@@ -16,6 +16,20 @@ internal const val POP_OBSERVER_BRIDGE_NAME = "pixiviewPopObserver"
 /** 観測スクリプトの注入とメッセージ受信を許可するオリジン。 */
 internal const val POP_OBSERVER_ORIGIN = "https://www.fanbox.cc"
 
+/** WebView からアプリ側ブリッジへ JSON メッセージを送る共通 JS 関数。 */
+private val POP_SEND_HELPER_JS: String = """
+    function send(payload) {
+      try {
+        var msg = JSON.stringify(payload);
+        if (window.$POP_OBSERVER_BRIDGE_NAME && typeof window.$POP_OBSERVER_BRIDGE_NAME.postMessage === 'function') {
+          window.$POP_OBSERVER_BRIDGE_NAME.postMessage(msg);
+        } else if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.$POP_OBSERVER_BRIDGE_NAME) {
+          window.webkit.messageHandlers.$POP_OBSERVER_BRIDGE_NAME.postMessage(msg);
+        }
+      } catch (_) {}
+    }
+""".trimIndent()
+
 /**
  * ページ読み込み開始時に注入し、`api.fanbox.cc/pop.*` の応答から手順名・HTTP status・`error` コードだけを観測する JS。
  *
@@ -28,16 +42,7 @@ internal val POP_DOCUMENT_START_SCRIPT: String = """
     if (window.__pvPopObserved) return;
     window.__pvPopObserved = true;
     var codeRegex = /^[a-z][a-z_]{2,31}$/;
-    function send(payload) {
-      try {
-        var msg = JSON.stringify(payload);
-        if (window.$POP_OBSERVER_BRIDGE_NAME && typeof window.$POP_OBSERVER_BRIDGE_NAME.postMessage === 'function') {
-          window.$POP_OBSERVER_BRIDGE_NAME.postMessage(msg);
-        } else if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.$POP_OBSERVER_BRIDGE_NAME) {
-          window.webkit.messageHandlers.$POP_OBSERVER_BRIDGE_NAME.postMessage(msg);
-        }
-      } catch (_) {}
-    }
+$POP_SEND_HELPER_JS
     function stepOf(url) {
       if (typeof url !== 'string' || url.indexOf('api.fanbox.cc/pop.') === -1) return null;
       if (url.indexOf('pop.createChallenge') !== -1) return 'challenge';
@@ -113,16 +118,7 @@ internal val POP_DOCUMENT_START_SCRIPT: String = """
 internal val POP_INDEXED_DB_CHECK_SCRIPT: String = """
 (function() {
   try {
-    function send(payload) {
-      try {
-        var msg = JSON.stringify(payload);
-        if (window.$POP_OBSERVER_BRIDGE_NAME && typeof window.$POP_OBSERVER_BRIDGE_NAME.postMessage === 'function') {
-          window.$POP_OBSERVER_BRIDGE_NAME.postMessage(msg);
-        } else if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.$POP_OBSERVER_BRIDGE_NAME) {
-          window.webkit.messageHandlers.$POP_OBSERVER_BRIDGE_NAME.postMessage(msg);
-        }
-      } catch (_) {}
-    }
+$POP_SEND_HELPER_JS
     if (typeof indexedDB === 'undefined' || typeof indexedDB.databases !== 'function') {
       send({ type: 'pop_db', state: 'unknown' });
       return;

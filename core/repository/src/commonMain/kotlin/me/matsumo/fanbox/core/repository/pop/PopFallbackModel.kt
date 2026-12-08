@@ -5,8 +5,11 @@ import me.matsumo.fankt.fanbox.pop.FanboxPopError
 
 /** WebView による PoP の予備手続きの終了理由。 */
 enum class PopFallbackOutcome(val label: String) {
-    /** `/pop` 以外の FANBOX ページ（戻り先）へ移った。 */
+    /** 戻り先として指定した `/creators/find` へ移った。 */
     Returned("returned"),
+
+    /** 戻り先以外の FANBOX ページ（例: `/`）へ移った。 */
+    UnexpectedPage("unexpected_page"),
 
     /** 利用者がシートを閉じた。 */
     Closed("closed"),
@@ -19,6 +22,9 @@ enum class PopFallbackOutcome(val label: String) {
 
     /** UI ホストが前面に無いか、ログイン画面を表示中だったため試さなかった。 */
     Skipped("skipped"),
+
+    /** 以前の予備手続き成功後に再送が失敗したため、このプロセスでは以後抑止している。 */
+    Suppressed("suppressed"),
 }
 
 /** WebView の IndexedDB に `fanbox_pop` が存在するか。 */
@@ -66,7 +72,23 @@ data class PopFallbackReport(
     val lastPath: String = "none",
     val isCookieChanged: Boolean = false,
     val elapsedSeconds: Int = 0,
-)
+) {
+    /**
+     * 予備手続きが成功したとみなせるか。
+     *
+     * 戻り先へ到達したことに加え、WebView 内で鍵の手順（`register` / `verify`）を観測できた場合は
+     * その最後の鍵の手順が 2xx であることを要求する。鍵の手順を観測できていない端末では URL 判定に従う。
+     */
+    val isFallbackSucceeded: Boolean
+        get() {
+            if (outcome != PopFallbackOutcome.Returned) return false
+
+            val lastKeyStep = steps.lastOrNull { step -> step.step == "register" || step.step == "verify" }
+                ?: return true
+
+            return lastKeyStep.statusCode in 200..299
+        }
+}
 
 /**
  * WebView の予備手続きシートからコントローラーへ返す結果。

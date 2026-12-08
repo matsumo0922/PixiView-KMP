@@ -103,12 +103,14 @@ import me.matsumo.fanbox.core.repository.paging.SupportedPostsPagingSource
 import me.matsumo.fanbox.core.repository.pop.PopEventReporter
 import me.matsumo.fanbox.core.repository.pop.PopFallbackController
 import me.matsumo.fanbox.core.repository.pop.PopFallbackOutcome
+import me.matsumo.fanbox.core.repository.pop.shouldSuppressPopFallback
 import me.matsumo.fankt.fanbox.Fanbox
 import me.matsumo.fankt.fanbox.FanboxCookieRecord
 import me.matsumo.fankt.fanbox.FanboxException
 import me.matsumo.fankt.fanbox.FanboxListItemSchemaMismatch
 import me.matsumo.fankt.fanbox.FanboxLogLevel
 import me.matsumo.fankt.fanbox.InMemoryFanboxTokenStore
+import me.matsumo.fankt.fanbox.pop.FanboxPopAttempt
 import me.matsumo.fankt.fanbox.pop.FanboxPopError
 import me.matsumo.fankt.fanbox.pop.FanboxPopFallbackResult
 import me.matsumo.fankt.fanbox.pop.FanboxPopKeyStore
@@ -401,11 +403,19 @@ class FanboxRepositoryImpl(
             guestCacheFactory = guestCacheFactory,
             guestEventListener = guestEventReporter::report,
             popKeyStore = popKeyStore,
-            popEventListener = popEventReporter::report,
+            popEventListener = ::onPopAttempt,
             popFallback = ::runPopFallback,
             bypassesCdnCache = bypassesCdnCache,
         ),
     )
+
+    private fun onPopAttempt(attempt: FanboxPopAttempt) {
+        if (shouldSuppressPopFallback(attempt)) {
+            popFallbackController.suppressForProcess()
+        }
+
+        popEventReporter.report(attempt)
+    }
 
     private suspend fun runPopFallback(requiredError: FanboxPopError): FanboxPopFallbackResult {
         val initialCookies = cookieStorage.snapshot()
@@ -420,7 +430,7 @@ class FanboxRepositoryImpl(
             return FanboxPopFallbackResult.SKIPPED
         }
 
-        val isSucceeded = sheetResult.report.outcome == PopFallbackOutcome.Returned
+        val isSucceeded = sheetResult.report.isFallbackSucceeded
         var isCookieChanged = false
 
         if (isSucceeded && sheetResult.cookies.isNotEmpty()) {

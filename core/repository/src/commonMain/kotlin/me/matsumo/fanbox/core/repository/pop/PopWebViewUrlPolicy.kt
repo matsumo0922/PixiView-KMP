@@ -26,14 +26,15 @@ fun isFanboxPopUrl(url: String?): Boolean {
  *
  * - `/pop` のままなら `null`（継続）
  * - ログイン・ログアウト系（`/login`、`/logout`、`accounts.pixiv.net`、`oauth.secure.pixiv.net`）なら [PopFallbackOutcome.LoginRedirect]
- * - `/pop` 以外の FANBOX ページ（戻り先）へ移ったら [PopFallbackOutcome.Returned]
+ * - 戻り先として指定した `/creators/find` へ移ったら [PopFallbackOutcome.Returned]
+ * - それ以外の FANBOX ページ（失敗時の `/` など）は [PopFallbackOutcome.UnexpectedPage]
  * - それ以外の外部ホストは `null`（継続）
  */
 fun classifyPopWebViewUrl(url: String?): PopFallbackOutcome? {
     if (url.isNullOrBlank()) return null
 
     val host = urlHostOf(url) ?: return null
-    val path = urlPathOf(url, host)
+    val path = urlPathOf(url, host).trimEnd('/')
 
     if (host == "accounts.pixiv.net" || host == "oauth.secure.pixiv.net") {
         return PopFallbackOutcome.LoginRedirect
@@ -41,14 +42,11 @@ fun classifyPopWebViewUrl(url: String?): PopFallbackOutcome? {
 
     if (!isFanboxHost(host)) return null
 
-    val isPopPath = path == "/pop" || path.startsWith("/pop/")
-    if (isPopPath) return null
+    if (path.matchesSegment("/pop")) return null
+    if (path.matchesSegment("/login") || path.matchesSegment("/logout")) return PopFallbackOutcome.LoginRedirect
+    if (path == "/creators/find") return PopFallbackOutcome.Returned
 
-    val isLoginPath = path == "/login" || path.startsWith("/login/")
-    val isLogoutPath = path == "/logout" || path.startsWith("/logout/")
-    if (isLoginPath || isLogoutPath) return PopFallbackOutcome.LoginRedirect
-
-    return PopFallbackOutcome.Returned
+    return PopFallbackOutcome.UnexpectedPage
 }
 
 /**

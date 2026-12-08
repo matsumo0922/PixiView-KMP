@@ -12,6 +12,7 @@ import me.matsumo.fanbox.core.logs.logger.LogConfigurator
 import me.matsumo.fanbox.core.logs.logger.send
 import me.matsumo.fankt.fanbox.pop.FanboxPopAttempt
 import me.matsumo.fankt.fanbox.pop.FanboxPopError
+import me.matsumo.fankt.fanbox.pop.FanboxPopFallbackResult
 import me.matsumo.fankt.fanbox.pop.FanboxPopStep
 import me.matsumo.fankt.fanbox.pop.FanboxPopStepResult
 import kotlin.concurrent.Volatile
@@ -71,11 +72,14 @@ internal class PopEventReporter(private val scope: CoroutineScope) {
 /** PoP の手続きの結果を、Crashlytics で同じ結果をまとめられるように記録する例外。 */
 internal class PopAttemptException(message: String) : IllegalStateException(message)
 
+/** 予備手続きが成功したのに元のリクエストの再送が 2xx でなかったかを判定する。 */
+internal fun shouldSuppressPopFallback(attempt: FanboxPopAttempt): Boolean = attempt.fallback == FanboxPopFallbackResult.SUCCEEDED && attempt.retryStatusCode !in 200..299
+
 /**
  * 手続きの結果の要約。
  *
  * `endpoint=post.info, required=verify, key=loaded, steps=challenge:200,verify:200, csrf_refreshed=false, failure=none, set_cookie=false, retry=200, fallback=none` の形にする。
- * 予備手続きを実行した場合は `fb_*` 項目も末尾へ続ける。
+ * 予備手続きを実行した場合は `fb_*` 項目（経過秒数を除く）も末尾へ続ける。
  */
 internal fun FanboxPopAttempt.summary(fallbackReport: PopFallbackReport? = null): String = buildList {
     add("endpoint=$endpoint")
@@ -94,7 +98,6 @@ internal fun FanboxPopAttempt.summary(fallbackReport: PopFallbackReport? = null)
         add("fb_steps=${fallbackReport.stepsLabel(isErrorCodeIncluded = true)}")
         add("fb_last_path=${fallbackReport.lastPath}")
         add("fb_cookie_changed=${fallbackReport.isCookieChanged}")
-        add("fb_elapsed_s=${fallbackReport.elapsedSeconds}")
     }
 }.joinToString(", ")
 

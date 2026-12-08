@@ -20,6 +20,12 @@ class PopFallbackController {
 
     private val isUiHostForeground = MutableStateFlow(false)
     private val isWelcomeWebVisible = MutableStateFlow(false)
+    private val isSuppressed = MutableStateFlow(false)
+
+    /** このプロセス内で以後の予備手続きシートを抑止する。予備手続き成功後の再送が失敗した場合に呼ぶ。 */
+    fun suppressForProcess() {
+        isSuppressed.value = true
+    }
 
     /** UI ホストの前面状態を更新する。ホストが破棄される場合は進行中の要求も閉じた扱いで終了させる。 */
     fun setUiHostForeground(isForeground: Boolean) {
@@ -44,12 +50,19 @@ class PopFallbackController {
     /**
      * WebView シートの表示を依頼して結果を待つ。
      *
-     * 前面に UI が無い場合やログイン画面表示中は待たずに [PopFallbackOutcome.Skipped] を返す。
+     * プロセス内で抑止中なら [PopFallbackOutcome.Suppressed]、前面に UI が無いかログイン画面表示中なら
+     * [PopFallbackOutcome.Skipped] を待たずに返す。
      */
     suspend fun requestFallback(
         requiredError: FanboxPopError,
         initialCookies: List<FanboxCookieRecord>,
     ): PopFallbackSheetResult {
+        if (isSuppressed.value) {
+            return PopFallbackSheetResult(
+                report = PopFallbackReport(outcome = PopFallbackOutcome.Suppressed),
+            )
+        }
+
         val canPresentSheet = isUiHostForeground.value && !isWelcomeWebVisible.value
         if (!canPresentSheet) {
             return PopFallbackSheetResult(

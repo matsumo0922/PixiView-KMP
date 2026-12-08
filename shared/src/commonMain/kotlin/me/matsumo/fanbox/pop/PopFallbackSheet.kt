@@ -118,6 +118,7 @@ internal fun PixiViewPopFallbackSheet(
         modifier = modifier,
         onDismissRequest = { finish(PopFallbackOutcome.Closed) },
         sheetState = sheetState,
+        sheetGesturesEnabled = false,
         dragHandle = null,
     ) {
         Column(
