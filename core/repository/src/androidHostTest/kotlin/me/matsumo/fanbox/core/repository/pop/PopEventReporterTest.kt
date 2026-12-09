@@ -84,24 +84,4 @@ class PopEventReporterTest {
             actual = attempt.summary(),
         )
     }
-
-    @Test
-    fun fallbackSummaryOmitsElapsedSecondsForDeduplication() {
-        val report = PopFallbackReport(
-            outcome = PopFallbackOutcome.Returned,
-            popDb = PopIndexedDbState.Present,
-            steps = listOf(
-                PopFallbackStep("challenge", 200),
-                PopFallbackStep("verify", 200),
-            ),
-            lastPath = "/creators/find",
-            isCookieChanged = true,
-            elapsedSeconds = 12,
-        )
-
-        assertEquals(
-            expected = "required=verify, outcome=returned, pop_db=true, steps=challenge:200,verify:200, last_path=/creators/find, cookie_changed=true, reload=succeeded",
-            actual = fallbackSummary(FanboxPopError.SIGNATURE_REQUIRED, report, "succeeded"),
-        )
-    }
 }

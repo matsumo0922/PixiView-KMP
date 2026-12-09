@@ -72,7 +72,6 @@ import me.matsumo.fanbox.core.model.fanbox.UserId
 import me.matsumo.fanbox.core.model.forbiddenReasonOf
 import me.matsumo.fanbox.core.model.toFanboxErrorKind
 import me.matsumo.fanbox.core.model.toLoginState
-import me.matsumo.fanbox.core.repository.cookie.diffFanboxCookies
 import me.matsumo.fanbox.core.repository.mapper.toBell
 import me.matsumo.fanbox.core.repository.mapper.toComment
 import me.matsumo.fanbox.core.repository.mapper.toCreatorDetail
@@ -103,7 +102,6 @@ import me.matsumo.fanbox.core.repository.paging.SearchPostsPagingSource
 import me.matsumo.fanbox.core.repository.paging.SupportedPostsPagingSource
 import me.matsumo.fanbox.core.repository.pop.PopAttemptHistory
 import me.matsumo.fanbox.core.repository.pop.PopEventReporter
-import me.matsumo.fanbox.core.repository.pop.PopFallbackReport
 import me.matsumo.fanbox.core.repository.pop.minutesSinceLastPopSuccess
 import me.matsumo.fanbox.core.repository.pop.popSuccessElapsedBucket
 import me.matsumo.fankt.fanbox.Fanbox
@@ -113,7 +111,6 @@ import me.matsumo.fankt.fanbox.FanboxListItemSchemaMismatch
 import me.matsumo.fankt.fanbox.FanboxLogLevel
 import me.matsumo.fankt.fanbox.InMemoryFanboxTokenStore
 import me.matsumo.fankt.fanbox.pop.FanboxPopAttempt
-import me.matsumo.fankt.fanbox.pop.FanboxPopError
 import me.matsumo.fankt.fanbox.pop.FanboxPopKeyStore
 import org.koin.core.component.KoinComponent
 import kotlin.random.Random
@@ -225,23 +222,6 @@ interface FanboxRepository {
     suspend fun importPreRoomSession(): Boolean
 
     suspend fun setCookies(cookies: List<FanboxCookieRecord>)
-
-    /** 現在保存している Cookie の一覧を返す。PoP の予備手続き WebView へ渡すために使う。 */
-    suspend fun getCookieSnapshot(): List<FanboxCookieRecord>
-
-    /**
-     * WebView の PoP 予備手続きで得た Cookie のうち、変化したものだけを保存先へ書き戻す。
-     *
-     * `FANBOXSESSID` が変わった場合は CSRF token も取り直す。変化があった場合は true を返す。
-     */
-    suspend fun applyPopFallbackCookies(webViewCookies: List<FanboxCookieRecord>): Boolean
-
-    /** WebView の PoP 予備手続きが終了した結果を Crashlytics と Analytics へ記録する。 */
-    fun reportPopFallbackCompleted(
-        requiredError: FanboxPopError,
-        report: PopFallbackReport,
-        reloadStatus: String,
-    )
 
     suspend fun updateCsrfToken()
     suspend fun getMetadata(): MetaData
@@ -492,42 +472,6 @@ class FanboxRepositoryImpl(
             bypassesCdnCache = bypassesCdnCache,
         ),
     )
-
-    override suspend fun getCookieSnapshot(): List<FanboxCookieRecord> = cookieStorage.snapshot()
-
-    override suspend fun applyPopFallbackCookies(webViewCookies: List<FanboxCookieRecord>): Boolean {
-        if (webViewCookies.isEmpty()) return false
-
-        val initialCookies = cookieStorage.snapshot()
-        val initialSessionId = initialCookies.find { it.name == FANBOX_SESSION_ID_NAME }?.value
-        val changedCookies = diffFanboxCookies(initialCookies, webViewCookies)
-
-        if (changedCookies.isEmpty()) return false
-
-        fanbox.setCookies(changedCookies, reset = false)
-
-        val newSessionId = changedCookies.find { it.name == FANBOX_SESSION_ID_NAME }?.value
-        val isSessionChanged = newSessionId != null && newSessionId != initialSessionId
-        if (isSessionChanged) {
-            suspendRunCatching { fanbox.updateCsrfToken() }.onFailure { failure ->
-                Napier.w(failure) { "Failed to refresh CSRF token after PoP WebView fallback." }
-            }
-        }
-
-        return true
-    }
-
-    override fun reportPopFallbackCompleted(
-        requiredError: FanboxPopError,
-        report: PopFallbackReport,
-        reloadStatus: String,
-    ) {
-        popEventReporter.reportFallback(
-            requiredError = requiredError,
-            report = report,
-            reloadStatus = reloadStatus,
-        )
-    }
 
     /**
      * ログアウトする。

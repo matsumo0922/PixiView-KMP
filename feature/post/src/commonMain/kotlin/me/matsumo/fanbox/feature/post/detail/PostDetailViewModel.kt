@@ -1,13 +1,9 @@
 package me.matsumo.fanbox.feature.post.detail
 
-import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import androidx.compose.ui.text.intl.Locale
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import kotlinx.collections.immutable.ImmutableList
-import kotlinx.collections.immutable.persistentListOf
-import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -38,20 +34,16 @@ import me.matsumo.fanbox.core.repository.FanboxRepository
 import me.matsumo.fanbox.core.repository.SettingRepository
 import me.matsumo.fanbox.core.repository.TranslationRepository
 import me.matsumo.fanbox.core.repository.pop.ForcePopReloginDecision
-import me.matsumo.fanbox.core.repository.pop.PopFallbackSheetResult
 import me.matsumo.fanbox.core.repository.pop.decideForcePopRelogin
 import me.matsumo.fanbox.core.repository.pop.popLabel
 import me.matsumo.fanbox.core.resources.Res
 import me.matsumo.fanbox.core.resources.error_network
 import me.matsumo.fanbox.core.resources.error_pop_required_description
 import me.matsumo.fanbox.core.resources.error_pop_required_title
-import me.matsumo.fanbox.core.resources.error_pop_verify_button
 import me.matsumo.fanbox.core.resources.post_detail_comment_comment_failed
 import me.matsumo.fanbox.core.resources.post_detail_comment_commented
 import me.matsumo.fanbox.core.resources.post_detail_comment_delete_failed
 import me.matsumo.fanbox.core.resources.post_detail_comment_delete_success
-import me.matsumo.fankt.fanbox.FanboxCookieRecord
-import me.matsumo.fankt.fanbox.pop.FanboxPopError
 import org.jetbrains.compose.resources.StringResource
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -67,9 +59,6 @@ class PostDetailViewModel(
 
     private val _screenState = MutableStateFlow<ScreenState<PostDetailUiState>>(ScreenState.Loading)
     val screenState = _screenState.asStateFlow()
-
-    private val _popState = MutableStateFlow(PostDetailPopState())
-    val popState = _popState.asStateFlow()
 
     /** userId ごとの最後に分かったフォロー状態。 */
     val followStates = fanboxRepository.followStates
@@ -98,53 +87,11 @@ class PostDetailViewModel(
         }
     }
 
-    fun openPopVerificationSheet() {
-        viewModelScope.launch {
-            val requiredError = _popState.value.requiredError ?: return@launch
-            val cookies = suspendRunCatching { fanboxRepository.getCookieSnapshot() }
-                .getOrDefault(emptyList())
-                .toImmutableList()
-
-            _popState.value = PostDetailPopState(
-                requiredError = requiredError,
-                isSheetOpen = true,
-                initialCookies = cookies,
-            )
-        }
-    }
-
-    fun onPopVerificationComplete(sheetResult: PopFallbackSheetResult) {
-        viewModelScope.launch {
-            val requiredError = _popState.value.requiredError ?: return@launch
-            _popState.value = _popState.value.copy(isSheetOpen = false)
-
-            if (!sheetResult.report.isFallbackSucceeded) {
-                fanboxRepository.reportPopFallbackCompleted(
-                    requiredError = requiredError,
-                    report = sheetResult.report,
-                    reloadStatus = "none",
-                )
-                return@launch
-            }
-
-            val isCookieChanged = suspendRunCatching {
-                fanboxRepository.applyPopFallbackCookies(sheetResult.cookies)
-            }.getOrDefault(false)
-            val reloadStatus = fetchDetail()
-
-            fanboxRepository.reportPopFallbackCompleted(
-                requiredError = requiredError,
-                report = sheetResult.report.copy(isCookieChanged = isCookieChanged),
-                reloadStatus = reloadStatus,
-            )
-        }
-    }
-
-    private suspend fun fetchDetail(): String {
+    private suspend fun fetchDetail() {
         _screenState.value = ScreenState.Loading
         val attemptSeqBeforeFetch = fanboxRepository.latestPopAttemptSeq()
 
-        return suspendRunCatching {
+        suspendRunCatching {
             val postDetail = fanboxRepository.getPostDetail(postId)
             val creatorDetail = fanboxRepository.getCreatorDetailCached(postDetail.user!!.creatorId!!)
             val comments = runCatching { fanboxRepository.getPostComment(postId) }
@@ -161,9 +108,7 @@ class PostDetailViewModel(
             )
         }.fold(
             onSuccess = { uiState ->
-                _popState.value = PostDetailPopState()
                 _screenState.value = ScreenState.Idle(uiState)
-                "succeeded"
             },
             onFailure = { failure ->
                 handleFetchFailure(
@@ -177,24 +122,20 @@ class PostDetailViewModel(
     private suspend fun handleFetchFailure(
         failure: Throwable,
         attemptSeqBeforeFetch: Long,
-    ): String {
+    ) {
         val popError = failure.popRequiredErrorOrNull()
         if (popError != null) {
-            if (handleForcePopReloginIfNeeded(attemptSeqBeforeFetch)) return "force_relogin"
+            if (handleForcePopReloginIfNeeded(attemptSeqBeforeFetch)) return
 
-            _popState.value = PostDetailPopState(requiredError = popError)
             PopLog.requiredShown(endpoint = "post.info", required = popError.popLabel()).send()
             _screenState.value = ScreenState.Error(
                 title = Res.string.error_pop_required_title,
                 message = Res.string.error_pop_required_description,
-                retryTitle = Res.string.error_pop_verify_button,
             )
-            return "pop_required"
+            return
         }
 
-        _popState.value = PostDetailPopState()
         _screenState.value = failure.toScreenStateError()
-        return "failed"
     }
 
     private suspend fun handleForcePopReloginIfNeeded(attemptSeqBeforeFetch: Long): Boolean {
@@ -438,12 +379,4 @@ data class PostDetailUiState(
     val bodyTransState: TranslationState<PostDetail> = TranslationState.None,
     val commentsTransState: TranslationState<PageOffsetInfo<Comment>> = TranslationState.None,
     val messageToast: StringResource? = null,
-)
-
-/** 投稿詳細画面で表示する PoP 認証エラーと WebView シートの状態。 */
-@Immutable
-data class PostDetailPopState(
-    val requiredError: FanboxPopError? = null,
-    val isSheetOpen: Boolean = false,
-    val initialCookies: ImmutableList<FanboxCookieRecord> = persistentListOf(),
 )

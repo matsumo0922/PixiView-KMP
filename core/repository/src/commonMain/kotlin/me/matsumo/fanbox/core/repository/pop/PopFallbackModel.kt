@@ -1,25 +1,5 @@
 package me.matsumo.fanbox.core.repository.pop
 
-import me.matsumo.fankt.fanbox.FanboxCookieRecord
-
-/** WebView による PoP の予備手続きの終了理由。 */
-enum class PopFallbackOutcome(val label: String) {
-    /** 戻り先として指定した `/creators/find` へ移った。 */
-    Returned("returned"),
-
-    /** 戻り先以外の FANBOX ページ（例: `/`）へ移った。 */
-    UnexpectedPage("unexpected_page"),
-
-    /** 利用者がシートを閉じた。 */
-    Closed("closed"),
-
-    /** ページの読み込みに失敗した。 */
-    LoadError("load_error"),
-
-    /** ログイン・ログアウト画面へ移った。 */
-    LoginRedirect("login_redirect"),
-}
-
 /** WebView の IndexedDB に `fanbox_pop` が存在するか。 */
 enum class PopIndexedDbState(val label: String) {
     /** `fanbox_pop` が存在する。 */
@@ -52,43 +32,3 @@ data class PopFallbackStep(
         return "$step:${statusCode ?: "none"}$codeSuffix"
     }
 }
-
-/**
- * WebView による PoP の予備手続きの観測結果。
- *
- * Cookie・CSRF token・challenge・署名・本文・クエリは保持しない。
- */
-data class PopFallbackReport(
-    val outcome: PopFallbackOutcome,
-    val popDb: PopIndexedDbState = PopIndexedDbState.Unknown,
-    val steps: List<PopFallbackStep> = emptyList(),
-    val lastPath: String = "none",
-    val isCookieChanged: Boolean = false,
-    val elapsedSeconds: Int = 0,
-) {
-    /**
-     * 予備手続きが成功したとみなせるか。
-     *
-     * 戻り先へ到達したことに加え、WebView 内で鍵の手順（`register` / `verify`）を観測できた場合は
-     * その最後の鍵の手順が 2xx であることを要求する。鍵の手順を観測できていない端末では URL 判定に従う。
-     */
-    val isFallbackSucceeded: Boolean
-        get() {
-            if (outcome != PopFallbackOutcome.Returned) return false
-
-            val lastKeyStep = steps.lastOrNull { step -> step.step == "register" || step.step == "verify" }
-                ?: return true
-
-            return lastKeyStep.statusCode in 200..299
-        }
-}
-
-/**
- * WebView の予備手続きシートから呼び出し元へ返す結果。
- *
- * [cookies] は fankt の Cookie 保存先へ戻すためだけに使用し、記録には載せない。
- */
-data class PopFallbackSheetResult(
-    val report: PopFallbackReport,
-    val cookies: List<FanboxCookieRecord> = emptyList(),
-)

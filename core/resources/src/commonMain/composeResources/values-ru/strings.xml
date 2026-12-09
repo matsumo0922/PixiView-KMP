@@ -437,9 +437,7 @@
     <string name="welcome_permission_optional">НЕОБЯЗАТЕЛЬНО</string>
     <string name="welcome_permission_allow_button">Разрешить</string>
     <string name="welcome_permission_complete_button">Готово</string>
-    <string name="pop_verification_title">Проверка FANBOX</string>
     <string name="error_pop_required_title">Требуется проверка FANBOX</string>
-    <string name="error_pop_required_description">Для просмотра этой публикации требуется проверка FANBOX. После её завершения страница обновится автоматически.</string>
-    <string name="error_pop_required_generic">Требуется проверка FANBOX. Откройте публикацию, чтобы пройти проверку.</string>
-    <string name="error_pop_verify_button">Пройти проверку</string>
+    <string name="error_pop_required_description">Для просмотра этой публикации требуется проверка на FANBOX. Загрузите публикацию заново. Если проблема повторится, войдите снова в ту же учётную запись.</string>
+    <string name="error_pop_required_generic">Требуется проверка на FANBOX. Если проблема повторится, войдите снова в ту же учётную запись.</string>
 </resources>

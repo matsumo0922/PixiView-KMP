@@ -1,14 +1,5 @@
 package me.matsumo.fanbox.core.repository.pop
 
-import me.matsumo.fankt.fanbox.pop.FanboxPopError
-
-/** PoP の予備手続き WebView で開く URL を組み立てる。 */
-fun popFallbackUrlOf(requiredError: FanboxPopError): String {
-    val mode = if (requiredError == FanboxPopError.KEY_REGISTRATION_REQUIRED) "register" else "verify"
-
-    return "https://www.fanbox.cc/pop?mode=$mode&return_to=https%3A%2F%2Fwww.fanbox.cc%2Fcreators%2Ffind"
-}
-
 /** URL が FANBOX の `/pop` ページを指しているかを判定する。 */
 fun isFanboxPopUrl(url: String?): Boolean {
     if (url.isNullOrBlank()) return false
@@ -19,47 +10,6 @@ fun isFanboxPopUrl(url: String?): Boolean {
     val path = urlPathOf(url, host)
 
     return path == "/pop" || path.startsWith("/pop/")
-}
-
-/**
- * PoP 予備手続き WebView が遷移した URL から終了判定を行う。
- *
- * - `/pop` のままなら `null`（継続）
- * - ログイン・ログアウト系（`/login`、`/logout`、`accounts.pixiv.net`、`oauth.secure.pixiv.net`）なら [PopFallbackOutcome.LoginRedirect]
- * - 戻り先として指定した `/creators/find` へ移ったら [PopFallbackOutcome.Returned]
- * - それ以外の FANBOX ページ（失敗時の `/` など）は [PopFallbackOutcome.UnexpectedPage]
- * - それ以外の外部ホストは `null`（継続）
- */
-fun classifyPopWebViewUrl(url: String?): PopFallbackOutcome? {
-    if (url.isNullOrBlank()) return null
-
-    val host = urlHostOf(url) ?: return null
-    val path = urlPathOf(url, host)
-
-    if (host == "accounts.pixiv.net" || host == "oauth.secure.pixiv.net") {
-        return PopFallbackOutcome.LoginRedirect
-    }
-
-    if (!isFanboxHost(host)) return null
-
-    return classifyPopWebViewPath(path)
-}
-
-/**
- * `www.fanbox.cc` 上のパス（`location.pathname`）から終了判定を行う。
- *
- * SPA の `history.pushState` / `replaceState` / `popstate` で URL が変わった場合の判定にも使う。
- */
-fun classifyPopWebViewPath(path: String?): PopFallbackOutcome? {
-    if (path.isNullOrBlank()) return null
-
-    val normalizedPath = path.substringBefore('?').substringBefore('#').trimEnd('/')
-
-    if (normalizedPath.matchesSegment("/pop")) return null
-    if (normalizedPath.matchesSegment("/login") || normalizedPath.matchesSegment("/logout")) return PopFallbackOutcome.LoginRedirect
-    if (normalizedPath == "/creators/find") return PopFallbackOutcome.Returned
-
-    return PopFallbackOutcome.UnexpectedPage
 }
 
 /**
