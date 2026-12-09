@@ -208,8 +208,9 @@ interface FanboxRepository {
      * 強制 PoP の目印を立ててセッションを破棄し、同じアカウント向けの再ログイン画面へ遷移させる。
      *
      * ブックマーク・ブロック・PoP 鍵は保持するため [logout] ではなく [clearSession] を使う。
+     * 目印がすでに立っている場合は、別の呼び出しが再ログインを始めているため何もせず false を返す。
      */
-    suspend fun reloginForForcePop()
+    suspend fun reloginForForcePop(): Boolean
 
     suspend fun setSessionId(sessionId: String)
 
@@ -390,6 +391,7 @@ class FanboxRepositoryImpl(
     // 記録済みの 403 の endpoint と理由。同じ障害を何度も記録しないために持つ。
     private val reportedForbidden = mutableSetOf<String>()
     private val reportedForbiddenMutex = Mutex()
+    private val forcePopReloginMutex = Mutex()
     private val guestEventReporter = GuestEventReporter(scope)
     private val popEventReporter = PopEventReporter(scope)
     private val popAttemptHistory = MutableStateFlow(PopAttemptHistory())
@@ -579,19 +581,26 @@ class FanboxRepositoryImpl(
         isForcedPop: Boolean,
         isWebPopSucceeded: Boolean,
     ) = withContext(ioDispatcher + NonCancellable) {
-        userDataStore.setForcePopLoginPending(false)
+        // 目印を消す前にループ防止の状態を保存する。間でプロセスが終わっても、ループ防止が外れないようにするため
         userDataStore.setForcePopCompletedForSession(isForcedPop)
         userDataStore.setPendingFirstPopAfterRelogin(isForcedPop)
+        userDataStore.setForcePopLoginPending(false)
 
         if (isWebPopSucceeded) {
             userDataStore.setLastPopSuccessEpochMillis(Clock.System.now().toEpochMilliseconds())
         }
     }
 
-    override suspend fun reloginForForcePop() = withContext(ioDispatcher + NonCancellable) {
-        userDataStore.setForcePopLoginPending(true)
-        clearSession()
-        _sessionInvalidatedTrigger.send(Random.nextLong())
+    override suspend fun reloginForForcePop(): Boolean = withContext(ioDispatcher + NonCancellable) {
+        forcePopReloginMutex.withLock {
+            // 目印が立っていれば、別の呼び出しがすでに再ログインを始めている。新しいセッションを消さないよう、二重には発動しない
+            if (userDataStore.isForcePopLoginPending()) return@withLock false
+
+            userDataStore.setForcePopLoginPending(true)
+            clearSession()
+            _sessionInvalidatedTrigger.send(Random.nextLong())
+            true
+        }
     }
 
     @OptIn(ExperimentalTime::class)

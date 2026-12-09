@@ -52,6 +52,19 @@ class PopForceReloginPolicyTest {
                 isCompletedForSession = false,
             ),
         )
+
+        // verify の拒否のあと、register 前の challenge が一時障害で止まった場合は、確定した拒否として扱わない
+        val challengeUnavailableAfterVerify403 = attempt(
+            steps = listOf(
+                FanboxPopStepResult(FanboxPopStep.CREATE_CHALLENGE, statusCode = 200, error = null),
+                FanboxPopStepResult(FanboxPopStep.VERIFY_SIGNATURE, statusCode = 403, error = FanboxPopError.SIGNATURE_REQUIRED),
+                FanboxPopStepResult(FanboxPopStep.CREATE_CHALLENGE, statusCode = 503, error = null),
+            ),
+        )
+        assertEquals(
+            ForcePopReloginDecision.Ignore,
+            decideForcePopRelogin(attempt = challengeUnavailableAfterVerify403, isCompletedForSession = false),
+        )
     }
 
     @Test

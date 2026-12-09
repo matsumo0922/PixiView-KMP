@@ -41,12 +41,28 @@ class WelcomeLoginViewModel(private val settingRepository: SettingRepository, pr
     fun setSessionId(sessionId: String) {
         viewModelScope.launch {
             val isSaved = suspendRunCatching { fanboxRepository.setSessionId(sessionId) }.isSuccess
+            if (isSaved) completeForcePopLogin()
+
             val failureMessage = if (isSaved) checkLoggedIn(LoginCheckTrigger.Input) else Res.string.welcome_login_toast_failed
 
             if (failureMessage != null) {
                 _screenState.value = ScreenState.Idle(false)
                 _triggerLoginError.send(failureMessage)
             }
+        }
+    }
+
+    /**
+     * 手入力のセッションでログインした場合も、強制 pop の目印を消してループ防止の状態を保存する。
+     * 強制 pop でログイン画面へ来た利用者が手入力で戻った場合に、同じ拒否で再ログインを繰り返さないようにするため。
+     */
+    private suspend fun completeForcePopLogin() {
+        suspendRunCatching {
+            val isForcedPop = fanboxRepository.isForcePopLoginPending()
+            fanboxRepository.onLoginCompleted(
+                isForcedPop = isForcedPop,
+                isWebPopSucceeded = false,
+            )
         }
     }
 

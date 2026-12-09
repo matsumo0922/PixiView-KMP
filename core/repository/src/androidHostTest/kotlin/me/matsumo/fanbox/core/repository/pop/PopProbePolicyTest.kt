@@ -51,8 +51,16 @@ class PopProbePolicyTest {
                 FanboxPopStepResult(FanboxPopStep.REGISTER_KEY, statusCode = 429, error = null),
             ),
         )
+        val challengeUnavailableAfterVerify403 = attemptOf(
+            steps = listOf(
+                FanboxPopStepResult(FanboxPopStep.CREATE_CHALLENGE, statusCode = 200, error = null),
+                FanboxPopStepResult(FanboxPopStep.VERIFY_SIGNATURE, statusCode = 403, error = FanboxPopError.SIGNATURE_REQUIRED),
+                FanboxPopStepResult(FanboxPopStep.CREATE_CHALLENGE, statusCode = 503, error = null),
+            ),
+        )
 
         assertEquals(PopProbeResult.Accepted, classifyPopAttemptForFallback(accepted))
+        assertEquals(PopProbeResult.Indeterminate, classifyPopAttemptForFallback(challengeUnavailableAfterVerify403))
         assertEquals(PopProbeResult.Rejected, classifyPopAttemptForFallback(rejected401))
         assertEquals(PopProbeResult.Rejected, classifyPopAttemptForFallback(rejected403))
         assertEquals(PopProbeResult.Rejected, classifyPopAttemptForFallback(keyUnavailable))
