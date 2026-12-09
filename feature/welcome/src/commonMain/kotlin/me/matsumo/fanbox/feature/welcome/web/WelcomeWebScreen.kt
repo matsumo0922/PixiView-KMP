@@ -24,6 +24,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -106,6 +107,7 @@ internal fun WelcomeWebScreen(
     var checkedSessionId by remember { mutableStateOf<String?>(null) }
     var isLoggedIn by remember { mutableStateOf(false) }
     var isProbingPop by remember { mutableStateOf(false) }
+    var webPopUrl by remember { mutableStateOf<String?>(null) }
 
     suspend fun refreshFanboxCookies(): String? {
         // FANBOX オリジンの Cookie だけを保持する。ログインは oauth.secure.pixiv.net を経由するが、
@@ -143,8 +145,6 @@ internal fun WelcomeWebScreen(
         completeLoginIfValid(loginState)
     }
 
-    lateinit var navigator: WebViewNavigator
-
     suspend fun handlePopBlocked(
         url: String,
         source: String,
@@ -173,7 +173,8 @@ internal fun WelcomeWebScreen(
         if (probeResult == PopProbeResult.Rejected) {
             popTracker.allowWebPop(reason = "rejected")
             checkedSessionId = null
-            navigator.loadUrl(url)
+            // navigator は requestInterceptor の後に作るため、読み込みは下の LaunchedEffect に任せる
+            webPopUrl = url
             return
         }
 
@@ -189,7 +190,7 @@ internal fun WelcomeWebScreen(
             )
         }
     }
-    navigator = rememberWebViewNavigator(
+    val navigator = rememberWebViewNavigator(
         coroutineScope = scope,
         requestInterceptor = requestInterceptor,
     )
@@ -228,8 +229,18 @@ internal fun WelcomeWebScreen(
         )
     }
 
-    LaunchedEffect(webViewState.loadingState, webViewState.lastLoadedUrl, popTracker.isWebPopAllowed) {
-        if (popTracker.shouldCheckPopDb(webViewState.loadingState, webViewState.lastLoadedUrl)) {
+    // 同じフレームの中で読み込みと消去を行うため、handlePopBlocked が書いた URL を取りこぼさない
+    val pendingWebPopUrl = webPopUrl
+    SideEffect {
+        loadWebPopUrl(navigator = navigator, url = pendingWebPopUrl)
+        webPopUrl = null
+    }
+
+    // 読み込み状態の変化で再 composition させるため、判定は composition の中で読む。
+    // markPopDbChecked で 1 回だけに絞るため、再 composition のたびに SideEffect が走っても確認は重ならない
+    val shouldCheckPopDb = popTracker.shouldCheckPopDb(webViewState.loadingState, webViewState.lastLoadedUrl)
+    SideEffect {
+        if (shouldCheckPopDb) {
             popTracker.markPopDbChecked()
             navigator.evaluateJavaScript(POP_INDEXED_DB_CHECK_SCRIPT)
         }
@@ -559,4 +570,12 @@ private fun LoginState.toLogResultLabel(): String = when (this) {
     LoginState.LoggedOut -> "logged_out"
     LoginState.SessionUnreadable -> "session_unreadable"
     is LoginState.Unverified -> "unverified"
+}
+
+// 確定拒否のあと、ログイン WebView で /pop を開き直す。url が null なら何もしない。
+private fun loadWebPopUrl(
+    navigator: WebViewNavigator,
+    url: String?,
+) {
+    if (url != null) navigator.loadUrl(url)
 }
