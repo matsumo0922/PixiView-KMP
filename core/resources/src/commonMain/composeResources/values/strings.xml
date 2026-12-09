@@ -429,6 +429,8 @@
     <string name="welcome_login_button_next">Next</string>
     <string name="welcome_login_dialog_title">Notes on login</string>
     <string name="welcome_login_dialog_message">Authentication using Google or X (Twitter)'s OAuth is not supported due to security concerns. \n\nPlease log in by directly entering your email address and password.</string>
+    <string name="welcome_login_pop_dialog_title">Please log in again</string>
+    <string name="welcome_login_pop_dialog_message">To complete FANBOX verification, please log in again with your current account.\n\nEnter your email address and password directly.</string>
     <string name="welcome_login_debug_dialog_title">Caution</string>
     <string name="welcome_login_debug_dialog_message">Do you want to perform a debug login?\n\nDebug accounts are pre-provisioned accounts that mimic the behavior of regular users. In order to preserve the staging environment, some operations may not be possible or errors may occur.</string>
     <string name="welcome_login_other_title">Direct Input of FANBOXSESSID</string>

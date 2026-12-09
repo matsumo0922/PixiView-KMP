@@ -403,6 +403,8 @@
     <string name="welcome_login_button_login">로그인</string>
     <string name="welcome_login_button_next">다음</string>
     <string name="welcome_login_dialog_title">로그인 주의 사항</string>
+    <string name="welcome_login_pop_dialog_title">다시 로그인해 주세요</string>
+    <string name="welcome_login_pop_dialog_message">FANBOX 인증을 위해 현재 사용 중인 계정으로 다시 로그인해 주세요.\n\n이메일 주소와 비밀번호를 직접 입력해 로그인해 주세요.</string>
     <string name="welcome_login_dialog_message">구글이나 X (Twitter)의 OAuth를 이용한 인증은 보안상의 문제로 인해 지원하지 않습니다. 
 
 이메일 주소와 비밀번호를 직접 입력하여 로그인하십시오.</string>

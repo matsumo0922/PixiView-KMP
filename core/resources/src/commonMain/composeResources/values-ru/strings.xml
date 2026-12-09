@@ -404,6 +404,8 @@
     <string name="welcome_login_button_login">Войти</string>
     <string name="welcome_login_button_next">Далее</string>
     <string name="welcome_login_dialog_title">Примечания к входу</string>
+    <string name="welcome_login_pop_dialog_title">Войдите снова</string>
+    <string name="welcome_login_pop_dialog_message">Для прохождения проверки FANBOX снова войдите в текущую учётную запись.\n\nВведите адрес электронной почты и пароль напрямую.</string>
     <string name="welcome_login_dialog_message">Авторизация через OAuth Google или X («Твиттер») не поддерживается по соображениям безопасности. 
 
 Пожалуйста, войдите, введя адрес электронной почты и пароль напрямую.</string>

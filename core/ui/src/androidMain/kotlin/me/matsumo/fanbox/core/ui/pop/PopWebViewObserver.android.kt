@@ -6,7 +6,7 @@ import androidx.webkit.WebViewFeature
 import com.multiplatform.webview.web.NativeWebView
 import io.github.aakira.napier.Napier
 
-internal actual fun attachPopWebViewObserver(
+actual fun attachPopWebViewObserver(
     webView: NativeWebView,
     onMessage: (String) -> Unit,
 ): PopWebViewObserverHandle {

@@ -457,4 +457,19 @@ class SettingDataStore(
             }
         }
     }
+
+    /** 強制 PoP ログインの 1 回限りの目印が立っているかを返す。 */
+    suspend fun isForcePopLoginPending(): Boolean = withContext(ioDispatcher) {
+        settingPreference.data.first()[booleanPreferencesKey(KEY_FORCE_POP_LOGIN_PENDING)] ?: false
+    }
+
+    /** 強制 PoP ログインの 1 回限りの目印を保存または消去する。 */
+    suspend fun setForcePopLoginPending(isPending: Boolean) = withContext(ioDispatcher) {
+        settingPreference.edit { preferences ->
+            val key = booleanPreferencesKey(KEY_FORCE_POP_LOGIN_PENDING)
+            if (isPending) preferences[key] = true else preferences.remove(key)
+        }
+    }
 }
+
+private const val KEY_FORCE_POP_LOGIN_PENDING = "is_force_pop_login_pending"

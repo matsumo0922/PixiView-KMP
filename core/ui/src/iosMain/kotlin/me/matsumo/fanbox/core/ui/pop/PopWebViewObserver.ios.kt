@@ -9,7 +9,7 @@ import platform.WebKit.WKUserScript
 import platform.WebKit.WKUserScriptInjectionTime
 import platform.darwin.NSObject
 
-internal actual fun attachPopWebViewObserver(
+actual fun attachPopWebViewObserver(
     webView: NativeWebView,
     onMessage: (String) -> Unit,
 ): PopWebViewObserverHandle {

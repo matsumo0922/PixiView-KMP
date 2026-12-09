@@ -401,6 +401,8 @@
     <string name="welcome_login_button_login">登录</string>
     <string name="welcome_login_button_next">下一步</string>
     <string name="welcome_login_dialog_title">登录注意事项</string>
+    <string name="welcome_login_pop_dialog_title">请重新登录</string>
+    <string name="welcome_login_pop_dialog_message">为完成 FANBOX 验证，请使用当前账号重新登录。\n\n请直接输入邮箱地址和密码登录。</string>
     <string name="welcome_login_dialog_message">由于安全问题，不支持使用Google或X（Twitter）的OAuth进行身份验证。
 
 请直接输入您的电子邮件地址和密码登录。</string>

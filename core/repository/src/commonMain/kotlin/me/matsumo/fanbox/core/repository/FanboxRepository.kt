@@ -109,10 +109,13 @@ import me.matsumo.fankt.fanbox.FanboxException
 import me.matsumo.fankt.fanbox.FanboxListItemSchemaMismatch
 import me.matsumo.fankt.fanbox.FanboxLogLevel
 import me.matsumo.fankt.fanbox.InMemoryFanboxTokenStore
+import me.matsumo.fankt.fanbox.pop.FanboxPopAttempt
 import me.matsumo.fankt.fanbox.pop.FanboxPopError
 import me.matsumo.fankt.fanbox.pop.FanboxPopKeyStore
 import org.koin.core.component.KoinComponent
 import kotlin.random.Random
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 // 同じ認証セッションを使う FANBOX API の窓口として、endpoint ごとの操作を1つの契約にまとめる。
 @Suppress("TooManyFunctions")
@@ -144,6 +147,22 @@ interface FanboxRepository {
 
     suspend fun logout()
     suspend fun clearSession()
+
+    /** アプリの鍵ストアに PoP の鍵が保存されているかを返す。 */
+    suspend fun hasPopKey(): Boolean
+
+    /** 強制 PoP ログインの 1 回限りの目印が立っているかを返す。 */
+    suspend fun isForcePopLoginPending(): Boolean
+
+    /** 強制 PoP ログインの 1 回限りの目印を保存または消去する。 */
+    suspend fun setForcePopLoginPending(isPending: Boolean)
+
+    /** 403 応答を待たずに PoP の手続きを 1 回試す。 */
+    suspend fun performPop(
+        endpoint: String = "login",
+        timeout: Duration = 10.seconds,
+    ): FanboxPopAttempt
+
     suspend fun setSessionId(sessionId: String)
 
     /**
@@ -512,6 +531,24 @@ class FanboxRepositoryImpl(
         userDataStore.setTestUser(false)
         _followStates.value = persistentMapOf()
     }
+
+    override suspend fun hasPopKey(): Boolean = withContext(ioDispatcher) {
+        runCatching { popKeyStore.load() != null }.getOrDefault(false)
+    }
+
+    override suspend fun isForcePopLoginPending(): Boolean = userDataStore.isForcePopLoginPending()
+
+    override suspend fun setForcePopLoginPending(isPending: Boolean) {
+        userDataStore.setForcePopLoginPending(isPending)
+    }
+
+    override suspend fun performPop(
+        endpoint: String,
+        timeout: Duration,
+    ): FanboxPopAttempt = fanbox.performPop(
+        endpoint = endpoint,
+        timeout = timeout,
+    )
 
     override suspend fun setSessionId(sessionId: String) {
         resetUnreadableSession()
