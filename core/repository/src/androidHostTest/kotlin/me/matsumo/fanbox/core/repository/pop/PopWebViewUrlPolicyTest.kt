@@ -35,17 +35,17 @@ class PopWebViewUrlPolicyTest {
     }
 
     @Test
-    fun classifyPopWebViewUrlDistinguishesReturnLogoutAndPop() {
-        assertNull(classifyPopWebViewUrl("https://www.fanbox.cc/pop?mode=verify"))
-        assertEquals(PopFallbackOutcome.Returned, classifyPopWebViewUrl("https://www.fanbox.cc/creators/find"))
-        assertEquals(PopFallbackOutcome.Returned, classifyPopWebViewUrl("https://www.fanbox.cc/creators/find?x=1"))
-        assertEquals(PopFallbackOutcome.UnexpectedPage, classifyPopWebViewUrl("https://www.fanbox.cc/"))
-        assertEquals(PopFallbackOutcome.UnexpectedPage, classifyPopWebViewUrl("https://www.fanbox.cc/manage"))
-        assertNull(classifyPopWebViewUrl("https://www.fanbox.cc/login"))
-        assertNull(classifyPopWebViewUrl("https://accounts.pixiv.net/login"))
-        assertNull(classifyPopWebViewUrl("https://oauth.secure.pixiv.net/auth/login"))
-        assertEquals(PopFallbackOutcome.LoginRedirect, classifyPopWebViewUrl("https://www.fanbox.cc/logout?return_to=foo"))
-        assertNull(classifyPopWebViewUrl("https://challenges.cloudflare.com/turnstile"))
+    fun evaluatePopWebViewUrlDistinguishesReturnLogoutAndPop() {
+        assertNull(evaluatePopWebViewUrl("https://www.fanbox.cc/pop?mode=verify").outcome)
+        assertEquals(PopFallbackOutcome.Returned, evaluatePopWebViewUrl("https://www.fanbox.cc/creators/find").outcome)
+        assertEquals(PopFallbackOutcome.Returned, evaluatePopWebViewUrl("https://www.fanbox.cc/creators/find?x=1").outcome)
+        assertEquals(PopFallbackOutcome.UnexpectedPage, evaluatePopWebViewUrl("https://www.fanbox.cc/").outcome)
+        assertEquals(PopFallbackOutcome.UnexpectedPage, evaluatePopWebViewUrl("https://www.fanbox.cc/manage").outcome)
+        assertNull(evaluatePopWebViewUrl("https://www.fanbox.cc/login").outcome)
+        assertNull(evaluatePopWebViewUrl("https://accounts.pixiv.net/login").outcome)
+        assertNull(evaluatePopWebViewUrl("https://oauth.secure.pixiv.net/auth/login").outcome)
+        assertEquals(PopFallbackOutcome.LoginRedirect, evaluatePopWebViewUrl("https://www.fanbox.cc/logout?return_to=foo").outcome)
+        assertNull(evaluatePopWebViewUrl("https://challenges.cloudflare.com/turnstile").outcome)
     }
 
     @Test
@@ -83,15 +83,31 @@ class PopWebViewUrlPolicyTest {
     }
 
     @Test
-    fun accountMismatchAndCookieResetPoliciesBehaveAsExpected() {
+    fun accountVerificationAndCookieResetPoliciesBehaveAsExpected() {
         assertTrue(shouldResetCookiesOnPopFallback(viaLogin = true, isSessionChanged = true))
         assertFalse(shouldResetCookiesOnPopFallback(viaLogin = true, isSessionChanged = false))
         assertFalse(shouldResetCookiesOnPopFallback(viaLogin = false, isSessionChanged = true))
 
-        assertTrue(isPopFallbackAccountMismatch(expectedUserId = UserId(100L), actualUserId = UserId(200L)))
-        assertFalse(isPopFallbackAccountMismatch(expectedUserId = UserId(100L), actualUserId = UserId(100L)))
-        assertFalse(isPopFallbackAccountMismatch(expectedUserId = null, actualUserId = UserId(200L)))
-        assertFalse(isPopFallbackAccountMismatch(expectedUserId = UserId(100L), actualUserId = null))
+        assertEquals(
+            expected = PopFallbackAccountVerification.Mismatch,
+            actual = verifyPopFallbackAccount(expectedUserId = UserId(100L), actualUserId = UserId(200L)),
+        )
+        assertEquals(
+            expected = PopFallbackAccountVerification.VerificationFailed,
+            actual = verifyPopFallbackAccount(expectedUserId = UserId(100L), actualUserId = null),
+        )
+        assertEquals(
+            expected = PopFallbackAccountVerification.Matched,
+            actual = verifyPopFallbackAccount(expectedUserId = UserId(100L), actualUserId = UserId(100L)),
+        )
+        assertEquals(
+            expected = PopFallbackAccountVerification.Matched,
+            actual = verifyPopFallbackAccount(expectedUserId = null, actualUserId = UserId(200L)),
+        )
+        assertEquals(
+            expected = PopFallbackAccountVerification.Matched,
+            actual = verifyPopFallbackAccount(expectedUserId = null, actualUserId = null),
+        )
     }
 
     @Test

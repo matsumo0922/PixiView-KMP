@@ -111,16 +111,6 @@ fun evaluatePopWebViewPath(
 }
 
 /**
- * 単発の URL から終了判定だけを返す簡易ラッパー。
- */
-fun classifyPopWebViewUrl(url: String?): PopFallbackOutcome? = evaluatePopWebViewUrl(url).outcome
-
-/**
- * 単発のパスから終了判定だけを返す簡易ラッパー。
- */
-fun classifyPopWebViewPath(path: String?): PopFallbackOutcome? = evaluatePopWebViewPath(path).outcome
-
-/**
  * 記録用に URL のパスを既知の短い表現（先頭 1〜2 段、クエリなし）へ丸める。
  *
  * 未知のパスやユーザー固有のパスは `other` とし、URL に含まれうる個人識別情報を記録に載せない。

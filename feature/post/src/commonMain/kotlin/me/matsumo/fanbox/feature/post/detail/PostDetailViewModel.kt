@@ -152,9 +152,27 @@ class PostDetailViewModel(
             )
         }.getOrDefault(PopFallbackCookieApplyResult.Unchanged)
 
-        if (applyResult == PopFallbackCookieApplyResult.AccountMismatch) {
-            handlePopAccountMismatch(requiredError, sheetResult)
-            return
+        when (applyResult) {
+            PopFallbackCookieApplyResult.AccountMismatch -> {
+                handlePopAccountMismatch(requiredError, sheetResult)
+                return
+            }
+
+            PopFallbackCookieApplyResult.VerificationFailed -> {
+                fanboxRepository.reportPopFallbackCompleted(
+                    requiredError = requiredError,
+                    report = sheetResult.report.copy(
+                        outcome = PopFallbackOutcome.VerificationFailed,
+                        isCookieChanged = false,
+                    ),
+                    reloadStatus = "none",
+                )
+                return
+            }
+
+            PopFallbackCookieApplyResult.Applied,
+            PopFallbackCookieApplyResult.Unchanged,
+            -> Unit
         }
 
         val reloadStatus = fetchDetail()

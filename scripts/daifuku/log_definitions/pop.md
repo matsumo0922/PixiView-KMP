@@ -33,7 +33,7 @@ PoP が要る 403 により、認証が必要である旨のエラー画面を�
 - required: !string 16
   - 最初の 403 が求めた PoP の種類。register、verify
 - outcome: !string 32
-  - WebView の終了理由。returned、unexpected_page、closed、load_error、login_redirect、account_mismatch
+  - WebView の終了理由。returned、unexpected_page、closed、load_error、login_redirect、account_mismatch、verification_failed
 - pop_db: !string 16
   - WebView の indexedDB に fanbox_pop があるか。true、false、unknown
 - steps: !string 100

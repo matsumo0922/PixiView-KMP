@@ -22,6 +22,9 @@ enum class PopFallbackOutcome(val label: String) {
 
     /** ログインし直したアカウントが元のアカウントと異なったため反映しなかった。 */
     AccountMismatch("account_mismatch"),
+
+    /** 反映後のセッションでユーザー ID を確かめられなかったため元のセッションへ戻した。 */
+    VerificationFailed("verification_failed"),
 }
 
 /** WebView の IndexedDB に `fanbox_pop` が存在するか。 */
@@ -112,6 +115,21 @@ enum class PopFallbackCookieApplyResult {
 
     /** 別のアカウントでログインされたため反映せず、元のセッションを維持した。 */
     AccountMismatch,
+
+    /** 反映後のユーザー ID を確かめられなかったため、元のセッションへ戻した。 */
+    VerificationFailed,
+}
+
+/** PoP 予備手続き後のアカウント照合結果。 */
+enum class PopFallbackAccountVerification {
+    /** 元のアカウントと一致した、または比較対象が無いため続行する。 */
+    Matched,
+
+    /** 別のアカウントでログインされた。 */
+    Mismatch,
+
+    /** 元のユーザー ID は取得できていたが、反映後のユーザー ID を確かめられなかった。 */
+    VerificationFailed,
 }
 
 /**
@@ -126,15 +144,19 @@ fun shouldResetCookiesOnPopFallback(
 ): Boolean = viaLogin && isSessionChanged
 
 /**
- * シートを開く前のユーザー ID と、回収した Cookie で取得したユーザー ID が別アカウントかを判定する。
+ * シートを開く前のユーザー ID と、回収した Cookie で取得したユーザー ID を照合する。
  *
- * どちらかが取得できなかった場合（`null`）は誤検出でログイン済みユーザーを締め出さないよう一致とみなす。
+ * [expectedUserId] が `null`（シートを開く前に取得できなかった場合）は比較対象が無いため
+ * [PopFallbackAccountVerification.Matched] とみなす。[expectedUserId] が取得できているのに
+ * [actualUserId] が `null` の場合は新しいセッションを確かめられなかったため
+ * [PopFallbackAccountVerification.VerificationFailed] を返す。
  */
-fun isPopFallbackAccountMismatch(
+fun verifyPopFallbackAccount(
     expectedUserId: UserId?,
     actualUserId: UserId?,
-): Boolean {
-    val hasBothUserIds = expectedUserId != null && actualUserId != null
-
-    return hasBothUserIds && actualUserId != expectedUserId
+): PopFallbackAccountVerification = when {
+    expectedUserId == null -> PopFallbackAccountVerification.Matched
+    actualUserId == null -> PopFallbackAccountVerification.VerificationFailed
+    actualUserId != expectedUserId -> PopFallbackAccountVerification.Mismatch
+    else -> PopFallbackAccountVerification.Matched
 }

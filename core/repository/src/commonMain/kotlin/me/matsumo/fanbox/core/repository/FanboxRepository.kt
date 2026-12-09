@@ -102,10 +102,11 @@ import me.matsumo.fanbox.core.repository.paging.SearchCreatorsPagingSource
 import me.matsumo.fanbox.core.repository.paging.SearchPostsPagingSource
 import me.matsumo.fanbox.core.repository.paging.SupportedPostsPagingSource
 import me.matsumo.fanbox.core.repository.pop.PopEventReporter
+import me.matsumo.fanbox.core.repository.pop.PopFallbackAccountVerification
 import me.matsumo.fanbox.core.repository.pop.PopFallbackCookieApplyResult
 import me.matsumo.fanbox.core.repository.pop.PopFallbackReport
-import me.matsumo.fanbox.core.repository.pop.isPopFallbackAccountMismatch
 import me.matsumo.fanbox.core.repository.pop.shouldResetCookiesOnPopFallback
+import me.matsumo.fanbox.core.repository.pop.verifyPopFallbackAccount
 import me.matsumo.fankt.fanbox.Fanbox
 import me.matsumo.fankt.fanbox.FanboxCookieRecord
 import me.matsumo.fankt.fanbox.FanboxException
@@ -458,11 +459,12 @@ class FanboxRepositoryImpl(
         val shouldVerifyAccount = expectedUserId != null && isAccountChangePossible
         if (shouldVerifyAccount) {
             val actualUserId = suspendRunCatching { getMetadata().context?.user?.userId }.getOrNull()
-            if (isPopFallbackAccountMismatch(expectedUserId = expectedUserId, actualUserId = actualUserId)) {
-                restoreCookiesAfterAccountMismatch(initialCookies)
-
-                return PopFallbackCookieApplyResult.AccountMismatch
-            }
+            val rejectionResult = rejectIfAccountVerificationFailed(
+                expectedUserId = expectedUserId,
+                actualUserId = actualUserId,
+                initialCookies = initialCookies,
+            )
+            if (rejectionResult != null) return rejectionResult
         }
 
         if (isSessionChanged) {
@@ -472,10 +474,28 @@ class FanboxRepositoryImpl(
         return PopFallbackCookieApplyResult.Applied
     }
 
-    private suspend fun restoreCookiesAfterAccountMismatch(initialCookies: List<FanboxCookieRecord>) {
+    private suspend fun rejectIfAccountVerificationFailed(
+        expectedUserId: UserId?,
+        actualUserId: UserId?,
+        initialCookies: List<FanboxCookieRecord>,
+    ): PopFallbackCookieApplyResult? = when (verifyPopFallbackAccount(expectedUserId, actualUserId)) {
+        PopFallbackAccountVerification.Matched -> null
+
+        PopFallbackAccountVerification.Mismatch -> {
+            restoreCookiesAfterFallbackRejection(initialCookies)
+            PopFallbackCookieApplyResult.AccountMismatch
+        }
+
+        PopFallbackAccountVerification.VerificationFailed -> {
+            restoreCookiesAfterFallbackRejection(initialCookies)
+            PopFallbackCookieApplyResult.VerificationFailed
+        }
+    }
+
+    private suspend fun restoreCookiesAfterFallbackRejection(initialCookies: List<FanboxCookieRecord>) {
         fanbox.setCookies(initialCookies, reset = true)
         suspendRunCatching { fanbox.updateCsrfToken() }.onFailure { failure ->
-            Napier.w(failure) { "Failed to restore CSRF token after PoP account mismatch." }
+            Napier.w(failure) { "Failed to restore CSRF token after PoP fallback cookie rejection." }
         }
     }
 
