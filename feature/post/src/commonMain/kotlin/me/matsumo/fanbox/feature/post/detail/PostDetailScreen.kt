@@ -104,7 +104,6 @@ import me.matsumo.fanbox.core.ui.extensition.isNullOrEmpty
 import me.matsumo.fanbox.core.ui.extensition.marquee
 import me.matsumo.fanbox.core.ui.extensition.padding
 import me.matsumo.fanbox.core.ui.extensition.revealByStep
-import me.matsumo.fanbox.core.ui.pop.PopFallbackSheet
 import me.matsumo.fanbox.core.ui.theme.bold
 import me.matsumo.fanbox.core.ui.theme.center
 import me.matsumo.fanbox.core.ui.view.ErrorView
@@ -265,16 +264,13 @@ private fun PostDetailView(
     snackExtension: ToastExtension = koinInject(),
 ) {
     val screenState by viewModel.screenState.collectAsStateWithLifecycle()
-    val popState by viewModel.popState.collectAsStateWithLifecycle()
     val followStates by viewModel.followStates.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
 
     AsyncLoadContents(
         modifier = modifier,
         screenState = screenState,
-        retryAction = {
-            if (popState.requiredError != null) viewModel.openPopVerificationSheet() else viewModel.fetch()
-        },
+        retryAction = viewModel::fetch,
         terminate = { terminate.invoke() },
     ) { uiState ->
         PostDetailScreen(
@@ -386,15 +382,6 @@ private fun PostDetailView(
         SideEffect(uiState.postDetail) {
             onPostDetailFetch.invoke(uiState.postDetail)
         }
-    }
-
-    val requiredPopError = popState.requiredError
-    if (popState.isSheetOpen && requiredPopError != null) {
-        PopFallbackSheet(
-            requiredError = requiredPopError,
-            initialCookies = popState.initialCookies,
-            onComplete = viewModel::onPopVerificationComplete,
-        )
     }
 }
 
