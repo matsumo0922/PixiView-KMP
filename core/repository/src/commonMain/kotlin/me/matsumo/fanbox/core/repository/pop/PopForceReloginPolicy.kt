@@ -82,15 +82,14 @@ fun decideForcePopRelogin(
 fun popFailureKindLabel(attempt: FanboxPopAttempt): String {
     if (attempt.failure == FanboxPopFailure.KEY_UNAVAILABLE) return "key_unavailable"
 
-    val lastKeyStep = attempt.steps.lastOrNull { step ->
-        step.step == FanboxPopStep.REGISTER_KEY || step.step == FanboxPopStep.VERIFY_SIGNATURE
-    } ?: return "other"
-    val stepName = when (lastKeyStep.step) {
+    // 判定（classifyPopAttemptForFallback）と同じく、試行を終えたステップから区分を作る
+    val lastStep = attempt.steps.lastOrNull() ?: return "other"
+    val stepName = when (lastStep.step) {
         FanboxPopStep.REGISTER_KEY -> "register"
         FanboxPopStep.VERIFY_SIGNATURE -> "verify"
         FanboxPopStep.CREATE_CHALLENGE -> return "other"
     }
-    val statusCode = lastKeyStep.statusCode ?: return "other"
+    val statusCode = lastStep.statusCode ?: return "other"
 
     return "${stepName}_$statusCode"
 }

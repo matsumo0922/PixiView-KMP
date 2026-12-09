@@ -71,18 +71,17 @@ class WelcomeWebViewModel(private val fanboxRepository: FanboxRepository, privat
 
     suspend fun hasPopKey(): Boolean = fanboxRepository.hasPopKey()
 
-    fun onLoginCompleted(
+    /** ログイン完了時の PoP 関連状態を保存する。画面を閉じる前に保存を終えるため、完了まで待つ。 */
+    suspend fun onLoginCompleted(
         isForcedPop: Boolean,
         isWebPopSucceeded: Boolean,
     ) {
-        viewModelScope.launch {
-            withContext(NonCancellable) {
-                suspendRunCatching {
-                    fanboxRepository.onLoginCompleted(
-                        isForcedPop = isForcedPop,
-                        isWebPopSucceeded = isWebPopSucceeded,
-                    )
-                }
+        withContext(NonCancellable) {
+            suspendRunCatching {
+                fanboxRepository.onLoginCompleted(
+                    isForcedPop = isForcedPop,
+                    isWebPopSucceeded = isWebPopSucceeded,
+                )
             }
         }
     }
