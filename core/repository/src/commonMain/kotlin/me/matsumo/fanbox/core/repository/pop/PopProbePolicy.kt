@@ -21,19 +21,20 @@ enum class PopProbeResult(val label: String) {
  * [FanboxPopAttempt] の結果から、WebView `/pop` や強制再ログインへ進むべきかを分類する。
  *
  * - 受け入れ済みなら [PopProbeResult.Accepted]
- * - `KEY_UNAVAILABLE`、または最後の鍵ステップ（`REGISTER_KEY` / `VERIFY_SIGNATURE`）が
- *   確定した拒否（HTTP 400 / 401 / 403）なら [PopProbeResult.Rejected]
- * - 通信失敗・タイムアウト・CSRF 未取得・5xx・429 などは [PopProbeResult.Indeterminate]
+ * - `KEY_UNAVAILABLE`、または試行を終えたステップ（最後のステップ）が鍵のステップ
+ *   （`REGISTER_KEY` / `VERIFY_SIGNATURE`）の確定した拒否（HTTP 400 / 401 / 403）なら [PopProbeResult.Rejected]
+ * - 通信失敗・タイムアウト・CSRF 未取得・5xx・429 などは [PopProbeResult.Indeterminate]。
+ *   verify の拒否のあと register 前の challenge が 429 / 5xx で止まった場合のように、
+ *   途中の鍵のステップが拒否されていても、最後のステップが鍵のステップでなければ判断できないものとして扱う
  */
 fun classifyPopAttemptForFallback(attempt: FanboxPopAttempt): PopProbeResult {
     if (attempt.isAccepted) return PopProbeResult.Accepted
     if (attempt.failure == FanboxPopFailure.KEY_UNAVAILABLE) return PopProbeResult.Rejected
     if (attempt.failure != null) return PopProbeResult.Indeterminate
 
-    val lastKeyStep = attempt.steps.lastOrNull { step ->
-        step.step == FanboxPopStep.REGISTER_KEY || step.step == FanboxPopStep.VERIFY_SIGNATURE
-    }
-    val isDefiniteRejection = lastKeyStep?.statusCode in setOf(400, 401, 403)
+    val lastStep = attempt.steps.lastOrNull() ?: return PopProbeResult.Indeterminate
+    val isKeyStep = lastStep.step == FanboxPopStep.REGISTER_KEY || lastStep.step == FanboxPopStep.VERIFY_SIGNATURE
+    val isDefiniteRejection = isKeyStep && lastStep.statusCode in setOf(400, 401, 403)
 
     return if (isDefiniteRejection) PopProbeResult.Rejected else PopProbeResult.Indeterminate
 }
