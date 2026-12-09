@@ -1,6 +1,7 @@
 package me.matsumo.fanbox.core.repository.cookie
 
 import me.matsumo.fankt.fanbox.FanboxCookieRecord
+import kotlin.time.Duration.Companion.milliseconds
 import com.multiplatform.webview.cookie.Cookie as WebViewCookie
 
 /**
@@ -60,6 +61,139 @@ fun normalizeWebViewCookieDomain(domain: String, prependDot: Boolean): String {
     val base = domain.ifBlank { FANBOX_COOKIE_DOMAIN }
 
     return if (prependDot && !base.startsWith(".")) ".$base" else base
+}
+
+/**
+ * Cookie の domain が FANBOX（`fanbox.cc` またはそのサブドメイン）に属するかを判定する。
+ */
+fun isFanboxCookieDomain(domain: String?): Boolean {
+    if (domain.isNullOrBlank()) return false
+
+    val normalized = domain
+        .trim()
+        .trimStart('.')
+        .lowercase()
+
+    return normalized == FANBOX_COOKIE_DOMAIN || normalized.endsWith(".$FANBOX_COOKIE_DOMAIN")
+}
+
+/**
+ * Android の `CookieManager.setCookie` へ渡す `Set-Cookie` 文字列を組み立てる。
+ *
+ * ライブラリの `Expires` 書式（12 時間制 `hh`）による期限ずれを避けるため、`Expires` ではなく
+ * [nowEpochMilliseconds] からの相対秒を `Max-Age` として出力する。
+ * `FANBOXSESSID` には `HttpOnly` を維持する。
+ */
+fun formatAndroidSetCookieHeader(
+    record: FanboxCookieRecord,
+    nowEpochMilliseconds: Long,
+): String {
+    val domain = normalizeWebViewCookieDomain(record.domain, prependDot = false)
+    val path = record.path.ifBlank { "/" }
+    val maxAgeSeconds = record.expiresAtEpochMilliseconds?.let { expiresAt ->
+        (expiresAt - nowEpochMilliseconds)
+            .milliseconds
+            .inWholeSeconds
+            .coerceAtLeast(0L)
+    }
+
+    return buildList {
+        add("${record.name}=${record.value}")
+        add("Path=$path")
+        add("Domain=$domain")
+        if (maxAgeSeconds != null) add("Max-Age=$maxAgeSeconds")
+        if (record.secure) add("Secure")
+        if (record.name == FANBOX_SESSION_COOKIE_NAME) add("HttpOnly")
+    }.joinToString(separator = "; ")
+}
+
+/**
+ * Android の `CookieManagerCompat.getCookieInfo` の 1 エントリから、同じスコープの Cookie を
+ * `Max-Age=0` で失効させる `Set-Cookie` 文字列を組み立てる。
+ *
+ * `Domain` 属性を含まないエントリは host-only Cookie として扱い、`Domain` を付けずに出力する。
+ */
+fun formatAndroidExpireCookieHeaderFromInfo(cookieInfo: String): String? {
+    val segments = cookieInfo
+        .split(';')
+        .map { it.trim() }
+        .filter { it.isNotEmpty() }
+    val name = segments
+        .firstOrNull()
+        ?.substringBefore('=', missingDelimiterValue = "")
+        ?.trim()
+    if (name.isNullOrEmpty()) return null
+
+    var domain: String? = null
+    var path = "/"
+
+    for (segment in segments.drop(1)) {
+        val key = segment.substringBefore('=', missingDelimiterValue = segment).trim()
+        val value = segment.substringAfter('=', missingDelimiterValue = "").trim()
+        when {
+            key.equals("Domain", ignoreCase = true) && value.isNotEmpty() -> domain = value
+            key.equals("Path", ignoreCase = true) && value.isNotEmpty() -> path = value
+        }
+    }
+
+    return buildList {
+        add("$name=")
+        add("Path=$path")
+        if (domain != null) add("Domain=$domain")
+        add("Max-Age=0")
+    }.joinToString(separator = "; ")
+}
+
+/**
+ * Android の `CookieManager.getCookie` が返す `name=value; ...` 文字列から Cookie 名を重複なく取り出す。
+ */
+fun extractCookieNamesFromHeader(rawCookieHeader: String?): List<String> {
+    if (rawCookieHeader.isNullOrBlank()) return emptyList()
+
+    return rawCookieHeader
+        .split(';')
+        .mapNotNull { entry ->
+            entry
+                .substringBefore('=', missingDelimiterValue = "")
+                .trim()
+                .ifEmpty { null }
+        }
+        .distinct()
+}
+
+/**
+ * `GET_COOKIE_INFO` 非対応端末向けに、指定した Cookie 名を host-only とドメイン Cookie（`.fanbox.cc`）の
+ * 両方で失効させる `Set-Cookie` 文字列を返す。
+ */
+fun formatAndroidExpireCookieHeadersByName(name: String): List<String> {
+    if (name.isBlank()) return emptyList()
+
+    return listOf(
+        "$name=; Path=/; Max-Age=0",
+        "$name=; Path=/; Domain=.$FANBOX_COOKIE_DOMAIN; Max-Age=0",
+    )
+}
+
+/**
+ * `CookieManagerCompat.getCookieInfo` の各エントリから `FANBOXSESSID` の件数を数える。
+ */
+fun countSessionIdCookiesInInfo(cookieInfos: List<String>): Int = cookieInfos.count { info ->
+    val name = info
+        .substringBefore(';')
+        .substringBefore('=', missingDelimiterValue = "")
+        .trim()
+    name == FANBOX_SESSION_COOKIE_NAME
+}
+
+/**
+ * `CookieManager.getCookie` の戻り値文字列から `FANBOXSESSID` の件数を数える。
+ */
+fun countSessionIdCookiesInHeader(rawCookieHeader: String?): Int {
+    if (rawCookieHeader.isNullOrBlank()) return 0
+
+    return rawCookieHeader
+        .split(';')
+        .count { entry -> entry.substringBefore('=', missingDelimiterValue = "").trim() == FANBOX_SESSION_COOKIE_NAME }
 }
 
 /**

@@ -97,10 +97,16 @@ class PopEventReporterTest {
             lastPath = "/creators/find",
             isCookieChanged = true,
             elapsedSeconds = 12,
+            initialHasSessionId = true,
+            initialCookieCount = 3,
+            seedFailedCount = 0,
+            webViewSessionIdCount = 1,
         )
 
         assertEquals(
-            expected = "required=verify, outcome=returned, pop_db=true, steps=challenge:200,verify:200, last_path=/creators/find, cookie_changed=true, reload=succeeded",
+            expected = "required=verify, outcome=returned, pop_db=true, steps=challenge:200,verify:200, " +
+                "last_path=/creators/find, cookie_changed=true, reload=succeeded, " +
+                "initial_has_sessid=true, initial_cookie_count=3, seed_failed=0, webview_sessid_count=1",
             actual = fallbackSummary(FanboxPopError.SIGNATURE_REQUIRED, report, "succeeded"),
         )
     }

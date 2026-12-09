@@ -65,6 +65,10 @@ data class PopFallbackReport(
     val lastPath: String = "none",
     val isCookieChanged: Boolean = false,
     val elapsedSeconds: Int = 0,
+    val initialHasSessionId: Boolean = false,
+    val initialCookieCount: Int = 0,
+    val seedFailedCount: Int = 0,
+    val webViewSessionIdCount: Int = 0,
 ) {
     /**
      * 予備手続きが成功したとみなせるか。

@@ -5,6 +5,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.ui.text.intl.Locale
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.aakira.napier.Napier
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
@@ -100,6 +101,10 @@ class PostDetailViewModel(
         viewModelScope.launch {
             val requiredError = _popState.value.requiredError ?: return@launch
             val cookies = suspendRunCatching { fanboxRepository.getCookieSnapshot() }
+                .onFailure { failure ->
+                    Napier.w(failure) { "Failed to read cookie snapshot before opening PoP fallback sheet." }
+                    recordException(failure)
+                }
                 .getOrDefault(emptyList())
                 .toImmutableList()
 

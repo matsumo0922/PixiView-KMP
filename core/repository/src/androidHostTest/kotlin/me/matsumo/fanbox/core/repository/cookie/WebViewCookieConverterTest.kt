@@ -214,4 +214,91 @@ class WebViewCookieConverterTest {
 
         assertEquals(listOf("pop_token"), diff.map { it.name })
     }
+
+    @Test
+    fun isFanboxCookieDomainMatchesFanboxAndExcludesPixiv() {
+        assertEquals(true, isFanboxCookieDomain("fanbox.cc"))
+        assertEquals(true, isFanboxCookieDomain(".fanbox.cc"))
+        assertEquals(true, isFanboxCookieDomain("www.fanbox.cc"))
+        assertEquals(true, isFanboxCookieDomain(".API.FANBOX.CC"))
+
+        assertEquals(false, isFanboxCookieDomain("accounts.pixiv.net"))
+        assertEquals(false, isFanboxCookieDomain(".pixiv.net"))
+        assertEquals(false, isFanboxCookieDomain("notfanbox.cc"))
+        assertEquals(false, isFanboxCookieDomain(""))
+        assertEquals(false, isFanboxCookieDomain(null))
+    }
+
+    @Test
+    fun formatAndroidSetCookieHeaderUsesMaxAgeAndHttpOnlyForSessionCookie() {
+        val now = 1_760_000_000_000L
+        val sessionRecord = FanboxCookieRecord(
+            domain = ".fanbox.cc",
+            path = "/",
+            name = FANBOX_SESSION_COOKIE_NAME,
+            value = "sess-value",
+            expiresAtEpochMilliseconds = now + 3_600_000L,
+            secure = true,
+            hostOnly = false,
+        )
+        val sessionOnlyRecord = FanboxCookieRecord(
+            domain = "",
+            path = "",
+            name = "other",
+            value = "v",
+            expiresAtEpochMilliseconds = null,
+            secure = false,
+            hostOnly = false,
+        )
+        val expiredRecord = sessionRecord.copy(expiresAtEpochMilliseconds = now - 10_000L)
+
+        assertEquals(
+            expected = "FANBOXSESSID=sess-value; Path=/; Domain=.fanbox.cc; Max-Age=3600; Secure; HttpOnly",
+            actual = formatAndroidSetCookieHeader(sessionRecord, now),
+        )
+        assertEquals(
+            expected = "other=v; Path=/; Domain=fanbox.cc",
+            actual = formatAndroidSetCookieHeader(sessionOnlyRecord, now),
+        )
+        assertEquals(
+            expected = "FANBOXSESSID=sess-value; Path=/; Domain=.fanbox.cc; Max-Age=0; Secure; HttpOnly",
+            actual = formatAndroidSetCookieHeader(expiredRecord, now),
+        )
+    }
+
+    @Test
+    fun formatAndroidExpireCookieHeaderFromInfoPreservesScope() {
+        assertEquals(
+            expected = "FANBOXSESSID=; Path=/; Domain=.fanbox.cc; Max-Age=0",
+            actual = formatAndroidExpireCookieHeaderFromInfo(
+                "FANBOXSESSID=old; Domain=.fanbox.cc; Path=/; Secure; HttpOnly",
+            ),
+        )
+        assertEquals(
+            expected = "FANBOXSESSID=; Path=/pop; Max-Age=0",
+            actual = formatAndroidExpireCookieHeaderFromInfo("FANBOXSESSID=old; Path=/pop; Secure"),
+        )
+        assertEquals(null, formatAndroidExpireCookieHeaderFromInfo("=invalid"))
+    }
+
+    @Test
+    fun extractCookieNamesAndCountSessionIdCookiesHandlesDuplicates() {
+        val rawHeader = "FANBOXSESSID=first; p_ab_id=1; FANBOXSESSID=second"
+        val infos = listOf(
+            "FANBOXSESSID=first; Domain=.fanbox.cc; Path=/",
+            "p_ab_id=1; Domain=.fanbox.cc; Path=/",
+            "FANBOXSESSID=second; Path=/",
+        )
+
+        assertEquals(listOf("FANBOXSESSID", "p_ab_id"), extractCookieNamesFromHeader(rawHeader))
+        assertEquals(2, countSessionIdCookiesInHeader(rawHeader))
+        assertEquals(2, countSessionIdCookiesInInfo(infos))
+        assertEquals(
+            expected = listOf(
+                "FANBOXSESSID=; Path=/; Max-Age=0",
+                "FANBOXSESSID=; Path=/; Domain=.fanbox.cc; Max-Age=0",
+            ),
+            actual = formatAndroidExpireCookieHeadersByName("FANBOXSESSID"),
+        )
+    }
 }

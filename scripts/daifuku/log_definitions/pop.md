@@ -46,3 +46,11 @@ PoP が要る 403 により、認証が必要である旨のエラー画面を�
   - WebView シートを開いてから閉じるまでにかかった秒数
 - reload_status: !string 32
   - 成功後に投稿を読み込み直した結果。succeeded、pop_required、failed、none（読み込み直さなかった場合）
+- initial_has_sessid: !boolean
+  - シートを開く前に端末に保存されていた Cookie に FANBOXSESSID が含まれていたか
+- initial_cookie_count: !integer
+  - シートを開く前に端末に保存されていた FANBOX の Cookie の数
+- seed_failed: !integer
+  - WebView への Cookie 書き込みに失敗した件数
+- webview_sessid_count: !integer
+  - /pop を開く直前に WebView から読める FANBOXSESSID の数

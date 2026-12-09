@@ -33,7 +33,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.multiplatform.webview.cookie.CookieManager
-import com.multiplatform.webview.cookie.WebViewCookieManager
 import com.multiplatform.webview.web.LoadingState
 import com.multiplatform.webview.web.WebView
 import com.multiplatform.webview.web.WebViewState
@@ -45,9 +44,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.matsumo.fanbox.core.common.util.suspendRunCatching
+import me.matsumo.fanbox.core.repository.cookie.FANBOX_SESSION_COOKIE_NAME
 import me.matsumo.fanbox.core.repository.cookie.FANBOX_WEBVIEW_USER_AGENT
 import me.matsumo.fanbox.core.repository.cookie.toFanboxCookieRecords
-import me.matsumo.fanbox.core.repository.cookie.toWebViewCookies
 import me.matsumo.fanbox.core.repository.pop.PopFallbackOutcome
 import me.matsumo.fanbox.core.repository.pop.PopFallbackReport
 import me.matsumo.fanbox.core.repository.pop.PopFallbackSheetResult
@@ -60,8 +59,6 @@ import me.matsumo.fanbox.core.repository.pop.popFallbackUrlOf
 import me.matsumo.fanbox.core.repository.pop.sanitizePopLastPath
 import me.matsumo.fanbox.core.resources.Res
 import me.matsumo.fanbox.core.resources.pop_verification_title
-import me.matsumo.fanbox.core.ui.extensition.Platform
-import me.matsumo.fanbox.core.ui.extensition.currentPlatform
 import me.matsumo.fankt.fanbox.FanboxCookieRecord
 import me.matsumo.fankt.fanbox.pop.FanboxPopError
 import org.jetbrains.compose.resources.stringResource
@@ -89,6 +86,7 @@ fun PopFallbackSheet(
     val observedSteps = remember(requiredError) { mutableStateListOf<PopFallbackStep>() }
     var popDbState by remember(requiredError) { mutableStateOf(PopIndexedDbState.Unknown) }
     var lastObservedUrl by remember(requiredError) { mutableStateOf<String?>(null) }
+    var seedResult by remember(requiredError) { mutableStateOf(PopWebViewCookieSeedResult()) }
     var isCookiesSeeded by remember(requiredError) { mutableStateOf(false) }
     var isCompleted by remember(requiredError) { mutableStateOf(false) }
 
@@ -105,6 +103,8 @@ fun PopFallbackSheet(
             steps = observedSteps.toList(),
             lastUrl = lastObservedUrl,
             startedAt = startedAt,
+            initialCookies = initialCookies,
+            seedResult = seedResult,
         )
 
         onComplete(PopFallbackSheetResult(report = report, cookies = cookies))
@@ -121,10 +121,9 @@ fun PopFallbackSheet(
     }
 
     LaunchedEffect(requiredError, initialCookies) {
-        seedWebViewCookies(
-            cookieManager = WebViewCookieManager(),
+        seedResult = preparePopWebViewCookies(
             cookies = initialCookies,
-            isIos = currentPlatform == Platform.IOS,
+            nowEpochMilliseconds = Clock.System.now().toEpochMilliseconds(),
         )
         isCookiesSeeded = true
     }
@@ -305,37 +304,27 @@ private fun handlePopWebViewUrlChange(
     onOutcome(outcome, cookieManager)
 }
 
+// 報告の組み立てに必要な観測値をまとめて渡すための private ヘルパー。
+@Suppress("LongParameterList")
 private fun buildFallbackReport(
     outcome: PopFallbackOutcome,
     popDb: PopIndexedDbState,
     steps: List<PopFallbackStep>,
     lastUrl: String?,
     startedAt: ComparableTimeMark,
+    initialCookies: List<FanboxCookieRecord>,
+    seedResult: PopWebViewCookieSeedResult,
 ): PopFallbackReport = PopFallbackReport(
     outcome = outcome,
     popDb = popDb,
     steps = steps,
     lastPath = sanitizePopLastPath(lastUrl),
     elapsedSeconds = startedAt.elapsedNow().inWholeSeconds.toInt(),
+    initialHasSessionId = initialCookies.any { record -> record.name == FANBOX_SESSION_COOKIE_NAME },
+    initialCookieCount = initialCookies.size,
+    seedFailedCount = seedResult.seedFailedCount,
+    webViewSessionIdCount = seedResult.webViewSessionIdCount,
 )
-
-private suspend fun seedWebViewCookies(
-    cookieManager: CookieManager,
-    cookies: List<FanboxCookieRecord>,
-    isIos: Boolean,
-) {
-    val webViewCookies = cookies.toWebViewCookies(isIos = isIos)
-
-    withContext(Dispatchers.Main) {
-        for (cookie in webViewCookies) {
-            suspendRunCatching {
-                cookieManager.setCookie(POP_OBSERVER_ORIGIN, cookie)
-            }.onFailure { failure ->
-                Napier.w(failure) { "Failed to seed WebView cookie for PoP fallback: ${cookie.name}" }
-            }
-        }
-    }
-}
 
 private suspend fun collectFanboxCookies(cookieManager: CookieManager): List<FanboxCookieRecord> = suspendRunCatching {
     withContext(Dispatchers.Main) {
