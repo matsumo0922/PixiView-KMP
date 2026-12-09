@@ -2,6 +2,7 @@ package me.matsumo.fanbox.core.datastore
 
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.CoroutineDispatcher
@@ -457,4 +458,95 @@ class SettingDataStore(
             }
         }
     }
+
+    /**
+     * 強制 PoP ログインの 1 回限りの目印が立っているかを返す。
+     *
+     * 画面の回転や途中離脱では消さず、ログインを完了したときに消去する。
+     */
+    suspend fun isForcePopLoginPending(): Boolean = withContext(ioDispatcher) {
+        settingPreference.data.first()[booleanPreferencesKey(KEY_FORCE_POP_LOGIN_PENDING)] ?: false
+    }
+
+    /**
+     * 強制 PoP ログインの 1 回限りの目印を保存または消去する。
+     *
+     * 画面の再生成で失われないよう、消去はログイン完了時のみ行う。
+     */
+    suspend fun setForcePopLoginPending(isPending: Boolean) = withContext(ioDispatcher) {
+        settingPreference.edit { preferences ->
+            val key = booleanPreferencesKey(KEY_FORCE_POP_LOGIN_PENDING)
+            if (isPending) preferences[key] = true else preferences.remove(key)
+        }
+    }
+
+    /** 端末で最後に PoP が成功した時刻（エポックミリ秒）を返す。未記録なら `null`。 */
+    suspend fun lastPopSuccessEpochMillis(): Long? = withContext(ioDispatcher) {
+        settingPreference.data.first()[longPreferencesKey(KEY_LAST_POP_SUCCESS_EPOCH_MILLIS)]
+    }
+
+    /** 端末で最後に PoP が成功した時刻（エポックミリ秒）を保存する。 */
+    suspend fun setLastPopSuccessEpochMillis(epochMillis: Long) = withContext(ioDispatcher) {
+        settingPreference.edit { preferences ->
+            preferences[longPreferencesKey(KEY_LAST_POP_SUCCESS_EPOCH_MILLIS)] = epochMillis
+        }
+    }
+
+    /** 端末で強制 PoP 再ログインを発動した通算回数を返す。 */
+    suspend fun forcePopReloginCount(): Int = withContext(ioDispatcher) {
+        settingPreference.data.first()[intPreferencesKey(KEY_FORCE_POP_RELOGIN_COUNT)] ?: 0
+    }
+
+    /** 強制 PoP 再ログインの通算回数を 1 増やし、更新後の回数を返す。 */
+    suspend fun incrementForcePopReloginCount(): Int = withContext(ioDispatcher) {
+        var nextCount = 0
+
+        settingPreference.edit { preferences ->
+            val key = intPreferencesKey(KEY_FORCE_POP_RELOGIN_COUNT)
+            nextCount = (preferences[key] ?: 0) + 1
+            preferences[key] = nextCount
+        }
+
+        nextCount
+    }
+
+    /** 現在のセッションが強制 PoP ログインで完了したセッションかを返す（ループ防止用）。 */
+    suspend fun isForcePopCompletedForSession(): Boolean = withContext(ioDispatcher) {
+        settingPreference.data.first()[booleanPreferencesKey(KEY_FORCE_POP_COMPLETED_FOR_SESSION)] ?: false
+    }
+
+    /** 現在のセッションが強制 PoP ログイン済みかを保存または消去する。 */
+    suspend fun setForcePopCompletedForSession(isCompleted: Boolean) = withContext(ioDispatcher) {
+        settingPreference.edit { preferences ->
+            val key = booleanPreferencesKey(KEY_FORCE_POP_COMPLETED_FOR_SESSION)
+            if (isCompleted) preferences[key] = true else preferences.remove(key)
+        }
+    }
+
+    /** ログイン完了後の最初の PoP 試行を識別する目印を設定する。 */
+    suspend fun setPendingFirstPopAfterRelogin(isPending: Boolean) = withContext(ioDispatcher) {
+        settingPreference.edit { preferences ->
+            val key = booleanPreferencesKey(KEY_PENDING_FIRST_POP_AFTER_RELOGIN)
+            if (isPending) preferences[key] = true else preferences.remove(key)
+        }
+    }
+
+    /** ログイン完了後の最初の PoP 試行かを返しつつ、立っていた目印を消去する。 */
+    suspend fun consumePendingFirstPopAfterRelogin(): Boolean = withContext(ioDispatcher) {
+        var wasPending = false
+
+        settingPreference.edit { preferences ->
+            val key = booleanPreferencesKey(KEY_PENDING_FIRST_POP_AFTER_RELOGIN)
+            wasPending = preferences[key] ?: false
+            if (wasPending) preferences.remove(key)
+        }
+
+        wasPending
+    }
 }
+
+private const val KEY_FORCE_POP_LOGIN_PENDING = "is_force_pop_login_pending"
+private const val KEY_LAST_POP_SUCCESS_EPOCH_MILLIS = "last_pop_success_epoch_millis"
+private const val KEY_FORCE_POP_RELOGIN_COUNT = "force_pop_relogin_count"
+private const val KEY_FORCE_POP_COMPLETED_FOR_SESSION = "is_force_pop_completed_for_session"
+private const val KEY_PENDING_FIRST_POP_AFTER_RELOGIN = "is_pending_first_pop_after_relogin"

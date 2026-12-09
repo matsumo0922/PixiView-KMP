@@ -1,7 +1,7 @@
 [versions]
 # Application
-versionName = "2.4.3"
-versionCode = "80"
+versionName = "2.4.4"
+versionCode = "81"
 
 # SDK
 minSdk = "26"
@@ -59,7 +59,7 @@ gms = "4.5.0"
 koin = "4.2.2"
 
 # matsumo
-fankt = "0.2.8"
+fankt = "0.2.9"
 
 # security
 ksafe = "3.3.0"

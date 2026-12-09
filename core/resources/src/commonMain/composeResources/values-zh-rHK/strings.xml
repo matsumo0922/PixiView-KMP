@@ -388,6 +388,8 @@
     <string name="welcome_login_button_login">登入</string>
     <string name="welcome_login_button_next">下一步</string>
     <string name="welcome_login_dialog_title">登入注意事項</string>
+    <string name="welcome_login_pop_dialog_title">請重新登入</string>
+    <string name="welcome_login_pop_dialog_message">為完成 FANBOX 驗證，請使用目前的帳號重新登入。\n\n請直接輸入電子郵件地址與密碼登入。</string>
     <string name="welcome_login_dialog_message">基於安全性考量，不支援使用 Google 或 X（Twitter）的 OAuth 進行驗證。\n\n請直接輸入電子郵件地址與密碼登入。</string>
     <string name="welcome_login_debug_dialog_title">注意</string>
     <string name="welcome_login_debug_dialog_message">要執行偵錯登入嗎？\n\n偵錯帳號是預先準備好的帳號，會模擬一般使用者的行為。為了維護測試環境，部分操作可能無法執行或會發生錯誤。</string>
@@ -408,9 +410,7 @@
     <string name="welcome_permission_optional">選用</string>
     <string name="welcome_permission_allow_button">允許</string>
     <string name="welcome_permission_complete_button">完成</string>
-    <string name="pop_verification_title">FANBOX 驗證</string>
     <string name="error_pop_required_title">需要 FANBOX 驗證</string>
-    <string name="error_pop_required_description">檢視此投稿需要完成 FANBOX 驗證。驗證完成後會自動重新載入。</string>
-    <string name="error_pop_required_generic">需要完成 FANBOX 驗證。請開啟投稿以完成驗證。</string>
-    <string name="error_pop_verify_button">前往驗證</string>
+    <string name="error_pop_required_description">檢視此投稿需要完成 FANBOX 驗證。請重新載入投稿。如果問題持續，請使用同一帳號重新登入。</string>
+    <string name="error_pop_required_generic">需要完成 FANBOX 驗證。如果問題持續，請使用同一帳號重新登入。</string>
 </resources>

@@ -58,20 +58,79 @@ sealed interface WelcomeLog : LogCategory {
         }
     }
 
-    class WebLoginClosed internal constructor(lastHost: String, isLoggedIn: Boolean) : WelcomeLog {
+    class WebLoginClosed internal constructor(
+        lastHost: String,
+        isLoggedIn: Boolean,
+        isForced: Boolean,
+        popDetected: Boolean,
+    ) : WelcomeLog {
         override val properties: JsonObject = buildJsonObject {
             put("event_category", "welcome")
             put("event_name", "web_login_closed")
             put("last_host", lastHost)
             put("is_logged_in", isLoggedIn)
+            put("is_forced", isForced)
+            put("pop_detected", popDetected)
         }
     }
 
-    class WebLoginPopBlocked internal constructor(source: String) : WelcomeLog {
+    class WebLoginPopDetected internal constructor(
+        source: String,
+        mode: String,
+        isForced: Boolean,
+        hasAppKey: Boolean,
+    ) : WelcomeLog {
         override val properties: JsonObject = buildJsonObject {
             put("event_category", "welcome")
-            put("event_name", "web_login_pop_blocked")
+            put("event_name", "web_login_pop_detected")
             put("source", source)
+            put("mode", mode)
+            put("is_forced", isForced)
+            put("has_app_key", hasAppKey)
+        }
+    }
+
+    @Suppress("LongParameterList")
+    class LoginPopProbe internal constructor(
+        result: String,
+        steps: String,
+        errorCode: String,
+        keyState: String,
+        failure: String,
+        elapsedMs: Long,
+    ) : WelcomeLog {
+        override val properties: JsonObject = buildJsonObject {
+            put("event_category", "welcome")
+            put("event_name", "login_pop_probe")
+            put("result", result)
+            put("steps", steps)
+            put("error_code", errorCode)
+            put("key_state", keyState)
+            put("failure", failure)
+            put("elapsed_ms", elapsedMs)
+        }
+    }
+
+    @Suppress("LongParameterList")
+    class LoginPopWebCompleted internal constructor(
+        reason: String,
+        steps: String,
+        errorCode: String,
+        lastPath: String,
+        popDb: String,
+        elapsedS: Int,
+        loginResult: String,
+    ) : WelcomeLog {
+        override val properties: JsonObject = buildJsonObject {
+            put("event_category", "welcome")
+            put("event_name", "login_pop_web_completed")
+            put("reason", reason)
+            put("steps", steps)
+            put("error_code", errorCode)
+            put("last_path", lastPath)
+            put("pop_db", popDb)
+            put("elapsed_s", elapsedS)
+            put("login_result", loginResult)
         }
     }
 
@@ -101,9 +160,67 @@ sealed interface WelcomeLog : LogCategory {
         ) = LoginChecked(method, trigger, result, errorKind)
 
         // WebView のログイン画面を閉じたときのログ
-        fun webLoginClosed(lastHost: String, isLoggedIn: Boolean) = WebLoginClosed(lastHost, isLoggedIn)
+        fun webLoginClosed(
+            lastHost: String,
+            isLoggedIn: Boolean,
+            isForced: Boolean,
+            popDetected: Boolean,
+        ) = WebLoginClosed(
+            lastHost = lastHost,
+            isLoggedIn = isLoggedIn,
+            isForced = isForced,
+            popDetected = popDetected,
+        )
 
-        // WebView のログイン画面で /pop への遷移を抑止したときのログ
-        fun webLoginPopBlocked(source: String) = WebLoginPopBlocked(source)
+        // WebView のログイン画面で /pop への遷移を検知したときのログ
+        fun webLoginPopDetected(
+            source: String,
+            mode: String,
+            isForced: Boolean,
+            hasAppKey: Boolean,
+        ) = WebLoginPopDetected(
+            source = source,
+            mode = mode,
+            isForced = isForced,
+            hasAppKey = hasAppKey,
+        )
+
+        // ログイン画面でアプリ側の PoP 手続きを試した結果のログ
+        @Suppress("LongParameterList")
+        fun loginPopProbe(
+            result: String,
+            steps: String,
+            errorCode: String,
+            keyState: String,
+            failure: String,
+            elapsedMs: Long,
+        ) = LoginPopProbe(
+            result = result,
+            steps = steps,
+            errorCode = errorCode,
+            keyState = keyState,
+            failure = failure,
+            elapsedMs = elapsedMs,
+        )
+
+        // ログイン画面の WebView で /pop を通したあとの完了ログ
+        @Suppress("LongParameterList")
+        fun loginPopWebCompleted(
+            reason: String,
+            steps: String,
+            errorCode: String,
+            lastPath: String,
+            popDb: String,
+            elapsedS: Int,
+            loginResult: String,
+        ) = LoginPopWebCompleted(
+            reason = reason,
+            steps = steps,
+            errorCode = errorCode,
+            lastPath = lastPath,
+            popDb = popDb,
+            elapsedS = elapsedS,
+            loginResult = loginResult,
+        )
     }
 }

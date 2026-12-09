@@ -16,7 +16,7 @@ import me.matsumo.fankt.fanbox.pop.FanboxPopStep
 import me.matsumo.fankt.fanbox.pop.FanboxPopStepResult
 
 /**
- * fankt が行った PoP の手続きと、WebView 予備手続きの結果を Firebase へ送る。
+ * fankt が行った PoP の手続きの結果を Firebase へ送る。
  *
  * 結果の要約を Crashlytics の custom key に設定し、要約ごとにプロセスの中で 1 回だけ non-fatal を記録する。
  * 要約は既知の列挙・HTTP status・拒否の応答の `error` の値だけで組み立て、challenge・署名・鍵・Cookie は含まない。
@@ -27,30 +27,25 @@ internal class PopEventReporter(private val scope: CoroutineScope) {
     private val reportedSummaries = mutableSetOf<String>()
     private val reportedSummariesMutex = Mutex()
 
-    fun report(attempt: FanboxPopAttempt) {
+    fun report(
+        attempt: FanboxPopAttempt,
+        minutesSinceLastPopSuccess: Int = -1,
+        elapsedType: String = "never",
+        isForced: Boolean = false,
+    ) {
         val summary = attempt.summary()
 
         setCrashReportKey("fanbox_pop_last", summary)
 
         scope.launch {
             recordOnce("FANBOX PoP. $summary")
-            sendLog(attempt.toLog())
-        }
-    }
-
-    /** WebView の PoP 予備手続きシートが閉じた結果を Crashlytics と Analytics へ記録する。 */
-    fun reportFallback(
-        requiredError: FanboxPopError,
-        report: PopFallbackReport,
-        reloadStatus: String,
-    ) {
-        val summary = fallbackSummary(requiredError, report, reloadStatus)
-
-        setCrashReportKey("fanbox_pop_fallback_last", summary)
-
-        scope.launch {
-            recordOnce("FANBOX PoP fallback. $summary")
-            sendLog(report.toLog(requiredError, reloadStatus))
+            sendLog(
+                attempt.toLog(
+                    minutesSinceLastPopSuccess = minutesSinceLastPopSuccess,
+                    elapsedType = elapsedType,
+                    isForced = isForced,
+                ),
+            )
         }
     }
 
@@ -86,22 +81,11 @@ internal fun FanboxPopAttempt.summary(): String = listOf(
     "retry=${retryStatusCode ?: "none"}",
 ).joinToString(", ")
 
-/** WebView の PoP 予備手続きの結果の要約（重複排除のため経過秒数は含めない）。 */
-internal fun fallbackSummary(
-    requiredError: FanboxPopError,
-    report: PopFallbackReport,
-    reloadStatus: String,
-): String = listOf(
-    "required=${requiredError.popLabel()}",
-    "outcome=${report.outcome.label}",
-    "pop_db=${report.popDb.label}",
-    "steps=${report.stepsLabel(isErrorCodeIncluded = true)}",
-    "last_path=${report.lastPath}",
-    "cookie_changed=${report.isCookieChanged}",
-    "reload=$reloadStatus",
-).joinToString(", ")
-
-private fun FanboxPopAttempt.toLog(): PopLog.Attempted = PopLog.attempted(
+private fun FanboxPopAttempt.toLog(
+    minutesSinceLastPopSuccess: Int,
+    elapsedType: String,
+    isForced: Boolean,
+): PopLog.Attempted = PopLog.attempted(
     endpoint = endpoint,
     required = requiredError.popLabel(),
     keyState = keyState.name.lowercase(),
@@ -109,27 +93,10 @@ private fun FanboxPopAttempt.toLog(): PopLog.Attempted = PopLog.attempted(
     isCsrfRefreshed = isCsrfTokenRefreshed,
     failure = failure?.name?.lowercase() ?: "none",
     retryStatus = retryStatusCode ?: 0,
+    minutesSinceLastPopSuccess = minutesSinceLastPopSuccess,
+    type = elapsedType,
+    isForced = isForced,
 )
-
-private fun PopFallbackReport.toLog(
-    requiredError: FanboxPopError,
-    reloadStatus: String,
-): PopLog.FallbackCompleted = PopLog.fallbackCompleted(
-    required = requiredError.popLabel(),
-    outcome = outcome.label,
-    popDb = popDb.label,
-    steps = stepsLabel(isErrorCodeIncluded = false).take(100),
-    lastPath = lastPath,
-    cookieChanged = isCookieChanged,
-    elapsedS = elapsedSeconds,
-    reloadStatus = reloadStatus,
-)
-
-private fun PopFallbackReport.stepsLabel(isErrorCodeIncluded: Boolean): String {
-    if (steps.isEmpty()) return "none"
-
-    return steps.joinToString(",") { step -> step.label(isErrorCodeIncluded) }
-}
 
 private fun FanboxPopAttempt.stepsLabel(isErrorCodeIncluded: Boolean): String = steps.joinToString(",") { step -> step.label(isErrorCodeIncluded) }
 

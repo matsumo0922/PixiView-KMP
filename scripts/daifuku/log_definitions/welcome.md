@@ -41,9 +41,53 @@ WebView のログイン画面を閉じたときのログ
   - 最後に読み込んだページのホスト。読み込んでいない場合は空文字
 - is_logged_in: !boolean
   - ログインできたかどうか
+- is_forced: !boolean
+  - 強制 pop オプション付きで開いたログイン画面だったか
+- pop_detected: !boolean
+  - ログイン画面の中で /pop への遷移を検知したか
 
-## web_login_pop_blocked
-WebView のログイン画面で /pop への遷移を抑止したときのログ
+## web_login_pop_detected
+WebView のログイン画面で /pop への遷移を検知したときのログ
 
 - source: !string 32
-  - 抑止した箇所。interceptor は RequestInterceptor、url_observer は URL 監視
+  - 検知した箇所。interceptor は RequestInterceptor、url_observer は URL 監視
+- mode: !string 16
+  - /pop の URL に付いていた mode クエリ。register、verify、none、other
+- is_forced: !boolean
+  - 強制 pop オプションが立っていたか
+- has_app_key: !boolean
+  - アプリの鍵ストアに PoP の鍵が保存されているか
+
+## login_pop_probe
+ログイン画面でアプリ側の PoP 手続き（performPop）を試した結果のログ
+
+- result: !string 16
+  - 判定区分。accepted、rejected、indeterminate
+- steps: !string 100
+  - 送った pop.* の手順と HTTP status。challenge:200,register:200 など
+- error_code: !string 32
+  - 最後の鍵ステップの error 値。無い場合は none
+- key_state: !string 16
+  - 手続きで使った鍵の状態。unused、loaded、created、recreated、unavailable、unknown
+- failure: !string 32
+  - 失敗理由。none、csrf_unavailable、challenge_missing、key_unavailable、network、timeout、exception
+- elapsed_ms: !bigint
+  - 試行にかかったミリ秒
+
+## login_pop_web_completed
+ログイン画面の WebView で /pop を通したあとにログイン確認が終わったときのログ
+
+- reason: !string 16
+  - WebView の /pop を通した理由。rejected（事前試行が拒否された）、forced（強制 pop）
+- steps: !string 100
+  - WebView 内で観測した pop.* の手順と HTTP status。無い場合は none
+- error_code: !string 32
+  - WebView 内で観測した最後の鍵ステップの error 値。無い場合は none
+- last_path: !string 32
+  - 完了直前の既知パス（先頭 1〜2 段、query なし）
+- pop_db: !string 16
+  - WebView の indexedDB に fanbox_pop があるか。true、false、unknown
+- elapsed_s: !integer
+  - /pop を通してから完了までにかかった秒数
+- login_result: !string 32
+  - ログイン確認の結果。logged_in、logged_out、session_unreadable、unverified

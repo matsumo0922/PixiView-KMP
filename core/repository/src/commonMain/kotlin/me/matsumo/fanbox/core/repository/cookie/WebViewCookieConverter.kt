@@ -29,64 +29,6 @@ fun List<WebViewCookie>.toFanboxCookieRecords(nowEpochMilliseconds: Long): List<
 }
 
 /**
- * fankt の保存形式の Cookie を WebView へ渡す形式へ変換する。
- *
- * `compose-webview-multiplatform` の `setCookie` は iOS が秒、Android がミリ秒を期待する。
- * また iOS の `NSHTTPCookie` は先頭に `.` の無い domain を host-only として扱うため、
- * [isIos] が true のときはサブドメインへ届くよう先頭に `.` を補う。
- * `FANBOXSESSID` には `HttpOnly` を維持する。
- */
-fun List<FanboxCookieRecord>.toWebViewCookies(isIos: Boolean): List<WebViewCookie> = map { record ->
-    WebViewCookie(
-        name = record.name,
-        value = record.value,
-        domain = normalizeWebViewCookieDomain(record.domain, prependDot = isIos),
-        path = record.path.ifBlank { "/" },
-        expiresDate = record.expiresAtEpochMilliseconds?.let { millis ->
-            if (isIos) millis / MILLISECONDS_PER_SECOND else millis
-        },
-        isSessionOnly = record.expiresAtEpochMilliseconds == null,
-        isSecure = record.secure,
-        isHttpOnly = if (record.name == FANBOX_SESSION_COOKIE_NAME) true else null,
-    )
-}
-
-/**
- * WebView へ渡す Cookie の domain を正規化する。
- *
- * 空文字なら [FANBOX_COOKIE_DOMAIN] を使い、[prependDot] が true の場合は先頭に `.` を付ける（二重にはしない）。
- */
-fun normalizeWebViewCookieDomain(domain: String, prependDot: Boolean): String {
-    val base = domain.ifBlank { FANBOX_COOKIE_DOMAIN }
-
-    return if (prependDot && !base.startsWith(".")) ".$base" else base
-}
-
-/**
- * 変更前後の Cookie 一覧を `(正規化した domain, path, name)` で比較し、値が変わったか新規の Cookie だけを返す。
- *
- * [after] に `FANBOXSESSID` が複数含まれる場合はどの値が正か判定できないため、`FANBOXSESSID` を書き戻し対象から除く。
- */
-fun diffFanboxCookies(
-    before: List<FanboxCookieRecord>,
-    after: List<FanboxCookieRecord>,
-): List<FanboxCookieRecord> {
-    val hasDuplicateSessionId = after.count { record -> record.name == FANBOX_SESSION_COOKIE_NAME } > 1
-    val beforeValues = before.associate { record -> record.identityKey() to record.value }
-
-    return after.filter { record ->
-        val isAmbiguousSessionId = hasDuplicateSessionId && record.name == FANBOX_SESSION_COOKIE_NAME
-        !isAmbiguousSessionId && beforeValues[record.identityKey()] != record.value
-    }
-}
-
-private fun FanboxCookieRecord.identityKey(): Triple<String, String, String> = Triple(
-    first = domain.trimStart('.').lowercase(),
-    second = path.ifBlank { "/" },
-    third = name,
-)
-
-/**
  * Cookie の有効期限を、fankt が要求する絶対時刻のミリ秒として返す。
  *
  * WebView 側の `expiresDate` はプラットフォームで単位が揃っていない。iOS は `timeIntervalSince1970`
@@ -115,10 +57,7 @@ private fun WebViewCookie.expiresAtEpochMilliseconds(nowEpochMilliseconds: Long)
 /** Cookie の domain 属性が取れない場合に補うドメイン。サブドメインにも送られる。 */
 const val FANBOX_COOKIE_DOMAIN: String = "fanbox.cc"
 
-/** FANBOX のセッション Cookie 名。 */
-const val FANBOX_SESSION_COOKIE_NAME: String = "FANBOXSESSID"
-
-/** FANBOX 向けの WebView（ログインと PoP の予備手続き）で共通して使う User-Agent。 */
+/** FANBOX のログイン WebView で使う User-Agent。 */
 const val FANBOX_WEBVIEW_USER_AGENT: String =
     "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36"
 

@@ -404,6 +404,8 @@
     <string name="welcome_login_button_login">Войти</string>
     <string name="welcome_login_button_next">Далее</string>
     <string name="welcome_login_dialog_title">Примечания к входу</string>
+    <string name="welcome_login_pop_dialog_title">Войдите снова</string>
+    <string name="welcome_login_pop_dialog_message">Для прохождения проверки FANBOX снова войдите в текущую учётную запись.\n\nВведите адрес электронной почты и пароль напрямую.</string>
     <string name="welcome_login_dialog_message">Авторизация через OAuth Google или X («Твиттер») не поддерживается по соображениям безопасности. 
 
 Пожалуйста, войдите, введя адрес электронной почты и пароль напрямую.</string>
@@ -435,9 +437,7 @@
     <string name="welcome_permission_optional">НЕОБЯЗАТЕЛЬНО</string>
     <string name="welcome_permission_allow_button">Разрешить</string>
     <string name="welcome_permission_complete_button">Готово</string>
-    <string name="pop_verification_title">Проверка FANBOX</string>
     <string name="error_pop_required_title">Требуется проверка FANBOX</string>
-    <string name="error_pop_required_description">Для просмотра этой публикации требуется проверка FANBOX. После её завершения страница обновится автоматически.</string>
-    <string name="error_pop_required_generic">Требуется проверка FANBOX. Откройте публикацию, чтобы пройти проверку.</string>
-    <string name="error_pop_verify_button">Пройти проверку</string>
+    <string name="error_pop_required_description">Для просмотра этой публикации требуется проверка на FANBOX. Загрузите публикацию заново. Если проблема повторится, войдите снова в ту же учётную запись.</string>
+    <string name="error_pop_required_generic">Требуется проверка на FANBOX. Если проблема повторится, войдите снова в ту же учётную запись.</string>
 </resources>

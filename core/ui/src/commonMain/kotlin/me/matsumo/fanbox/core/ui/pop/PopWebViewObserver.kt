@@ -14,7 +14,7 @@ import me.matsumo.fanbox.core.repository.pop.sanitizePopErrorCode
 internal const val POP_OBSERVER_BRIDGE_NAME = "pixiviewPopObserver"
 
 /** 観測スクリプトの注入とメッセージ受信を許可するオリジン。 */
-internal const val POP_OBSERVER_ORIGIN = "https://www.fanbox.cc"
+const val POP_OBSERVER_ORIGIN = "https://www.fanbox.cc"
 
 /** WebView からアプリ側ブリッジへ JSON メッセージを送る共通 JS 関数。 */
 private val POP_SEND_HELPER_JS: String = """
@@ -142,7 +142,7 @@ $POP_SEND_HELPER_JS
 """.trimIndent()
 
 /** `indexedDB.databases()` に `fanbox_pop` が存在するかどうか（名前のみ）を調べる JS。 */
-internal val POP_INDEXED_DB_CHECK_SCRIPT: String = """
+val POP_INDEXED_DB_CHECK_SCRIPT: String = """
 (function() {
   try {
     if (location.origin !== '$POP_OBSERVER_ORIGIN') return;
@@ -162,7 +162,7 @@ $POP_SEND_HELPER_JS
 """.trimIndent()
 
 /** WebView 内の JS 観測からアプリへ渡されるイベント。 */
-internal sealed interface PopObserverEvent {
+sealed interface PopObserverEvent {
     /** `api.fanbox.cc/pop.*` の 1 件の応答。 */
     data class Step(val step: PopFallbackStep) : PopObserverEvent
 
@@ -174,19 +174,19 @@ internal sealed interface PopObserverEvent {
 }
 
 /** 観測スクリプトとメッセージリスナーを解除するためのハンドル。 */
-internal interface PopWebViewObserverHandle {
+interface PopWebViewObserverHandle {
     /** 登録したスクリプトとリスナーを解除する。 */
     fun detach()
 }
 
 /** プラットフォーム固有の WebView へ documentStart スクリプトとメッセージ受信を登録する。 */
-internal expect fun attachPopWebViewObserver(
+expect fun attachPopWebViewObserver(
     webView: NativeWebView,
     onMessage: (String) -> Unit,
 ): PopWebViewObserverHandle
 
 /** JS から受信した JSON メッセージを [PopObserverEvent] へ変換する。不正な入力は `null` を返す。 */
-internal fun parsePopObserverMessage(raw: String?): PopObserverEvent? {
+fun parsePopObserverMessage(raw: String?): PopObserverEvent? {
     if (raw.isNullOrBlank()) return null
 
     val jsonObject = runCatching { Json.parseToJsonElement(raw) as? JsonObject }.getOrNull() ?: return null

@@ -29,6 +29,8 @@ import me.matsumo.fanbox.core.resources.welcome_login_debug_dialog_message
 import me.matsumo.fanbox.core.resources.welcome_login_debug_dialog_title
 import me.matsumo.fanbox.core.resources.welcome_login_dialog_message
 import me.matsumo.fanbox.core.resources.welcome_login_dialog_title
+import me.matsumo.fanbox.core.resources.welcome_login_pop_dialog_message
+import me.matsumo.fanbox.core.resources.welcome_login_pop_dialog_title
 import org.jetbrains.compose.resources.StringResource
 
 @Serializable
@@ -42,6 +44,11 @@ enum class SimpleAlertContents(
     Login(
         titleRes = Res.string.welcome_login_dialog_title,
         descriptionRes = Res.string.welcome_login_dialog_message,
+        positiveTextRes = Res.string.common_ok,
+    ),
+    LoginForPop(
+        titleRes = Res.string.welcome_login_pop_dialog_title,
+        descriptionRes = Res.string.welcome_login_pop_dialog_message,
         positiveTextRes = Res.string.common_ok,
     ),
     Logout(
