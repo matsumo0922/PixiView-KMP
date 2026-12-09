@@ -440,4 +440,6 @@
     <string name="error_pop_required_description">Для просмотра этой публикации требуется проверка FANBOX. После её завершения страница обновится автоматически.</string>
     <string name="error_pop_required_generic">Требуется проверка FANBOX. Откройте публикацию, чтобы пройти проверку.</string>
     <string name="error_pop_verify_button">Пройти проверку</string>
+    <string name="error_pop_relogin_title">Необходимо войти снова</string>
+    <string name="error_pop_relogin_description">Чтобы продолжить проверку, выйдите из аккаунта и снова войдите в ту же учётную запись.</string>
 </resources>

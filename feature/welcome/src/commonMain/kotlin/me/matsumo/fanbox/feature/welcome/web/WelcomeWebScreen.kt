@@ -2,6 +2,7 @@ package me.matsumo.fanbox.feature.welcome.web
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -28,6 +29,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -88,6 +90,10 @@ internal fun WelcomeWebScreen(
     var isDisplayHelpDialog by remember { mutableStateOf(false) }
     var checkedSessionId by remember { mutableStateOf<String?>(null) }
     var isLoggedIn by remember { mutableStateOf(false) }
+    var hasAppPopKey by remember { mutableStateOf<Boolean?>(null) }
+    var popState by remember { mutableStateOf(WebLoginPopState()) }
+    val currentHasAppPopKey by rememberUpdatedState(hasAppPopKey)
+    val currentPopState by rememberUpdatedState(popState)
 
     suspend fun tryLogin(trigger: LoginCheckTrigger) {
         val loginState = viewModel.checkSessionId(currentCookies, trigger)
@@ -116,8 +122,16 @@ internal fun WelcomeWebScreen(
         return currentCookies.find { it.name == "FANBOXSESSID" }?.value
     }
 
-    suspend fun handlePopBlocked(source: String) {
-        WelcomeLog.webLoginPopBlocked(source = source).send()
+    suspend fun handlePopBlocked(
+        source: String,
+        mode: WebLoginPopMode,
+        hasAppKey: Boolean,
+    ) {
+        WelcomeLog.webLoginPopBlocked(
+            source = source,
+            mode = mode.label,
+            hasAppKey = hasAppKey,
+        ).send()
 
         val sessionId = refreshFanboxCookies()
         val isUncheckedSession = sessionId != null && sessionId != checkedSessionId
@@ -130,9 +144,29 @@ internal fun WelcomeWebScreen(
         tryLogin(LoginCheckTrigger.PopBlocked)
     }
 
+    fun evaluatePopTransition(
+        url: String?,
+        source: String,
+    ): WebLoginPopDecision = dispatchWebLoginPopTransition(
+        url = url,
+        source = source,
+        hasAppPopKey = currentHasAppPopKey,
+        state = currentPopState,
+        onStateChange = { nextState -> popState = nextState },
+        onBlocked = { mode, hasAppKey ->
+            scope.launch {
+                handlePopBlocked(
+                    source = source,
+                    mode = mode,
+                    hasAppKey = hasAppKey,
+                )
+            }
+        },
+    )
+
     val requestInterceptor = remember(scope) {
-        createPopBlockingRequestInterceptor {
-            scope.launch { handlePopBlocked("interceptor") }
+        createPopHandlingRequestInterceptor { url ->
+            evaluatePopTransition(url = url, source = "interceptor")
         }
     }
     val navigator = rememberWebViewNavigator(
@@ -144,6 +178,7 @@ internal fun WelcomeWebScreen(
 
     LaunchedEffect(true) {
         navigateToLoginAlert.invoke(SimpleAlertContents.Login)
+        hasAppPopKey = viewModel.hasPopKey()
         withContext(Dispatchers.Main) { WebViewCookieManager().removeAllCookies() }
     }
 
@@ -160,10 +195,12 @@ internal fun WelcomeWebScreen(
     // ページを読み込むたびに Cookie を取り直し、ログインが終わっていれば確かめに行く。
     suspend fun onPageLoaded(url: String?) {
         if (isFanboxPopUrl(url)) {
-            navigator.stopLoading()
-            handlePopBlocked("url_observer")
+            val decision = evaluatePopTransition(url = url, source = "url_observer")
+            if (!decision.nextState.isPopAllowed) navigator.stopLoading()
             return
         }
+
+        popState = popState.resetIfLoginPage(url)
 
         val sessionId = refreshFanboxCookies()
         val shouldCheck = shouldCheckWebLogin(
@@ -175,7 +212,7 @@ internal fun WelcomeWebScreen(
 
         if (!shouldCheck) return
 
-        val trigger = if (url == fanboxRedirectUrl) LoginCheckTrigger.Redirect else LoginCheckTrigger.FanboxPage
+        val trigger = loginTriggerOf(url, fanboxRedirectUrl)
 
         // Cookie の値は認証情報そのものであり、logcat に残すと他経路から読み取られうるため出力しない。
         Napier.d { "try login. current url: $url, cookies: ${currentCookies.map { it.name }}" }
@@ -205,29 +242,10 @@ internal fun WelcomeWebScreen(
             )
         },
         bottomBar = {
-            HorizontalDivider()
-
-            Button(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(16.dp),
-                onClick = { isDisplayHelpDialog = true },
-                contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
-            ) {
-                Icon(
-                    modifier = Modifier.size(18.dp),
-                    imageVector = Icons.AutoMirrored.Outlined.HelpOutline,
-                    tint = MaterialTheme.colorScheme.onPrimary,
-                    contentDescription = null,
-                )
-
-                Text(
-                    modifier = Modifier.padding(start = 8.dp),
-                    text = stringResource(Res.string.welcome_login_web_help),
-                    color = MaterialTheme.colorScheme.onPrimary,
-                )
-            }
+            WelcomeWebBottomBar(
+                modifier = Modifier.fillMaxWidth(),
+                onHelpClick = { isDisplayHelpDialog = true },
+            )
         },
         snackbarHost = {
             SnackbarHost(
@@ -235,26 +253,13 @@ internal fun WelcomeWebScreen(
             )
         },
     ) { padding ->
-        Box(
+        WelcomeWebContent(
             modifier = Modifier
                 .padding(padding)
                 .fillMaxSize(),
-        ) {
-            WebView(
-                modifier = Modifier.fillMaxSize(),
-                state = webViewState,
-                navigator = navigator,
-            )
-
-            (webViewState.loadingState as? LoadingState.Loading)?.also {
-                LinearProgressIndicator(
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .fillMaxWidth(),
-                    progress = { it.progress },
-                )
-            }
-        }
+            webViewState = webViewState,
+            navigator = navigator,
+        )
     }
 
     if (isDisplayHelpDialog) {
@@ -272,6 +277,67 @@ internal fun WelcomeWebScreen(
     }
 }
 
+@Composable
+private fun WelcomeWebBottomBar(
+    onHelpClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier) {
+        HorizontalDivider(modifier = Modifier.fillMaxWidth())
+
+        Button(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(16.dp),
+            onClick = onHelpClick,
+            contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
+        ) {
+            Icon(
+                modifier = Modifier.size(18.dp),
+                imageVector = Icons.AutoMirrored.Outlined.HelpOutline,
+                tint = MaterialTheme.colorScheme.onPrimary,
+                contentDescription = null,
+            )
+
+            Text(
+                modifier = Modifier.padding(start = 8.dp),
+                text = stringResource(Res.string.welcome_login_web_help),
+                color = MaterialTheme.colorScheme.onPrimary,
+            )
+        }
+    }
+}
+
+private fun loginTriggerOf(
+    url: String?,
+    redirectUrl: String,
+): LoginCheckTrigger = if (url == redirectUrl) LoginCheckTrigger.Redirect else LoginCheckTrigger.FanboxPage
+
+@Composable
+private fun WelcomeWebContent(
+    webViewState: WebViewState,
+    navigator: WebViewNavigator,
+    modifier: Modifier = Modifier,
+) {
+    Box(modifier = modifier) {
+        WebView(
+            modifier = Modifier.fillMaxSize(),
+            state = webViewState,
+            navigator = navigator,
+        )
+
+        (webViewState.loadingState as? LoadingState.Loading)?.also { loading ->
+            LinearProgressIndicator(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth(),
+                progress = { loading.progress },
+            )
+        }
+    }
+}
+
 private fun configureWelcomeWebViewSettings(webViewState: WebViewState) {
     webViewState.webSettings.apply {
         isJavaScriptEnabled = true
@@ -284,15 +350,56 @@ private fun configureWelcomeWebViewSettings(webViewState: WebViewState) {
     }
 }
 
-private fun createPopBlockingRequestInterceptor(onPopBlocked: () -> Unit): RequestInterceptor = object : RequestInterceptor {
+// 画面内の状態・コールバックをまとめて受け取り、WelcomeWebScreen 本体の分岐を減らすためのヘルパー。
+@Suppress("LongParameterList")
+private fun dispatchWebLoginPopTransition(
+    url: String?,
+    source: String,
+    hasAppPopKey: Boolean?,
+    state: WebLoginPopState,
+    onStateChange: (WebLoginPopState) -> Unit,
+    onBlocked: (WebLoginPopMode, Boolean) -> Unit,
+): WebLoginPopDecision {
+    // 鍵の有無をまだ読み終えていない間は安全側（鍵あり扱い＝抑止）とする。
+    val resolvedHasAppKey = hasAppPopKey ?: true
+    val decision = decideWebLoginPopAction(
+        url = url,
+        hasAppKey = resolvedHasAppKey,
+        state = state,
+    )
+    onStateChange(decision.nextState)
+
+    when (decision.action) {
+        WebLoginPopAction.Allow -> {
+            WelcomeLog.webLoginPopAllowed(
+                source = source,
+                mode = decision.mode.label,
+            ).send()
+        }
+
+        WebLoginPopAction.Block -> onBlocked(decision.mode, resolvedHasAppKey)
+
+        WebLoginPopAction.Ignore -> Unit
+    }
+
+    return decision
+}
+
+private fun createPopHandlingRequestInterceptor(
+    onPopRequest: (String) -> WebLoginPopDecision,
+): RequestInterceptor = object : RequestInterceptor {
     override fun onInterceptUrlRequest(
         request: WebRequest,
         navigator: WebViewNavigator,
     ): WebRequestInterceptResult {
         if (!isFanboxPopUrl(request.url)) return WebRequestInterceptResult.Allow
 
-        onPopBlocked()
+        val decision = onPopRequest(request.url)
 
-        return WebRequestInterceptResult.Reject
+        return if (decision.nextState.isPopAllowed) {
+            WebRequestInterceptResult.Allow
+        } else {
+            WebRequestInterceptResult.Reject
+        }
     }
 }

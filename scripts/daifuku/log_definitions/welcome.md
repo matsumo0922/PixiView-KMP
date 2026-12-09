@@ -47,3 +47,15 @@ WebView のログイン画面で /pop への遷移を抑止したときのログ
 
 - source: !string 32
   - 抑止した箇所。interceptor は RequestInterceptor、url_observer は URL 監視
+- mode: !string 16
+  - /pop の URL に付いていた mode クエリ。register、verify、none、other
+- has_app_key: !boolean
+  - アプリの鍵ストアに PoP の鍵が保存されているか
+
+## web_login_pop_allowed
+WebView のログイン画面で /pop への遷移を抑止せず通したときのログ
+
+- source: !string 32
+  - 通した箇所。interceptor は RequestInterceptor、url_observer は URL 監視
+- mode: !string 16
+  - /pop の URL に付いていた mode クエリ。register、verify、none、other

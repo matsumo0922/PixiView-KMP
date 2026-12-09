@@ -25,7 +25,8 @@ fun isFanboxPopUrl(url: String?): Boolean {
  * PoP 予備手続き WebView が遷移した URL から終了判定を行う。
  *
  * - `/pop` のままなら `null`（継続）
- * - ログイン・ログアウト系（`/login`、`/logout`、`accounts.pixiv.net`、`oauth.secure.pixiv.net`）なら [PopFallbackOutcome.LoginRedirect]
+ * - ログイン系（`/login`、`accounts.pixiv.net`、`oauth.secure.pixiv.net`）なら [PopFallbackOutcome.LoginRedirect]
+ * - ログアウト（`/logout`）なら [PopFallbackOutcome.LogoutRedirect]
  * - 戻り先として指定した `/creators/find` へ移ったら [PopFallbackOutcome.Returned]
  * - それ以外の FANBOX ページ（失敗時の `/` など）は [PopFallbackOutcome.UnexpectedPage]
  * - それ以外の外部ホストは `null`（継続）
@@ -56,7 +57,8 @@ fun classifyPopWebViewPath(path: String?): PopFallbackOutcome? {
     val normalizedPath = path.substringBefore('?').substringBefore('#').trimEnd('/')
 
     if (normalizedPath.matchesSegment("/pop")) return null
-    if (normalizedPath.matchesSegment("/login") || normalizedPath.matchesSegment("/logout")) return PopFallbackOutcome.LoginRedirect
+    if (normalizedPath.matchesSegment("/login")) return PopFallbackOutcome.LoginRedirect
+    if (normalizedPath.matchesSegment("/logout")) return PopFallbackOutcome.LogoutRedirect
     if (normalizedPath == "/creators/find") return PopFallbackOutcome.Returned
 
     return PopFallbackOutcome.UnexpectedPage

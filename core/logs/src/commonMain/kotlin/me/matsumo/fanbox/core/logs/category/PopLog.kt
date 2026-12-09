@@ -74,6 +74,26 @@ sealed interface PopLog : LogCategory {
         }
     }
 
+    class ReloginShown internal constructor(
+        required: String,
+    ) : PopLog {
+        override val properties: JsonObject = buildJsonObject {
+            put("event_category", "pop")
+            put("event_name", "relogin_shown")
+            put("required", required)
+        }
+    }
+
+    class ReloginClicked internal constructor(
+        required: String,
+    ) : PopLog {
+        override val properties: JsonObject = buildJsonObject {
+            put("event_category", "pop")
+            put("event_name", "relogin_clicked")
+            put("required", required)
+        }
+    }
+
     companion object {
         // PoP の手続きを 1 回行い、元のリクエストを再送したときのログ。手続きが失敗して再送しなかった場合も送る
         fun attempted(
@@ -118,5 +138,11 @@ sealed interface PopLog : LogCategory {
             seedFailed = seedFailed,
             webviewSessidCount = webviewSessidCount,
         )
+
+        // PoP シートがログイン画面へ遷移し、再ログイン案内エラー画面を表示したときのログ
+        fun reloginShown(required: String) = ReloginShown(required)
+
+        // PoP 再ログイン案内エラー画面で「ログインし直す」を押したときのログ
+        fun reloginClicked(required: String) = ReloginClicked(required)
     }
 }

@@ -41,8 +41,9 @@ class PopWebViewUrlPolicyTest {
         assertEquals(PopFallbackOutcome.UnexpectedPage, classifyPopWebViewUrl("https://www.fanbox.cc/"))
         assertEquals(PopFallbackOutcome.UnexpectedPage, classifyPopWebViewUrl("https://www.fanbox.cc/manage"))
         assertEquals(PopFallbackOutcome.LoginRedirect, classifyPopWebViewUrl("https://www.fanbox.cc/login"))
-        assertEquals(PopFallbackOutcome.LoginRedirect, classifyPopWebViewUrl("https://www.fanbox.cc/logout?return_to=foo"))
+        assertEquals(PopFallbackOutcome.LogoutRedirect, classifyPopWebViewUrl("https://www.fanbox.cc/logout?return_to=foo"))
         assertEquals(PopFallbackOutcome.LoginRedirect, classifyPopWebViewUrl("https://accounts.pixiv.net/login"))
+        assertEquals(PopFallbackOutcome.LoginRedirect, classifyPopWebViewUrl("https://oauth.secure.pixiv.net/auth/login"))
         assertNull(classifyPopWebViewUrl("https://challenges.cloudflare.com/turnstile"))
     }
 

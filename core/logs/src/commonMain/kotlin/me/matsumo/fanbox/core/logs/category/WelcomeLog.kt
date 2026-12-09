@@ -67,11 +67,29 @@ sealed interface WelcomeLog : LogCategory {
         }
     }
 
-    class WebLoginPopBlocked internal constructor(source: String) : WelcomeLog {
+    class WebLoginPopBlocked internal constructor(
+        source: String,
+        mode: String,
+        hasAppKey: Boolean,
+    ) : WelcomeLog {
         override val properties: JsonObject = buildJsonObject {
             put("event_category", "welcome")
             put("event_name", "web_login_pop_blocked")
             put("source", source)
+            put("mode", mode)
+            put("has_app_key", hasAppKey)
+        }
+    }
+
+    class WebLoginPopAllowed internal constructor(
+        source: String,
+        mode: String,
+    ) : WelcomeLog {
+        override val properties: JsonObject = buildJsonObject {
+            put("event_category", "welcome")
+            put("event_name", "web_login_pop_allowed")
+            put("source", source)
+            put("mode", mode)
         }
     }
 
@@ -104,6 +122,13 @@ sealed interface WelcomeLog : LogCategory {
         fun webLoginClosed(lastHost: String, isLoggedIn: Boolean) = WebLoginClosed(lastHost, isLoggedIn)
 
         // WebView のログイン画面で /pop への遷移を抑止したときのログ
-        fun webLoginPopBlocked(source: String) = WebLoginPopBlocked(source)
+        fun webLoginPopBlocked(
+            source: String,
+            mode: String,
+            hasAppKey: Boolean,
+        ) = WebLoginPopBlocked(source, mode, hasAppKey)
+
+        // WebView のログイン画面で /pop への遷移を通したときのログ
+        fun webLoginPopAllowed(source: String, mode: String) = WebLoginPopAllowed(source, mode)
     }
 }

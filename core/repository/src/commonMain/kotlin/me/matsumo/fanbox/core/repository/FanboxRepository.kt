@@ -144,6 +144,13 @@ interface FanboxRepository {
 
     suspend fun logout()
     suspend fun clearSession()
+
+    /** 同一アカウントでログインし直すため、セッションだけを消してログイン画面へ移す。 */
+    suspend fun relogin()
+
+    /** アプリの鍵ストアに PoP の鍵が保存されているかを返す。 */
+    suspend fun hasPopKey(): Boolean
+
     suspend fun setSessionId(sessionId: String)
 
     /**
@@ -511,6 +518,15 @@ class FanboxRepositoryImpl(
 
         userDataStore.setTestUser(false)
         _followStates.value = persistentMapOf()
+    }
+
+    override suspend fun relogin() = withContext(ioDispatcher + NonCancellable) {
+        clearSession()
+        _sessionInvalidatedTrigger.send(Random.nextLong())
+    }
+
+    override suspend fun hasPopKey(): Boolean = withContext(ioDispatcher) {
+        runCatching { popKeyStore.load() != null }.getOrDefault(false)
     }
 
     override suspend fun setSessionId(sessionId: String) {

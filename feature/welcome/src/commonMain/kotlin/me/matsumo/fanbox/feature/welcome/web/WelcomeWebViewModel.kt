@@ -55,6 +55,8 @@ class WelcomeWebViewModel(private val fanboxRepository: FanboxRepository, privat
         return loginState
     }
 
+    suspend fun hasPopKey(): Boolean = fanboxRepository.hasPopKey()
+
     fun debugLogin() {
         viewModelScope.launch {
             settingRepository.setTestUser(true)

@@ -16,8 +16,11 @@ enum class PopFallbackOutcome(val label: String) {
     /** ページの読み込みに失敗した。 */
     LoadError("load_error"),
 
-    /** ログイン・ログアウト画面へ移った。 */
+    /** ログイン画面へ移った。 */
     LoginRedirect("login_redirect"),
+
+    /** ログアウト画面へ移った。 */
+    LogoutRedirect("logout_redirect"),
 }
 
 /** WebView の IndexedDB に `fanbox_pop` が存在するか。 */

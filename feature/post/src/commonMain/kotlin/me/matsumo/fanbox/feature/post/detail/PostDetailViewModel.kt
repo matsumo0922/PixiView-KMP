@@ -38,13 +38,17 @@ import me.matsumo.fanbox.core.repository.DownloadPostsRepository
 import me.matsumo.fanbox.core.repository.FanboxRepository
 import me.matsumo.fanbox.core.repository.SettingRepository
 import me.matsumo.fanbox.core.repository.TranslationRepository
+import me.matsumo.fanbox.core.repository.pop.PopFallbackOutcome
 import me.matsumo.fanbox.core.repository.pop.PopFallbackSheetResult
 import me.matsumo.fanbox.core.repository.pop.popLabel
 import me.matsumo.fanbox.core.resources.Res
 import me.matsumo.fanbox.core.resources.error_network
+import me.matsumo.fanbox.core.resources.error_pop_relogin_description
+import me.matsumo.fanbox.core.resources.error_pop_relogin_title
 import me.matsumo.fanbox.core.resources.error_pop_required_description
 import me.matsumo.fanbox.core.resources.error_pop_required_title
 import me.matsumo.fanbox.core.resources.error_pop_verify_button
+import me.matsumo.fanbox.core.resources.login_relogin
 import me.matsumo.fanbox.core.resources.post_detail_comment_comment_failed
 import me.matsumo.fanbox.core.resources.post_detail_comment_commented
 import me.matsumo.fanbox.core.resources.post_detail_comment_delete_failed
@@ -117,30 +121,60 @@ class PostDetailViewModel(
     }
 
     fun onPopVerificationComplete(sheetResult: PopFallbackSheetResult) {
+        viewModelScope.launch { handlePopVerificationComplete(sheetResult) }
+    }
+
+    fun reloginForPop() {
+        val requiredError = _popState.value.requiredError ?: return
+
+        PopLog.reloginClicked(required = requiredError.popLabel()).send()
+
         viewModelScope.launch {
-            val requiredError = _popState.value.requiredError ?: return@launch
-            _popState.value = _popState.value.copy(isSheetOpen = false)
-
-            if (!sheetResult.report.isFallbackSucceeded) {
-                fanboxRepository.reportPopFallbackCompleted(
-                    requiredError = requiredError,
-                    report = sheetResult.report,
-                    reloadStatus = "none",
-                )
-                return@launch
+            suspendRunCatching { fanboxRepository.relogin() }.onFailure { failure ->
+                Napier.w(failure) { "Failed to clear session before relogin for PoP." }
+                recordException(failure)
             }
+        }
+    }
 
-            val isCookieChanged = suspendRunCatching {
-                fanboxRepository.applyPopFallbackCookies(sheetResult.cookies)
-            }.getOrDefault(false)
-            val reloadStatus = fetchDetail()
+    private suspend fun handlePopVerificationComplete(sheetResult: PopFallbackSheetResult) {
+        val requiredError = _popState.value.requiredError ?: return
+        _popState.value = _popState.value.copy(isSheetOpen = false)
 
+        if (!sheetResult.report.isFallbackSucceeded) {
             fanboxRepository.reportPopFallbackCompleted(
                 requiredError = requiredError,
-                report = sheetResult.report.copy(isCookieChanged = isCookieChanged),
-                reloadStatus = reloadStatus,
+                report = sheetResult.report,
+                reloadStatus = "none",
             )
+
+            if (sheetResult.report.outcome == PopFallbackOutcome.LoginRedirect) {
+                showPopReloginError(requiredError)
+            }
+
+            return
         }
+
+        val isCookieChanged = suspendRunCatching {
+            fanboxRepository.applyPopFallbackCookies(sheetResult.cookies)
+        }.getOrDefault(false)
+        val reloadStatus = fetchDetail()
+
+        fanboxRepository.reportPopFallbackCompleted(
+            requiredError = requiredError,
+            report = sheetResult.report.copy(isCookieChanged = isCookieChanged),
+            reloadStatus = reloadStatus,
+        )
+    }
+
+    private fun showPopReloginError(requiredError: FanboxPopError) {
+        _popState.value = _popState.value.copy(isReloginRequired = true)
+        _screenState.value = ScreenState.Error(
+            title = Res.string.error_pop_relogin_title,
+            message = Res.string.error_pop_relogin_description,
+            retryTitle = Res.string.login_relogin,
+        )
+        PopLog.reloginShown(required = requiredError.popLabel()).send()
     }
 
     private suspend fun fetchDetail(): String {
@@ -400,5 +434,6 @@ data class PostDetailUiState(
 data class PostDetailPopState(
     val requiredError: FanboxPopError? = null,
     val isSheetOpen: Boolean = false,
+    val isReloginRequired: Boolean = false,
     val initialCookies: ImmutableList<FanboxCookieRecord> = persistentListOf(),
 )

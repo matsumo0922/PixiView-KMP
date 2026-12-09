@@ -273,7 +273,11 @@ private fun PostDetailView(
         modifier = modifier,
         screenState = screenState,
         retryAction = {
-            if (popState.requiredError != null) viewModel.openPopVerificationSheet() else viewModel.fetch()
+            when {
+                popState.isReloginRequired -> viewModel.reloginForPop()
+                popState.requiredError != null -> viewModel.openPopVerificationSheet()
+                else -> viewModel.fetch()
+            }
         },
         terminate = { terminate.invoke() },
     ) { uiState ->

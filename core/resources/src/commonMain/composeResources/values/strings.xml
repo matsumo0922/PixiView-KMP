@@ -453,4 +453,6 @@
     <string name="error_pop_required_description">This post requires verification on FANBOX. Complete the verification to view it.</string>
     <string name="error_pop_required_generic">Verification on FANBOX is required. Open a post to complete verification.</string>
     <string name="error_pop_verify_button">Verify</string>
+    <string name="error_pop_relogin_title">Please log in again</string>
+    <string name="error_pop_relogin_description">To continue verification, log out once and log back in with the same account.</string>
 </resources>
