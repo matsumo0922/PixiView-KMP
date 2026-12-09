@@ -1,26 +1,13 @@
 package me.matsumo.fanbox.core.repository.pop
 
-import me.matsumo.fankt.fanbox.pop.FanboxPopError
 import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** PoP 予備手続き WebView の URL 判定と記録用サニタイズを検証するテスト。 */
+/** ログイン WebView の PoP 遷移判定と記録用サニタイズを検証するテスト。 */
 class PopWebViewUrlPolicyTest {
-
-    @Test
-    fun popFallbackUrlUsesModeAndReturnTo() {
-        assertEquals(
-            "https://www.fanbox.cc/pop?mode=verify&return_to=https%3A%2F%2Fwww.fanbox.cc%2Fcreators%2Ffind",
-            popFallbackUrlOf(FanboxPopError.SIGNATURE_REQUIRED),
-        )
-        assertEquals(
-            "https://www.fanbox.cc/pop?mode=register&return_to=https%3A%2F%2Fwww.fanbox.cc%2Fcreators%2Ffind",
-            popFallbackUrlOf(FanboxPopError.KEY_REGISTRATION_REQUIRED),
-        )
-    }
 
     @Test
     fun fanboxPopUrlMatchesPopPathOnly() {
@@ -31,44 +18,6 @@ class PopWebViewUrlPolicyTest {
         assertFalse(isFanboxPopUrl("https://www.fanbox.cc/creators/find"))
         assertFalse(isFanboxPopUrl("https://example.com/pop"))
         assertFalse(isFanboxPopUrl(null))
-    }
-
-    @Test
-    fun classifyPopWebViewUrlDistinguishesReturnLoginAndPop() {
-        assertNull(classifyPopWebViewUrl("https://www.fanbox.cc/pop?mode=verify"))
-        assertEquals(PopFallbackOutcome.Returned, classifyPopWebViewUrl("https://www.fanbox.cc/creators/find"))
-        assertEquals(PopFallbackOutcome.Returned, classifyPopWebViewUrl("https://www.fanbox.cc/creators/find?x=1"))
-        assertEquals(PopFallbackOutcome.UnexpectedPage, classifyPopWebViewUrl("https://www.fanbox.cc/"))
-        assertEquals(PopFallbackOutcome.UnexpectedPage, classifyPopWebViewUrl("https://www.fanbox.cc/manage"))
-        assertEquals(PopFallbackOutcome.LoginRedirect, classifyPopWebViewUrl("https://www.fanbox.cc/login"))
-        assertEquals(PopFallbackOutcome.LoginRedirect, classifyPopWebViewUrl("https://www.fanbox.cc/logout?return_to=foo"))
-        assertEquals(PopFallbackOutcome.LoginRedirect, classifyPopWebViewUrl("https://accounts.pixiv.net/login"))
-        assertNull(classifyPopWebViewUrl("https://challenges.cloudflare.com/turnstile"))
-    }
-
-    @Test
-    fun fallbackReportRequiresAcceptedKeyStepWhenObserved() {
-        val acceptedKeyStep = PopFallbackReport(
-            outcome = PopFallbackOutcome.Returned,
-            steps = listOf(PopFallbackStep("challenge", 200), PopFallbackStep("verify", 200)),
-        )
-        val rejectedKeyStep = PopFallbackReport(
-            outcome = PopFallbackOutcome.Returned,
-            steps = listOf(PopFallbackStep("challenge", 200), PopFallbackStep("verify", 401, "general_error")),
-        )
-        val unobservedSteps = PopFallbackReport(
-            outcome = PopFallbackOutcome.Returned,
-            steps = emptyList(),
-        )
-        val unexpectedPage = PopFallbackReport(
-            outcome = PopFallbackOutcome.UnexpectedPage,
-            steps = listOf(PopFallbackStep("verify", 200)),
-        )
-
-        assertTrue(acceptedKeyStep.isFallbackSucceeded)
-        assertFalse(rejectedKeyStep.isFallbackSucceeded)
-        assertTrue(unobservedSteps.isFallbackSucceeded)
-        assertFalse(unexpectedPage.isFallbackSucceeded)
     }
 
     @Test
