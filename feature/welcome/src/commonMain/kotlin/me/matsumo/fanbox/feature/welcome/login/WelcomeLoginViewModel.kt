@@ -2,12 +2,14 @@ package me.matsumo.fanbox.feature.welcome.login
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import me.matsumo.fanbox.core.common.util.suspendRunCatching
 import me.matsumo.fanbox.core.model.LoginState
 import me.matsumo.fanbox.core.model.ScreenState
@@ -41,9 +43,8 @@ class WelcomeLoginViewModel(private val settingRepository: SettingRepository, pr
     fun setSessionId(sessionId: String) {
         viewModelScope.launch {
             val isSaved = suspendRunCatching { fanboxRepository.setSessionId(sessionId) }.isSuccess
-            if (isSaved) completeForcePopLogin()
-
             val failureMessage = if (isSaved) checkLoggedIn(LoginCheckTrigger.Input) else Res.string.welcome_login_toast_failed
+            if (failureMessage == null) completeForcePopLogin()
 
             if (failureMessage != null) {
                 _screenState.value = ScreenState.Idle(false)
@@ -56,7 +57,8 @@ class WelcomeLoginViewModel(private val settingRepository: SettingRepository, pr
      * 手入力のセッションでログインした場合も、強制 pop の目印を消してループ防止の状態を保存する。
      * 強制 pop でログイン画面へ来た利用者が手入力で戻った場合に、同じ拒否で再ログインを繰り返さないようにするため。
      */
-    private suspend fun completeForcePopLogin() {
+    private suspend fun completeForcePopLogin() = withContext(NonCancellable) {
+        // ログインの確認が通った後に呼ぶ。失敗した入力では目印を残し、正しい入力や Web ログインで強制 pop を続けられるようにする
         suspendRunCatching {
             val isForcedPop = fanboxRepository.isForcePopLoginPending()
             fanboxRepository.onLoginCompleted(

@@ -208,7 +208,7 @@ interface FanboxRepository {
      * 強制 PoP の目印を立ててセッションを破棄し、同じアカウント向けの再ログイン画面へ遷移させる。
      *
      * ブックマーク・ブロック・PoP 鍵は保持するため [logout] ではなく [clearSession] を使う。
-     * 目印がすでに立っている場合は、別の呼び出しが再ログインを始めているため何もせず false を返す。
+     * 目印がすでに立っている場合や、現在のセッションが強制 pop のログインを完了済みの場合は、何もせず false を返す。
      */
     suspend fun reloginForForcePop(): Boolean
 
@@ -593,8 +593,10 @@ class FanboxRepositoryImpl(
 
     override suspend fun reloginForForcePop(): Boolean = withContext(ioDispatcher + NonCancellable) {
         forcePopReloginMutex.withLock {
-            // 目印が立っていれば、別の呼び出しがすでに再ログインを始めている。新しいセッションを消さないよう、二重には発動しない
-            if (userDataStore.isForcePopLoginPending()) return@withLock false
+            // 目印が立っていれば、別の呼び出しがすでに再ログインを始めている。
+            // 強制 pop のログインを完了済みなら、遅れて届いた古い拒否である。どちらも新しいセッションを消さないよう発動しない
+            val isAlreadyHandled = userDataStore.isForcePopLoginPending() || userDataStore.isForcePopCompletedForSession()
+            if (isAlreadyHandled) return@withLock false
 
             userDataStore.setForcePopLoginPending(true)
             clearSession()
