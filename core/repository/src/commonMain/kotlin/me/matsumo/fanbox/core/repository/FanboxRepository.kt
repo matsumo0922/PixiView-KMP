@@ -101,8 +101,10 @@ import me.matsumo.fanbox.core.repository.paging.HomePostsPagingSource
 import me.matsumo.fanbox.core.repository.paging.SearchCreatorsPagingSource
 import me.matsumo.fanbox.core.repository.paging.SearchPostsPagingSource
 import me.matsumo.fanbox.core.repository.paging.SupportedPostsPagingSource
+import me.matsumo.fanbox.core.repository.pop.PopAttemptHistory
 import me.matsumo.fanbox.core.repository.pop.PopEventReporter
 import me.matsumo.fanbox.core.repository.pop.PopFallbackReport
+import me.matsumo.fanbox.core.repository.pop.minutesSinceLastPopSuccess
 import me.matsumo.fankt.fanbox.Fanbox
 import me.matsumo.fankt.fanbox.FanboxCookieRecord
 import me.matsumo.fankt.fanbox.FanboxException
@@ -114,8 +116,10 @@ import me.matsumo.fankt.fanbox.pop.FanboxPopError
 import me.matsumo.fankt.fanbox.pop.FanboxPopKeyStore
 import org.koin.core.component.KoinComponent
 import kotlin.random.Random
+import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.ExperimentalTime
 
 // 同じ認証セッションを使う FANBOX API の窓口として、endpoint ごとの操作を1つの契約にまとめる。
 @Suppress("TooManyFunctions")
@@ -170,6 +174,43 @@ interface FanboxRepository {
         endpoint: String = "login",
         timeout: Duration = 10.seconds,
     ): FanboxPopAttempt
+
+    /** 記録済みの最新 PoP 試行連番を返す。 */
+    fun latestPopAttemptSeq(): Long
+
+    /** [afterSeq] より後に記録された [endpoint] 向けの最新の PoP 試行を返す。 */
+    fun findLatestPopAttemptAfter(
+        afterSeq: Long,
+        endpoint: String,
+    ): FanboxPopAttempt?
+
+    /** 現在のセッションが強制 PoP ログイン済みかを返す（ループ防止用）。 */
+    suspend fun isForcePopCompletedForSession(): Boolean
+
+    /** 端末で強制 PoP 再ログインを発動した通算回数を返す。 */
+    suspend fun forcePopReloginCount(): Int
+
+    /** 強制 PoP 再ログインの通算回数を 1 増やし、更新後の回数を返す。 */
+    suspend fun incrementForcePopReloginCount(): Int
+
+    /**
+     * ログイン完了時の PoP 関連状態を更新する。
+     *
+     * 強制 PoP の 1 回限りの目印を消去し、現在セッションのループ防止フラグと
+     * ログイン後初回 PoP 判定フラグを設定する。WebView の `/pop` を通過していた場合は
+     * 最後に PoP が成功した時刻も更新する。
+     */
+    suspend fun onLoginCompleted(
+        isForcedPop: Boolean,
+        isWebPopCompleted: Boolean,
+    )
+
+    /**
+     * 強制 PoP の目印を立ててセッションを破棄し、同じアカウント向けの再ログイン画面へ遷移させる。
+     *
+     * ブックマーク・ブロック・PoP 鍵は保持するため [logout] ではなく [clearSession] を使う。
+     */
+    suspend fun reloginForForcePop()
 
     suspend fun setSessionId(sessionId: String)
 
@@ -369,6 +410,7 @@ class FanboxRepositoryImpl(
     private val reportedForbiddenMutex = Mutex()
     private val guestEventReporter = GuestEventReporter(scope)
     private val popEventReporter = PopEventReporter(scope)
+    private val popAttemptHistory = MutableStateFlow(PopAttemptHistory())
 
     // guest を読み込み直すときに Fanbox を作り直しても CSRF token が失われないよう、生成した Fanbox のあいだで共有する。
     private val tokenStore = InMemoryFanboxTokenStore()
@@ -444,7 +486,7 @@ class FanboxRepositoryImpl(
             guestCacheFactory = guestCacheFactory,
             guestEventListener = guestEventReporter::report,
             popKeyStore = popKeyStore,
-            popEventListener = popEventReporter::report,
+            popEventListener = ::onPopAttempt,
             bypassesCdnCache = bypassesCdnCache,
         ),
     )
@@ -537,6 +579,7 @@ class FanboxRepositoryImpl(
         cookieStorage.logout()
 
         userDataStore.setTestUser(false)
+        userDataStore.setForcePopCompletedForSession(false)
         _followStates.value = persistentMapOf()
     }
 
@@ -550,16 +593,91 @@ class FanboxRepositoryImpl(
         userDataStore.setForcePopLoginPending(isPending)
     }
 
+    @OptIn(ExperimentalTime::class)
     override suspend fun performPop(
         endpoint: String,
         timeout: Duration,
-    ): FanboxPopAttempt = fanbox.performPop(
+    ): FanboxPopAttempt {
+        val attempt = fanbox.performPop(
+            endpoint = endpoint,
+            timeout = timeout,
+        )
+
+        if (attempt.isAccepted) {
+            suspendRunCatching {
+                userDataStore.setLastPopSuccessEpochMillis(Clock.System.now().toEpochMilliseconds())
+            }
+        }
+
+        return attempt
+    }
+
+    override fun latestPopAttemptSeq(): Long = popAttemptHistory.value.lastSeq
+
+    override fun findLatestPopAttemptAfter(
+        afterSeq: Long,
+        endpoint: String,
+    ): FanboxPopAttempt? = popAttemptHistory.value.findLatestAfter(
+        afterSeq = afterSeq,
         endpoint = endpoint,
-        timeout = timeout,
     )
+
+    override suspend fun isForcePopCompletedForSession(): Boolean = userDataStore.isForcePopCompletedForSession()
+
+    override suspend fun forcePopReloginCount(): Int = userDataStore.forcePopReloginCount()
+
+    override suspend fun incrementForcePopReloginCount(): Int = userDataStore.incrementForcePopReloginCount()
+
+    @OptIn(ExperimentalTime::class)
+    override suspend fun onLoginCompleted(
+        isForcedPop: Boolean,
+        isWebPopCompleted: Boolean,
+    ) = withContext(ioDispatcher + NonCancellable) {
+        userDataStore.setForcePopLoginPending(false)
+        userDataStore.setForcePopCompletedForSession(isForcedPop)
+        userDataStore.setPendingFirstPopAfterRelogin(true)
+
+        if (isWebPopCompleted) {
+            userDataStore.setLastPopSuccessEpochMillis(Clock.System.now().toEpochMilliseconds())
+        }
+    }
+
+    override suspend fun reloginForForcePop() = withContext(ioDispatcher + NonCancellable) {
+        userDataStore.setForcePopLoginPending(true)
+        clearSession()
+        _sessionInvalidatedTrigger.send(Random.nextLong())
+    }
+
+    @OptIn(ExperimentalTime::class)
+    private fun onPopAttempt(attempt: FanboxPopAttempt) {
+        popAttemptHistory.update { history -> history.append(attempt) }
+
+        scope.launch {
+            val nowMillis = Clock.System.now().toEpochMilliseconds()
+            val lastSuccessMillis = suspendRunCatching { userDataStore.lastPopSuccessEpochMillis() }.getOrNull()
+            val isAfterRelogin = suspendRunCatching {
+                userDataStore.consumePendingFirstPopAfterRelogin()
+            }.getOrDefault(false)
+            val minutes = minutesSinceLastPopSuccess(
+                lastSuccessEpochMillis = lastSuccessMillis,
+                nowEpochMillis = nowMillis,
+            )
+
+            if (attempt.isAccepted) {
+                suspendRunCatching { userDataStore.setLastPopSuccessEpochMillis(nowMillis) }
+            }
+
+            popEventReporter.report(
+                attempt = attempt,
+                minutesSinceLastPopSuccess = minutes,
+                isAfterRelogin = isAfterRelogin,
+            )
+        }
+    }
 
     override suspend fun setSessionId(sessionId: String) {
         resetUnreadableSession()
+        userDataStore.setForcePopCompletedForSession(false)
         fanbox.setFanboxSessionId(sessionId)
     }
 
@@ -582,6 +700,7 @@ class FanboxRepositoryImpl(
 
     override suspend fun setCookies(cookies: List<FanboxCookieRecord>) {
         resetUnreadableSession()
+        userDataStore.setForcePopCompletedForSession(false)
         fanbox.setCookies(cookies, reset = true)
     }
 

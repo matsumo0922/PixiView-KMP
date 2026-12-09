@@ -122,7 +122,10 @@ internal fun WelcomeWebScreen(
         val isSaved = loginState is LoginState.LoggedIn && viewModel.saveCookies(currentCookies)
         if (isSaved) {
             isLoggedIn = true
-            viewModel.clearForcePopLoginPending()
+            viewModel.onLoginCompleted(
+                isForcedPop = popTracker.isForced,
+                isWebPopCompleted = popTracker.isWebPopAllowed,
+            )
             terminate.invoke()
             return
         }
@@ -298,6 +301,9 @@ private class WelcomeWebPopTracker {
     private var popDbState = PopIndexedDbState.Unknown
     private var lastObservedPopUrl: String? = null
     private var hasCheckedPopDb = false
+
+    val isForced: Boolean
+        get() = isForcedPop
 
     var isWebPopAllowed by mutableStateOf(false)
         private set

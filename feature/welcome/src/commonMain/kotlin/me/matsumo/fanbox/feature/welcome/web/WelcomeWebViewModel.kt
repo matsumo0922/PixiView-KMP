@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import me.matsumo.fanbox.core.common.util.suspendRunCatching
 import me.matsumo.fanbox.core.logs.category.WelcomeLog
 import me.matsumo.fanbox.core.logs.logger.send
@@ -70,9 +71,19 @@ class WelcomeWebViewModel(private val fanboxRepository: FanboxRepository, privat
 
     suspend fun hasPopKey(): Boolean = fanboxRepository.hasPopKey()
 
-    fun clearForcePopLoginPending() {
-        viewModelScope.launch(NonCancellable) {
-            suspendRunCatching { fanboxRepository.setForcePopLoginPending(false) }
+    fun onLoginCompleted(
+        isForcedPop: Boolean,
+        isWebPopCompleted: Boolean,
+    ) {
+        viewModelScope.launch {
+            withContext(NonCancellable) {
+                suspendRunCatching {
+                    fanboxRepository.onLoginCompleted(
+                        isForcedPop = isForcedPop,
+                        isWebPopCompleted = isWebPopCompleted,
+                    )
+                }
+            }
         }
     }
 

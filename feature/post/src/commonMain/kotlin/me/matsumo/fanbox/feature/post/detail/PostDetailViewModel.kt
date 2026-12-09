@@ -37,7 +37,9 @@ import me.matsumo.fanbox.core.repository.DownloadPostsRepository
 import me.matsumo.fanbox.core.repository.FanboxRepository
 import me.matsumo.fanbox.core.repository.SettingRepository
 import me.matsumo.fanbox.core.repository.TranslationRepository
+import me.matsumo.fanbox.core.repository.pop.ForcePopReloginDecision
 import me.matsumo.fanbox.core.repository.pop.PopFallbackSheetResult
+import me.matsumo.fanbox.core.repository.pop.decideForcePopRelogin
 import me.matsumo.fanbox.core.repository.pop.popLabel
 import me.matsumo.fanbox.core.resources.Res
 import me.matsumo.fanbox.core.resources.error_network
@@ -140,6 +142,7 @@ class PostDetailViewModel(
 
     private suspend fun fetchDetail(): String {
         _screenState.value = ScreenState.Loading
+        val attemptSeqBeforeFetch = fanboxRepository.latestPopAttemptSeq()
 
         return suspendRunCatching {
             val postDetail = fanboxRepository.getPostDetail(postId)
@@ -162,13 +165,23 @@ class PostDetailViewModel(
                 _screenState.value = ScreenState.Idle(uiState)
                 "succeeded"
             },
-            onFailure = ::handleFetchFailure,
+            onFailure = { failure ->
+                handleFetchFailure(
+                    failure = failure,
+                    attemptSeqBeforeFetch = attemptSeqBeforeFetch,
+                )
+            },
         )
     }
 
-    private fun handleFetchFailure(failure: Throwable): String {
+    private suspend fun handleFetchFailure(
+        failure: Throwable,
+        attemptSeqBeforeFetch: Long,
+    ): String {
         val popError = failure.popRequiredErrorOrNull()
         if (popError != null) {
+            if (handleForcePopReloginIfNeeded(attemptSeqBeforeFetch)) return "force_relogin"
+
             _popState.value = PostDetailPopState(requiredError = popError)
             PopLog.requiredShown(endpoint = "post.info", required = popError.popLabel()).send()
             _screenState.value = ScreenState.Error(
@@ -182,6 +195,41 @@ class PostDetailViewModel(
         _popState.value = PostDetailPopState()
         _screenState.value = failure.toScreenStateError()
         return "failed"
+    }
+
+    private suspend fun handleForcePopReloginIfNeeded(attemptSeqBeforeFetch: Long): Boolean {
+        val attempt = fanboxRepository.findLatestPopAttemptAfter(
+            afterSeq = attemptSeqBeforeFetch,
+            endpoint = "post.info",
+        )
+        val isCompletedForSession = suspendRunCatching {
+            fanboxRepository.isForcePopCompletedForSession()
+        }.getOrDefault(false)
+
+        return when (val decision = decideForcePopRelogin(attempt, isCompletedForSession)) {
+            is ForcePopReloginDecision.Trigger -> {
+                val count = suspendRunCatching { fanboxRepository.incrementForcePopReloginCount() }.getOrDefault(0)
+                PopLog.forceRelogin(
+                    action = "triggered",
+                    failureKind = decision.failureKind,
+                    count = count,
+                ).send()
+                fanboxRepository.reloginForForcePop()
+                true
+            }
+
+            is ForcePopReloginDecision.Suppress -> {
+                val count = suspendRunCatching { fanboxRepository.forcePopReloginCount() }.getOrDefault(0)
+                PopLog.forceRelogin(
+                    action = "suppressed",
+                    failureKind = decision.failureKind,
+                    count = count,
+                ).send()
+                false
+            }
+
+            ForcePopReloginDecision.Ignore -> false
+        }
     }
 
     fun translate(postDetail: PostDetail) {

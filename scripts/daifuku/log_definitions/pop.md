@@ -18,6 +18,20 @@ PoP の手続きを 1 回行い、元のリクエストを再送したときの�
   - 手続きを最後まで進められなかった理由。none、csrf_unavailable、challenge_missing、key_unavailable、network、timeout
 - retry_status: !integer
   - 手続きの後に再送した元のリクエストの HTTP status。再送しなかったか、応答を受け取れなかった場合は 0
+- minutes_since_last_pop_success: !integer
+  - 端末に保存した「最後に PoP が成功した時刻」からの経過分。記録が無い場合は -1
+- is_after_relogin: !boolean
+  - ログインを完了してから最初の PoP 試行かどうか
+
+## force_relogin
+投稿詳細でアプリ側の PoP 自動手続きが確定拒否されたときに、強制再ログインを発動またはループ防止で抑止したときのログ
+
+- action: !string 16
+  - 発動または抑止の区分。triggered、suppressed
+- failure_kind: !string 32
+  - 発動・抑止の根拠になった失敗の区分。key_unavailable、register_400、register_401、register_403、verify_400、verify_401、verify_403、other
+- count: !integer
+  - その端末で強制再ログインを発動した通算回数
 
 ## required_shown
 PoP が要る 403 により、認証が必要である旨のエラー画面を表示したときのログ

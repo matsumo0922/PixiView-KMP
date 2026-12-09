@@ -27,14 +27,23 @@ internal class PopEventReporter(private val scope: CoroutineScope) {
     private val reportedSummaries = mutableSetOf<String>()
     private val reportedSummariesMutex = Mutex()
 
-    fun report(attempt: FanboxPopAttempt) {
+    fun report(
+        attempt: FanboxPopAttempt,
+        minutesSinceLastPopSuccess: Int = -1,
+        isAfterRelogin: Boolean = false,
+    ) {
         val summary = attempt.summary()
 
         setCrashReportKey("fanbox_pop_last", summary)
 
         scope.launch {
             recordOnce("FANBOX PoP. $summary")
-            sendLog(attempt.toLog())
+            sendLog(
+                attempt.toLog(
+                    minutesSinceLastPopSuccess = minutesSinceLastPopSuccess,
+                    isAfterRelogin = isAfterRelogin,
+                ),
+            )
         }
     }
 
@@ -101,7 +110,10 @@ internal fun fallbackSummary(
     "reload=$reloadStatus",
 ).joinToString(", ")
 
-private fun FanboxPopAttempt.toLog(): PopLog.Attempted = PopLog.attempted(
+private fun FanboxPopAttempt.toLog(
+    minutesSinceLastPopSuccess: Int,
+    isAfterRelogin: Boolean,
+): PopLog.Attempted = PopLog.attempted(
     endpoint = endpoint,
     required = requiredError.popLabel(),
     keyState = keyState.name.lowercase(),
@@ -109,6 +121,8 @@ private fun FanboxPopAttempt.toLog(): PopLog.Attempted = PopLog.attempted(
     isCsrfRefreshed = isCsrfTokenRefreshed,
     failure = failure?.name?.lowercase() ?: "none",
     retryStatus = retryStatusCode ?: 0,
+    minutesSinceLastPopSuccess = minutesSinceLastPopSuccess,
+    isAfterRelogin = isAfterRelogin,
 )
 
 private fun PopFallbackReport.toLog(
