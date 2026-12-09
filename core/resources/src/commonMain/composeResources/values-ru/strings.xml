@@ -436,8 +436,11 @@
     <string name="welcome_permission_allow_button">Разрешить</string>
     <string name="welcome_permission_complete_button">Готово</string>
     <string name="pop_verification_title">Проверка FANBOX</string>
+    <string name="pop_verification_login_notice">Чтобы продолжить проверку, снова войдите в текущую учётную запись.</string>
     <string name="error_pop_required_title">Требуется проверка FANBOX</string>
     <string name="error_pop_required_description">Для просмотра этой публикации требуется проверка FANBOX. После её завершения страница обновится автоматически.</string>
     <string name="error_pop_required_generic">Требуется проверка FANBOX. Откройте публикацию, чтобы пройти проверку.</string>
     <string name="error_pop_verify_button">Пройти проверку</string>
+    <string name="error_pop_account_mismatch_title">Выполнен вход в другую учётную запись</string>
+    <string name="error_pop_account_mismatch_description">Текущая сессия сохранена. Пройдите проверку с той же учётной записью или выйдите в настройках, чтобы сменить её.</string>
 </resources>

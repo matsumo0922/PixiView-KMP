@@ -449,8 +449,11 @@
     <string name="welcome_permission_allow_button">Allow</string>
     <string name="welcome_permission_complete_button">Complete</string>
     <string name="pop_verification_title">FANBOX verification</string>
+    <string name="pop_verification_login_notice">Sign in again with your current account to continue verification.</string>
     <string name="error_pop_required_title">FANBOX verification required</string>
     <string name="error_pop_required_description">This post requires verification on FANBOX. Complete the verification to view it.</string>
     <string name="error_pop_required_generic">Verification on FANBOX is required. Open a post to complete verification.</string>
     <string name="error_pop_verify_button">Verify</string>
+    <string name="error_pop_account_mismatch_title">Signed in with a different account</string>
+    <string name="error_pop_account_mismatch_description">Your current session was kept. Verify again with the same account, or log out from Settings to switch accounts.</string>
 </resources>

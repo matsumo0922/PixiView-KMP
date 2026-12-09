@@ -38,10 +38,14 @@ import me.matsumo.fanbox.core.repository.DownloadPostsRepository
 import me.matsumo.fanbox.core.repository.FanboxRepository
 import me.matsumo.fanbox.core.repository.SettingRepository
 import me.matsumo.fanbox.core.repository.TranslationRepository
+import me.matsumo.fanbox.core.repository.pop.PopFallbackCookieApplyResult
+import me.matsumo.fanbox.core.repository.pop.PopFallbackOutcome
 import me.matsumo.fanbox.core.repository.pop.PopFallbackSheetResult
 import me.matsumo.fanbox.core.repository.pop.popLabel
 import me.matsumo.fanbox.core.resources.Res
 import me.matsumo.fanbox.core.resources.error_network
+import me.matsumo.fanbox.core.resources.error_pop_account_mismatch_description
+import me.matsumo.fanbox.core.resources.error_pop_account_mismatch_title
 import me.matsumo.fanbox.core.resources.error_pop_required_description
 import me.matsumo.fanbox.core.resources.error_pop_required_title
 import me.matsumo.fanbox.core.resources.error_pop_verify_button
@@ -98,49 +102,87 @@ class PostDetailViewModel(
     }
 
     fun openPopVerificationSheet() {
-        viewModelScope.launch {
-            val requiredError = _popState.value.requiredError ?: return@launch
-            val cookies = suspendRunCatching { fanboxRepository.getCookieSnapshot() }
-                .onFailure { failure ->
-                    Napier.w(failure) { "Failed to read cookie snapshot before opening PoP fallback sheet." }
-                    recordException(failure)
-                }
-                .getOrDefault(emptyList())
-                .toImmutableList()
+        viewModelScope.launch { prepareAndOpenPopVerificationSheet() }
+    }
 
-            _popState.value = PostDetailPopState(
-                requiredError = requiredError,
-                isSheetOpen = true,
-                initialCookies = cookies,
-            )
-        }
+    private suspend fun prepareAndOpenPopVerificationSheet() {
+        val requiredError = _popState.value.requiredError ?: return
+        val cookies = suspendRunCatching { fanboxRepository.getCookieSnapshot() }
+            .onFailure { failure ->
+                Napier.w(failure) { "Failed to read cookie snapshot before opening PoP fallback sheet." }
+                recordException(failure)
+            }
+            .getOrDefault(emptyList())
+            .toImmutableList()
+        val expectedUserId = suspendRunCatching {
+            fanboxRepository.getMetadata().context?.user?.userId
+        }.getOrNull()
+
+        _popState.value = PostDetailPopState(
+            requiredError = requiredError,
+            isSheetOpen = true,
+            initialCookies = cookies,
+            expectedUserId = expectedUserId,
+        )
     }
 
     fun onPopVerificationComplete(sheetResult: PopFallbackSheetResult) {
-        viewModelScope.launch {
-            val requiredError = _popState.value.requiredError ?: return@launch
-            _popState.value = _popState.value.copy(isSheetOpen = false)
+        viewModelScope.launch { handlePopVerificationComplete(sheetResult) }
+    }
 
-            if (!sheetResult.report.isFallbackSucceeded) {
-                fanboxRepository.reportPopFallbackCompleted(
-                    requiredError = requiredError,
-                    report = sheetResult.report,
-                    reloadStatus = "none",
-                )
-                return@launch
-            }
+    private suspend fun handlePopVerificationComplete(sheetResult: PopFallbackSheetResult) {
+        val currentPopState = _popState.value
+        val requiredError = currentPopState.requiredError ?: return
+        _popState.value = currentPopState.copy(isSheetOpen = false)
 
-            val isCookieChanged = suspendRunCatching {
-                fanboxRepository.applyPopFallbackCookies(sheetResult.cookies)
-            }.getOrDefault(false)
-            val reloadStatus = fetchDetail()
-
+        if (!sheetResult.report.isFallbackSucceeded) {
             fanboxRepository.reportPopFallbackCompleted(
                 requiredError = requiredError,
-                report = sheetResult.report.copy(isCookieChanged = isCookieChanged),
-                reloadStatus = reloadStatus,
+                report = sheetResult.report,
+                reloadStatus = "none",
             )
+            return
         }
+
+        val applyResult = suspendRunCatching {
+            fanboxRepository.applyPopFallbackCookies(
+                webViewCookies = sheetResult.cookies,
+                expectedUserId = currentPopState.expectedUserId,
+                viaLogin = sheetResult.report.viaLogin,
+            )
+        }.getOrDefault(PopFallbackCookieApplyResult.Unchanged)
+
+        if (applyResult == PopFallbackCookieApplyResult.AccountMismatch) {
+            handlePopAccountMismatch(requiredError, sheetResult)
+            return
+        }
+
+        val reloadStatus = fetchDetail()
+
+        fanboxRepository.reportPopFallbackCompleted(
+            requiredError = requiredError,
+            report = sheetResult.report.copy(isCookieChanged = applyResult == PopFallbackCookieApplyResult.Applied),
+            reloadStatus = reloadStatus,
+        )
+    }
+
+    private fun handlePopAccountMismatch(
+        requiredError: FanboxPopError,
+        sheetResult: PopFallbackSheetResult,
+    ) {
+        _screenState.value = ScreenState.Error(
+            title = Res.string.error_pop_account_mismatch_title,
+            message = Res.string.error_pop_account_mismatch_description,
+            retryTitle = Res.string.error_pop_verify_button,
+        )
+        fanboxRepository.reportPopFallbackCompleted(
+            requiredError = requiredError,
+            report = sheetResult.report.copy(
+                outcome = PopFallbackOutcome.AccountMismatch,
+                isCookieChanged = false,
+            ),
+            reloadStatus = "none",
+        )
     }
 
     private suspend fun fetchDetail(): String {
@@ -401,4 +443,5 @@ data class PostDetailPopState(
     val requiredError: FanboxPopError? = null,
     val isSheetOpen: Boolean = false,
     val initialCookies: ImmutableList<FanboxCookieRecord> = persistentListOf(),
+    val expectedUserId: UserId? = null,
 )

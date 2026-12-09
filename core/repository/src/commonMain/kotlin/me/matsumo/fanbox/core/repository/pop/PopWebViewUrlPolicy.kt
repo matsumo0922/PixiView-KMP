@@ -22,45 +22,103 @@ fun isFanboxPopUrl(url: String?): Boolean {
 }
 
 /**
- * PoP 予備手続き WebView が遷移した URL から終了判定を行う。
+ * PoP 予備手続き WebView の遷移評価に使う状態と結果。
  *
- * - `/pop` のままなら `null`（継続）
- * - ログイン・ログアウト系（`/login`、`/logout`、`accounts.pixiv.net`、`oauth.secure.pixiv.net`）なら [PopFallbackOutcome.LoginRedirect]
- * - 戻り先として指定した `/creators/find` へ移ったら [PopFallbackOutcome.Returned]
- * - それ以外の FANBOX ページ（失敗時の `/` など）は [PopFallbackOutcome.UnexpectedPage]
- * - それ以外の外部ホストは `null`（継続）
+ * [hasVisitedLogin] は一度でもログイン画面へ遷移したかを表し、ログイン途中に経由する
+ * FANBOX のページを想定外ページとして閉じないために保持する。
+ * [isOnLoginFlow] は現在ログイン手続きの画面にいるかを表し、再ログイン案内の表示に使う。
  */
-fun classifyPopWebViewUrl(url: String?): PopFallbackOutcome? {
-    if (url.isNullOrBlank()) return null
+data class PopWebViewNavigationState(
+    val hasVisitedLogin: Boolean = false,
+    val isOnLoginFlow: Boolean = false,
+    val outcome: PopFallbackOutcome? = null,
+)
 
-    val host = urlHostOf(url) ?: return null
+/**
+ * PoP 予備手続き WebView が遷移した URL から次の状態と終了判定を行う。
+ *
+ * - ログイン画面（`/login`、`accounts.pixiv.net`、`oauth.secure.pixiv.net`）へ移ったらシートを閉じず継続する
+ * - ログアウト（`/logout`）へ移ったら [PopFallbackOutcome.LoginRedirect] で終了する
+ * - 戻り先として指定した `/creators/find` へ移ったら [PopFallbackOutcome.Returned] で終了する
+ * - `/pop` にいる間は継続し、ログイン案内を閉じる
+ * - それ以外の FANBOX ページは、ログインを経由したあとなら継続し、未経由なら [PopFallbackOutcome.UnexpectedPage] とする
+ * - それ以外の外部ホストは状態を保ったまま継続する
+ */
+fun evaluatePopWebViewUrl(
+    url: String?,
+    previous: PopWebViewNavigationState = PopWebViewNavigationState(),
+): PopWebViewNavigationState {
+    if (url.isNullOrBlank()) return previous.copy(outcome = null)
+
+    val host = urlHostOf(url) ?: return previous.copy(outcome = null)
     val path = urlPathOf(url, host)
 
     if (host == "accounts.pixiv.net" || host == "oauth.secure.pixiv.net") {
-        return PopFallbackOutcome.LoginRedirect
+        return PopWebViewNavigationState(
+            hasVisitedLogin = true,
+            isOnLoginFlow = true,
+            outcome = null,
+        )
     }
 
-    if (!isFanboxHost(host)) return null
+    if (!isFanboxHost(host)) return previous.copy(outcome = null)
 
-    return classifyPopWebViewPath(path)
+    return evaluatePopWebViewPath(path, previous)
 }
 
 /**
- * `www.fanbox.cc` 上のパス（`location.pathname`）から終了判定を行う。
+ * `www.fanbox.cc` 上のパス（`location.pathname`）から次の状態と終了判定を行う。
  *
  * SPA の `history.pushState` / `replaceState` / `popstate` で URL が変わった場合の判定にも使う。
  */
-fun classifyPopWebViewPath(path: String?): PopFallbackOutcome? {
-    if (path.isNullOrBlank()) return null
+fun evaluatePopWebViewPath(
+    path: String?,
+    previous: PopWebViewNavigationState = PopWebViewNavigationState(),
+): PopWebViewNavigationState {
+    if (path.isNullOrBlank()) return previous.copy(outcome = null)
 
-    val normalizedPath = path.substringBefore('?').substringBefore('#').trimEnd('/')
+    val normalizedPath = path
+        .substringBefore('?')
+        .substringBefore('#')
+        .trimEnd('/')
 
-    if (normalizedPath.matchesSegment("/pop")) return null
-    if (normalizedPath.matchesSegment("/login") || normalizedPath.matchesSegment("/logout")) return PopFallbackOutcome.LoginRedirect
-    if (normalizedPath == "/creators/find") return PopFallbackOutcome.Returned
+    return when {
+        normalizedPath.matchesSegment("/pop") -> previous.copy(
+            isOnLoginFlow = false,
+            outcome = null,
+        )
 
-    return PopFallbackOutcome.UnexpectedPage
+        normalizedPath.matchesSegment("/login") -> PopWebViewNavigationState(
+            hasVisitedLogin = true,
+            isOnLoginFlow = true,
+            outcome = null,
+        )
+
+        normalizedPath.matchesSegment("/logout") -> previous.copy(
+            isOnLoginFlow = false,
+            outcome = PopFallbackOutcome.LoginRedirect,
+        )
+
+        normalizedPath == "/creators/find" -> previous.copy(
+            isOnLoginFlow = false,
+            outcome = PopFallbackOutcome.Returned,
+        )
+
+        previous.hasVisitedLogin -> previous.copy(outcome = null)
+
+        else -> previous.copy(outcome = PopFallbackOutcome.UnexpectedPage)
+    }
 }
+
+/**
+ * 単発の URL から終了判定だけを返す簡易ラッパー。
+ */
+fun classifyPopWebViewUrl(url: String?): PopFallbackOutcome? = evaluatePopWebViewUrl(url).outcome
+
+/**
+ * 単発のパスから終了判定だけを返す簡易ラッパー。
+ */
+fun classifyPopWebViewPath(path: String?): PopFallbackOutcome? = evaluatePopWebViewPath(path).outcome
 
 /**
  * 記録用に URL のパスを既知の短い表現（先頭 1〜2 段、クエリなし）へ丸める。

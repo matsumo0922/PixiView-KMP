@@ -409,8 +409,11 @@
     <string name="welcome_permission_allow_button">允許</string>
     <string name="welcome_permission_complete_button">完成</string>
     <string name="pop_verification_title">FANBOX 驗證</string>
+    <string name="pop_verification_login_notice">請使用目前的帳號重新登入以繼續驗證。</string>
     <string name="error_pop_required_title">需要 FANBOX 驗證</string>
     <string name="error_pop_required_description">檢視此投稿需要完成 FANBOX 驗證。驗證完成後會自動重新載入。</string>
     <string name="error_pop_required_generic">需要完成 FANBOX 驗證。請開啟投稿以完成驗證。</string>
     <string name="error_pop_verify_button">前往驗證</string>
+    <string name="error_pop_account_mismatch_title">已登入其他帳號</string>
+    <string name="error_pop_account_mismatch_description">已保留目前的工作階段。請使用原本的帳號重新驗證，或在設定中登出後再切換帳號。</string>
 </resources>

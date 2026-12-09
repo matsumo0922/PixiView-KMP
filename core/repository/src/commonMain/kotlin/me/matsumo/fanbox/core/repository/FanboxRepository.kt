@@ -102,7 +102,10 @@ import me.matsumo.fanbox.core.repository.paging.SearchCreatorsPagingSource
 import me.matsumo.fanbox.core.repository.paging.SearchPostsPagingSource
 import me.matsumo.fanbox.core.repository.paging.SupportedPostsPagingSource
 import me.matsumo.fanbox.core.repository.pop.PopEventReporter
+import me.matsumo.fanbox.core.repository.pop.PopFallbackCookieApplyResult
 import me.matsumo.fanbox.core.repository.pop.PopFallbackReport
+import me.matsumo.fanbox.core.repository.pop.isPopFallbackAccountMismatch
+import me.matsumo.fanbox.core.repository.pop.shouldResetCookiesOnPopFallback
 import me.matsumo.fankt.fanbox.Fanbox
 import me.matsumo.fankt.fanbox.FanboxCookieRecord
 import me.matsumo.fankt.fanbox.FanboxException
@@ -160,11 +163,16 @@ interface FanboxRepository {
     suspend fun getCookieSnapshot(): List<FanboxCookieRecord>
 
     /**
-     * WebView の PoP 予備手続きで得た Cookie のうち、変化したものだけを保存先へ書き戻す。
+     * WebView の PoP 予備手続きで得た Cookie を保存先へ書き戻す。
      *
-     * `FANBOXSESSID` が変わった場合は CSRF token も取り直す。変化があった場合は true を返す。
+     * ログインし直して `FANBOXSESSID` が変わった場合は古いセッションの Cookie を残さないよう全置換し、
+     * [expectedUserId] と異なるアカウントだった場合は元の Cookie へ戻して [PopFallbackCookieApplyResult.AccountMismatch] を返す。
      */
-    suspend fun applyPopFallbackCookies(webViewCookies: List<FanboxCookieRecord>): Boolean
+    suspend fun applyPopFallbackCookies(
+        webViewCookies: List<FanboxCookieRecord>,
+        expectedUserId: UserId? = null,
+        viaLogin: Boolean = false,
+    ): PopFallbackCookieApplyResult
 
     /** WebView の PoP 予備手続きが終了した結果を Crashlytics と Analytics へ記録する。 */
     fun reportPopFallbackCompleted(
@@ -424,26 +432,58 @@ class FanboxRepositoryImpl(
 
     override suspend fun getCookieSnapshot(): List<FanboxCookieRecord> = cookieStorage.snapshot()
 
-    override suspend fun applyPopFallbackCookies(webViewCookies: List<FanboxCookieRecord>): Boolean {
-        if (webViewCookies.isEmpty()) return false
+    override suspend fun applyPopFallbackCookies(
+        webViewCookies: List<FanboxCookieRecord>,
+        expectedUserId: UserId?,
+        viaLogin: Boolean,
+    ): PopFallbackCookieApplyResult {
+        if (webViewCookies.isEmpty()) return PopFallbackCookieApplyResult.Unchanged
 
         val initialCookies = cookieStorage.snapshot()
         val initialSessionId = initialCookies.find { it.name == FANBOX_SESSION_ID_NAME }?.value
         val changedCookies = diffFanboxCookies(initialCookies, webViewCookies)
 
-        if (changedCookies.isEmpty()) return false
-
-        fanbox.setCookies(changedCookies, reset = false)
+        if (changedCookies.isEmpty()) return PopFallbackCookieApplyResult.Unchanged
 
         val newSessionId = changedCookies.find { it.name == FANBOX_SESSION_ID_NAME }?.value
         val isSessionChanged = newSessionId != null && newSessionId != initialSessionId
-        if (isSessionChanged) {
-            suspendRunCatching { fanbox.updateCsrfToken() }.onFailure { failure ->
-                Napier.w(failure) { "Failed to refresh CSRF token after PoP WebView fallback." }
+
+        if (shouldResetCookiesOnPopFallback(viaLogin = viaLogin, isSessionChanged = isSessionChanged)) {
+            fanbox.setCookies(webViewCookies, reset = true)
+        } else {
+            fanbox.setCookies(changedCookies, reset = false)
+        }
+
+        val isAccountChangePossible = viaLogin || isSessionChanged
+        val shouldVerifyAccount = expectedUserId != null && isAccountChangePossible
+        if (shouldVerifyAccount) {
+            val actualUserId = suspendRunCatching { getMetadata().context?.user?.userId }.getOrNull()
+            if (isPopFallbackAccountMismatch(expectedUserId = expectedUserId, actualUserId = actualUserId)) {
+                restoreCookiesAfterAccountMismatch(initialCookies)
+
+                return PopFallbackCookieApplyResult.AccountMismatch
             }
         }
 
-        return true
+        if (isSessionChanged) {
+            refreshCsrfTokenAfterFallback()
+        }
+
+        return PopFallbackCookieApplyResult.Applied
+    }
+
+    private suspend fun restoreCookiesAfterAccountMismatch(initialCookies: List<FanboxCookieRecord>) {
+        fanbox.setCookies(initialCookies, reset = true)
+        suspendRunCatching { fanbox.updateCsrfToken() }.onFailure { failure ->
+            Napier.w(failure) { "Failed to restore CSRF token after PoP account mismatch." }
+        }
+    }
+
+    private suspend fun refreshCsrfTokenAfterFallback() {
+        suspendRunCatching { fanbox.updateCsrfToken() }.onFailure { failure ->
+            Napier.w(failure) { "Failed to refresh CSRF token after PoP WebView fallback." }
+            recordException(failure)
+        }
     }
 
     override fun reportPopFallbackCompleted(

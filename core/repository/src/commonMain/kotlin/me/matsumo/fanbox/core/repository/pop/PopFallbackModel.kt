@@ -1,5 +1,6 @@
 package me.matsumo.fanbox.core.repository.pop
 
+import me.matsumo.fanbox.core.model.fanbox.UserId
 import me.matsumo.fankt.fanbox.FanboxCookieRecord
 
 /** WebView による PoP の予備手続きの終了理由。 */
@@ -18,6 +19,9 @@ enum class PopFallbackOutcome(val label: String) {
 
     /** ログイン・ログアウト画面へ移った。 */
     LoginRedirect("login_redirect"),
+
+    /** ログインし直したアカウントが元のアカウントと異なったため反映しなかった。 */
+    AccountMismatch("account_mismatch"),
 }
 
 /** WebView の IndexedDB に `fanbox_pop` が存在するか。 */
@@ -69,6 +73,7 @@ data class PopFallbackReport(
     val initialCookieCount: Int = 0,
     val seedFailedCount: Int = 0,
     val webViewSessionIdCount: Int = 0,
+    val viaLogin: Boolean = false,
 ) {
     /**
      * 予備手続きが成功したとみなせるか。
@@ -96,3 +101,40 @@ data class PopFallbackSheetResult(
     val report: PopFallbackReport,
     val cookies: List<FanboxCookieRecord> = emptyList(),
 )
+
+/** PoP 予備手続きで回収した Cookie の反映結果。 */
+enum class PopFallbackCookieApplyResult {
+    /** 保存済みの Cookie と変化がなかった。 */
+    Unchanged,
+
+    /** Cookie を反映した。 */
+    Applied,
+
+    /** 別のアカウントでログインされたため反映せず、元のセッションを維持した。 */
+    AccountMismatch,
+}
+
+/**
+ * PoP 予備手続きの Cookie 反映時に保存先を全置換（`reset = true`）すべきかを判定する。
+ *
+ * WebView 内でログインし直して `FANBOXSESSID` が新しくなった場合は、旧セッションに紐づく Cookie を
+ * 残さないよう全置換する。
+ */
+fun shouldResetCookiesOnPopFallback(
+    viaLogin: Boolean,
+    isSessionChanged: Boolean,
+): Boolean = viaLogin && isSessionChanged
+
+/**
+ * シートを開く前のユーザー ID と、回収した Cookie で取得したユーザー ID が別アカウントかを判定する。
+ *
+ * どちらかが取得できなかった場合（`null`）は誤検出でログイン済みユーザーを締め出さないよう一致とみなす。
+ */
+fun isPopFallbackAccountMismatch(
+    expectedUserId: UserId?,
+    actualUserId: UserId?,
+): Boolean {
+    val hasBothUserIds = expectedUserId != null && actualUserId != null
+
+    return hasBothUserIds && actualUserId != expectedUserId
+}

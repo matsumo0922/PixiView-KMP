@@ -103,6 +103,7 @@ internal fun fallbackSummary(
     "initial_cookie_count=${report.initialCookieCount}",
     "seed_failed=${report.seedFailedCount}",
     "webview_sessid_count=${report.webViewSessionIdCount}",
+    "via_login=${report.viaLogin}",
 ).joinToString(", ")
 
 private fun FanboxPopAttempt.toLog(): PopLog.Attempted = PopLog.attempted(
@@ -131,6 +132,7 @@ private fun PopFallbackReport.toLog(
     initialCookieCount = initialCookieCount,
     seedFailed = seedFailedCount,
     webviewSessidCount = webViewSessionIdCount,
+    viaLogin = viaLogin,
 )
 
 private fun PopFallbackReport.stepsLabel(isErrorCodeIncluded: Boolean): String {

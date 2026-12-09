@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -18,6 +19,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -52,12 +54,14 @@ import me.matsumo.fanbox.core.repository.pop.PopFallbackReport
 import me.matsumo.fanbox.core.repository.pop.PopFallbackSheetResult
 import me.matsumo.fanbox.core.repository.pop.PopFallbackStep
 import me.matsumo.fanbox.core.repository.pop.PopIndexedDbState
-import me.matsumo.fanbox.core.repository.pop.classifyPopWebViewPath
-import me.matsumo.fanbox.core.repository.pop.classifyPopWebViewUrl
+import me.matsumo.fanbox.core.repository.pop.PopWebViewNavigationState
+import me.matsumo.fanbox.core.repository.pop.evaluatePopWebViewPath
+import me.matsumo.fanbox.core.repository.pop.evaluatePopWebViewUrl
 import me.matsumo.fanbox.core.repository.pop.isFanboxPopUrl
 import me.matsumo.fanbox.core.repository.pop.popFallbackUrlOf
 import me.matsumo.fanbox.core.repository.pop.sanitizePopLastPath
 import me.matsumo.fanbox.core.resources.Res
+import me.matsumo.fanbox.core.resources.pop_verification_login_notice
 import me.matsumo.fanbox.core.resources.pop_verification_title
 import me.matsumo.fankt.fanbox.FanboxCookieRecord
 import me.matsumo.fankt.fanbox.pop.FanboxPopError
@@ -70,7 +74,8 @@ import kotlin.time.TimeSource
  * FANBOX の `/pop` ページを開くモーダルボトムシート。
  *
  * 既存のアプリ Cookie を WebView へ渡してから `/pop` を開き、戻り先（`/creators/find`）へ移ったら
- * WebView の Cookie を回収して [onComplete] へ返す。ログイン画面への遷移・想定外ページ・読み込み失敗・手動の終了は失敗として返す。
+ * WebView の Cookie を回収して [onComplete] へ返す。ログイン画面へ遷移した場合はシートを閉じず、
+ * 再ログイン後に戻り先へ到達したら回収する。想定外ページ・読み込み失敗・手動の終了は失敗として返す。
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -86,6 +91,7 @@ fun PopFallbackSheet(
     val observedSteps = remember(requiredError) { mutableStateListOf<PopFallbackStep>() }
     var popDbState by remember(requiredError) { mutableStateOf(PopIndexedDbState.Unknown) }
     var lastObservedUrl by remember(requiredError) { mutableStateOf<String?>(null) }
+    var navigationState by remember(requiredError) { mutableStateOf(PopWebViewNavigationState()) }
     var seedResult by remember(requiredError) { mutableStateOf(PopWebViewCookieSeedResult()) }
     var isCookiesSeeded by remember(requiredError) { mutableStateOf(false) }
     var isCompleted by remember(requiredError) { mutableStateOf(false) }
@@ -105,6 +111,7 @@ fun PopFallbackSheet(
             startedAt = startedAt,
             initialCookies = initialCookies,
             seedResult = seedResult,
+            viaLogin = navigationState.hasVisitedLogin,
         )
 
         onComplete(PopFallbackSheetResult(report = report, cookies = cookies))
@@ -118,6 +125,14 @@ fun PopFallbackSheet(
             val cookies = if (outcome == PopFallbackOutcome.Returned) collectFanboxCookies(cookieManager) else emptyList()
             finish(outcome = outcome, cookies = cookies)
         }
+    }
+
+    fun applyNavigationState(
+        nextState: PopWebViewNavigationState,
+        cookieManager: CookieManager,
+    ) {
+        navigationState = nextState
+        nextState.outcome?.let { outcome -> finishWithOutcome(outcome, cookieManager) }
     }
 
     LaunchedEffect(requiredError, initialCookies) {
@@ -138,7 +153,8 @@ fun PopFallbackSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .fillMaxHeight(0.85f),
+                .fillMaxHeight(0.85f)
+                .imePadding(),
         ) {
             PopFallbackSheetHeader(
                 modifier = Modifier.fillMaxWidth(),
@@ -147,13 +163,25 @@ fun PopFallbackSheet(
 
             HorizontalDivider()
 
+            if (navigationState.isOnLoginFlow) {
+                PopFallbackLoginNotice(
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+
             if (isCookiesSeeded) {
                 PopFallbackWebViewBody(
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f),
                     initialUrl = popFallbackUrlOf(requiredError),
-                    onUrlChange = { url -> lastObservedUrl = url },
+                    onUrlChange = { url, cookieManager ->
+                        lastObservedUrl = url
+                        applyNavigationState(
+                            nextState = evaluatePopWebViewUrl(url, navigationState),
+                            cookieManager = cookieManager,
+                        )
+                    },
                     onObserverEvent = { event, cookieManager ->
                         when (event) {
                             is PopObserverEvent.Step -> observedSteps.add(event.step)
@@ -162,11 +190,16 @@ fun PopFallbackSheet(
 
                             is PopObserverEvent.Location -> {
                                 lastObservedUrl = "$POP_OBSERVER_ORIGIN${event.path}"
-                                classifyPopWebViewPath(event.path)?.let { outcome -> finishWithOutcome(outcome, cookieManager) }
+                                applyNavigationState(
+                                    nextState = evaluatePopWebViewPath(event.path, navigationState),
+                                    cookieManager = cookieManager,
+                                )
                             }
                         }
                     },
-                    onOutcome = ::finishWithOutcome,
+                    onLoadError = { cookieManager ->
+                        finishWithOutcome(PopFallbackOutcome.LoadError, cookieManager)
+                    },
                 )
             } else {
                 Box(
@@ -207,30 +240,42 @@ private fun PopFallbackSheetHeader(
 }
 
 @Composable
+private fun PopFallbackLoginNotice(
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier,
+        color = MaterialTheme.colorScheme.secondaryContainer,
+    ) {
+        Text(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+            text = stringResource(Res.string.pop_verification_login_notice),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSecondaryContainer,
+        )
+    }
+}
+
+@Composable
 private fun PopFallbackWebViewBody(
     initialUrl: String,
-    onUrlChange: (String?) -> Unit,
+    onUrlChange: (String?, CookieManager) -> Unit,
     onObserverEvent: (PopObserverEvent, CookieManager) -> Unit,
-    onOutcome: (PopFallbackOutcome, CookieManager) -> Unit,
+    onLoadError: (CookieManager) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val webViewState = rememberWebViewState(initialUrl)
     val navigator = rememberWebViewNavigator()
     val currentOnUrlChange by rememberUpdatedState(onUrlChange)
     val currentOnObserverEvent by rememberUpdatedState(onObserverEvent)
-    val currentOnOutcome by rememberUpdatedState(onOutcome)
+    val currentOnLoadError by rememberUpdatedState(onLoadError)
     var observerHandle by remember { mutableStateOf<PopWebViewObserverHandle?>(null) }
     var hasCheckedPopDb by remember { mutableStateOf(false) }
 
     configurePopWebViewSettings(webViewState)
 
     LaunchedEffect(webViewState.lastLoadedUrl) {
-        handlePopWebViewUrlChange(
-            currentUrl = webViewState.lastLoadedUrl,
-            cookieManager = webViewState.cookieManager,
-            onUrlChange = currentOnUrlChange,
-            onOutcome = currentOnOutcome,
-        )
+        currentOnUrlChange(webViewState.lastLoadedUrl, webViewState.cookieManager)
     }
 
     LaunchedEffect(webViewState.loadingState, webViewState.lastLoadedUrl) {
@@ -244,7 +289,7 @@ private fun PopFallbackWebViewBody(
     LaunchedEffect(webViewState.errorsForCurrentRequest.size) {
         val hasMainFrameError = webViewState.errorsForCurrentRequest.any { error -> error.isFromMainFrame }
         if (hasMainFrameError) {
-            currentOnOutcome(PopFallbackOutcome.LoadError, webViewState.cookieManager)
+            currentOnLoadError(webViewState.cookieManager)
         }
     }
 
@@ -292,18 +337,6 @@ private fun configurePopWebViewSettings(webViewState: WebViewState) {
     }
 }
 
-private fun handlePopWebViewUrlChange(
-    currentUrl: String?,
-    cookieManager: CookieManager,
-    onUrlChange: (String?) -> Unit,
-    onOutcome: (PopFallbackOutcome, CookieManager) -> Unit,
-) {
-    onUrlChange(currentUrl)
-
-    val outcome = classifyPopWebViewUrl(currentUrl) ?: return
-    onOutcome(outcome, cookieManager)
-}
-
 // 報告の組み立てに必要な観測値をまとめて渡すための private ヘルパー。
 @Suppress("LongParameterList")
 private fun buildFallbackReport(
@@ -314,6 +347,7 @@ private fun buildFallbackReport(
     startedAt: ComparableTimeMark,
     initialCookies: List<FanboxCookieRecord>,
     seedResult: PopWebViewCookieSeedResult,
+    viaLogin: Boolean,
 ): PopFallbackReport = PopFallbackReport(
     outcome = outcome,
     popDb = popDb,
@@ -324,6 +358,7 @@ private fun buildFallbackReport(
     initialCookieCount = initialCookies.size,
     seedFailedCount = seedResult.seedFailedCount,
     webViewSessionIdCount = seedResult.webViewSessionIdCount,
+    viaLogin = viaLogin,
 )
 
 private suspend fun collectFanboxCookies(cookieManager: CookieManager): List<FanboxCookieRecord> = suspendRunCatching {

@@ -1,5 +1,6 @@
 package me.matsumo.fanbox.core.repository.pop
 
+import me.matsumo.fanbox.core.model.fanbox.UserId
 import me.matsumo.fankt.fanbox.pop.FanboxPopError
 import org.junit.Test
 import kotlin.test.assertEquals
@@ -34,16 +35,63 @@ class PopWebViewUrlPolicyTest {
     }
 
     @Test
-    fun classifyPopWebViewUrlDistinguishesReturnLoginAndPop() {
+    fun classifyPopWebViewUrlDistinguishesReturnLogoutAndPop() {
         assertNull(classifyPopWebViewUrl("https://www.fanbox.cc/pop?mode=verify"))
         assertEquals(PopFallbackOutcome.Returned, classifyPopWebViewUrl("https://www.fanbox.cc/creators/find"))
         assertEquals(PopFallbackOutcome.Returned, classifyPopWebViewUrl("https://www.fanbox.cc/creators/find?x=1"))
         assertEquals(PopFallbackOutcome.UnexpectedPage, classifyPopWebViewUrl("https://www.fanbox.cc/"))
         assertEquals(PopFallbackOutcome.UnexpectedPage, classifyPopWebViewUrl("https://www.fanbox.cc/manage"))
-        assertEquals(PopFallbackOutcome.LoginRedirect, classifyPopWebViewUrl("https://www.fanbox.cc/login"))
+        assertNull(classifyPopWebViewUrl("https://www.fanbox.cc/login"))
+        assertNull(classifyPopWebViewUrl("https://accounts.pixiv.net/login"))
+        assertNull(classifyPopWebViewUrl("https://oauth.secure.pixiv.net/auth/login"))
         assertEquals(PopFallbackOutcome.LoginRedirect, classifyPopWebViewUrl("https://www.fanbox.cc/logout?return_to=foo"))
-        assertEquals(PopFallbackOutcome.LoginRedirect, classifyPopWebViewUrl("https://accounts.pixiv.net/login"))
         assertNull(classifyPopWebViewUrl("https://challenges.cloudflare.com/turnstile"))
+    }
+
+    @Test
+    fun evaluatePopWebViewUrlKeepsSheetOpenDuringLoginFlowUntilReturn() {
+        val initial = PopWebViewNavigationState()
+        val atPop = evaluatePopWebViewUrl("https://www.fanbox.cc/pop?mode=register", initial)
+        assertFalse(atPop.hasVisitedLogin)
+        assertFalse(atPop.isOnLoginFlow)
+        assertNull(atPop.outcome)
+
+        val atFanboxLogin = evaluatePopWebViewUrl("https://www.fanbox.cc/login?return_to=%2Fpop", atPop)
+        assertTrue(atFanboxLogin.hasVisitedLogin)
+        assertTrue(atFanboxLogin.isOnLoginFlow)
+        assertNull(atFanboxLogin.outcome)
+
+        val atPixivAccounts = evaluatePopWebViewUrl("https://accounts.pixiv.net/login", atFanboxLogin)
+        assertTrue(atPixivAccounts.hasVisitedLogin)
+        assertTrue(atPixivAccounts.isOnLoginFlow)
+        assertNull(atPixivAccounts.outcome)
+
+        val atIntermediateFanboxRoot = evaluatePopWebViewUrl("https://www.fanbox.cc/", atPixivAccounts)
+        assertTrue(atIntermediateFanboxRoot.hasVisitedLogin)
+        assertTrue(atIntermediateFanboxRoot.isOnLoginFlow)
+        assertNull(atIntermediateFanboxRoot.outcome)
+
+        val backAtPop = evaluatePopWebViewUrl("https://www.fanbox.cc/pop?mode=register", atIntermediateFanboxRoot)
+        assertTrue(backAtPop.hasVisitedLogin)
+        assertFalse(backAtPop.isOnLoginFlow)
+        assertNull(backAtPop.outcome)
+
+        val returned = evaluatePopWebViewUrl("https://www.fanbox.cc/creators/find", backAtPop)
+        assertTrue(returned.hasVisitedLogin)
+        assertFalse(returned.isOnLoginFlow)
+        assertEquals(PopFallbackOutcome.Returned, returned.outcome)
+    }
+
+    @Test
+    fun accountMismatchAndCookieResetPoliciesBehaveAsExpected() {
+        assertTrue(shouldResetCookiesOnPopFallback(viaLogin = true, isSessionChanged = true))
+        assertFalse(shouldResetCookiesOnPopFallback(viaLogin = true, isSessionChanged = false))
+        assertFalse(shouldResetCookiesOnPopFallback(viaLogin = false, isSessionChanged = true))
+
+        assertTrue(isPopFallbackAccountMismatch(expectedUserId = UserId(100L), actualUserId = UserId(200L)))
+        assertFalse(isPopFallbackAccountMismatch(expectedUserId = UserId(100L), actualUserId = UserId(100L)))
+        assertFalse(isPopFallbackAccountMismatch(expectedUserId = null, actualUserId = UserId(200L)))
+        assertFalse(isPopFallbackAccountMismatch(expectedUserId = UserId(100L), actualUserId = null))
     }
 
     @Test

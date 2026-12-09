@@ -55,6 +55,7 @@ sealed interface PopLog : LogCategory {
         initialCookieCount: Int,
         seedFailed: Int,
         webviewSessidCount: Int,
+        viaLogin: Boolean,
     ) : PopLog {
         override val properties: JsonObject = buildJsonObject {
             put("event_category", "pop")
@@ -71,6 +72,7 @@ sealed interface PopLog : LogCategory {
             put("initial_cookie_count", initialCookieCount)
             put("seed_failed", seedFailed)
             put("webview_sessid_count", webviewSessidCount)
+            put("via_login", viaLogin)
         }
     }
 
@@ -104,6 +106,7 @@ sealed interface PopLog : LogCategory {
             initialCookieCount: Int,
             seedFailed: Int,
             webviewSessidCount: Int,
+            viaLogin: Boolean,
         ) = FallbackCompleted(
             required = required,
             outcome = outcome,
@@ -117,6 +120,7 @@ sealed interface PopLog : LogCategory {
             initialCookieCount = initialCookieCount,
             seedFailed = seedFailed,
             webviewSessidCount = webviewSessidCount,
+            viaLogin = viaLogin,
         )
     }
 }

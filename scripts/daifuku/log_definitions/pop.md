@@ -33,7 +33,7 @@ PoP が要る 403 により、認証が必要である旨のエラー画面を�
 - required: !string 16
   - 最初の 403 が求めた PoP の種類。register、verify
 - outcome: !string 32
-  - WebView の終了理由。returned、unexpected_page、closed、load_error、login_redirect
+  - WebView の終了理由。returned、unexpected_page、closed、load_error、login_redirect、account_mismatch
 - pop_db: !string 16
   - WebView の indexedDB に fanbox_pop があるか。true、false、unknown
 - steps: !string 100
@@ -54,3 +54,5 @@ PoP が要る 403 により、認証が必要である旨のエラー画面を�
   - WebView への Cookie 書き込みに失敗した件数
 - webview_sessid_count: !integer
   - /pop を開く直前に WebView から読める FANBOXSESSID の数
+- via_login: !boolean
+  - シート内でログイン画面を経由したか
