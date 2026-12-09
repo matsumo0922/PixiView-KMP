@@ -6,7 +6,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import me.matsumo.fanbox.core.common.util.suspendRunCatching
 import me.matsumo.fanbox.core.repository.cookie.FANBOX_SESSION_COOKIE_NAME
-import me.matsumo.fanbox.core.repository.cookie.isFanboxCookieDomain
+import me.matsumo.fanbox.core.repository.cookie.isCookieApplicableToPopPage
 import me.matsumo.fanbox.core.repository.cookie.normalizeWebViewCookieDomain
 import me.matsumo.fankt.fanbox.FanboxCookieRecord
 import platform.Foundation.NSDate
@@ -26,16 +26,23 @@ import kotlin.time.Duration.Companion.milliseconds
 internal actual suspend fun preparePopWebViewCookies(
     cookies: List<FanboxCookieRecord>,
     nowEpochMilliseconds: Long,
-): PopWebViewCookieSeedResult = withContext(Dispatchers.Main) {
-    prepareIosPopWebViewCookies(cookies)
-}
+): PopWebViewCookieSeedResult = suspendRunCatching {
+    withContext(Dispatchers.Main) {
+        prepareIosPopWebViewCookies(cookies)
+    }
+}.onFailure { failure ->
+    Napier.w(failure) { "Failed to prepare iOS WebView cookies for PoP fallback." }
+}.getOrDefault(
+    PopWebViewCookieSeedResult(
+        seedFailedCount = cookies.size,
+        webViewSessionIdCount = 0,
+    ),
+)
 
 private suspend fun prepareIosPopWebViewCookies(
     cookies: List<FanboxCookieRecord>,
 ): PopWebViewCookieSeedResult {
     val cookieStore = WKWebsiteDataStore.defaultDataStore().httpCookieStore
-
-    clearFanboxCookies(cookieStore)
 
     var seedFailedCount = 0
     for (record in cookies) {
@@ -49,19 +56,6 @@ private suspend fun prepareIosPopWebViewCookies(
         seedFailedCount = seedFailedCount,
         webViewSessionIdCount = webViewSessionIdCount,
     )
-}
-
-private suspend fun clearFanboxCookies(cookieStore: WKHTTPCookieStore) {
-    val existing = getAllCookiesAwait(cookieStore)
-    val fanboxCookies = existing.filter { cookie -> isFanboxCookieDomain(cookie.domain) }
-
-    for (cookie in fanboxCookies) {
-        suspendRunCatching {
-            deleteCookieAwait(cookieStore, cookie)
-        }.onFailure { failure ->
-            Napier.w(failure) { "Failed to delete existing FANBOX iOS WebView cookie before PoP fallback." }
-        }
-    }
 }
 
 private suspend fun setCookieSafely(
@@ -108,7 +102,10 @@ private fun FanboxCookieRecord.toNsHttpCookie(): NSHTTPCookie? {
 
 private suspend fun countWebViewSessionIdCookies(cookieStore: WKHTTPCookieStore): Int = suspendRunCatching {
     getAllCookiesAwait(cookieStore).count { cookie ->
-        isFanboxCookieDomain(cookie.domain) && cookie.name == FANBOX_SESSION_COOKIE_NAME
+        isCookieApplicableToPopPage(
+            domain = cookie.domain,
+            path = cookie.path,
+        ) && cookie.name == FANBOX_SESSION_COOKIE_NAME
     }
 }.onFailure { failure ->
     Napier.w(failure) { "Failed to count FANBOXSESSID cookies in iOS WebView." }
@@ -118,15 +115,6 @@ private suspend fun getAllCookiesAwait(cookieStore: WKHTTPCookieStore): List<NSH
     cookieStore.getAllCookies { rawCookies ->
         val result = rawCookies.orEmpty().mapNotNull { it as? NSHTTPCookie }
         if (continuation.isActive) continuation.resume(result)
-    }
-}
-
-private suspend fun deleteCookieAwait(
-    cookieStore: WKHTTPCookieStore,
-    cookie: NSHTTPCookie,
-) = suspendCancellableCoroutine { continuation ->
-    cookieStore.deleteCookie(cookie) {
-        if (continuation.isActive) continuation.resume(Unit)
     }
 }
 

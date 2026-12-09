@@ -11,10 +11,10 @@ internal data class PopWebViewCookieSeedResult(
 )
 
 /**
- * WebView の FANBOX ドメインの既存 Cookie を削除してから [cookies] を書き込み、
- * `/pop` を開く直前に WebView から読める `FANBOXSESSID` の数を返す。
+ * WebView へ [cookies] をネイティブ API で書き込み、
+ * `/pop` を開く直前に `https://www.fanbox.cc/pop` へ送られる `FANBOXSESSID` の数を返す。
  *
- * `accounts.pixiv.net` など pixiv 側の Cookie は削除しない。
+ * 既存の WebView Cookie は削除せず上書きし、準備中の例外は内部で捕捉して結果を返す。
  */
 internal expect suspend fun preparePopWebViewCookies(
     cookies: List<FanboxCookieRecord>,

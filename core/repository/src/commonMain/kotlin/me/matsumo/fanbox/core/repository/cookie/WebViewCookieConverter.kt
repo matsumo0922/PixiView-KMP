@@ -64,17 +64,30 @@ fun normalizeWebViewCookieDomain(domain: String, prependDot: Boolean): String {
 }
 
 /**
- * Cookie の domain が FANBOX（`fanbox.cc` またはそのサブドメイン）に属するかを判定する。
+ * Cookie が `https://www.fanbox.cc/pop` へのリクエストに送られるスコープかどうかを判定する。
+ *
+ * ドメインは `www.fanbox.cc` 自身または親ドメイン `fanbox.cc` に一致し、パスは `/` または `/pop` 配下を対象とする。
  */
-fun isFanboxCookieDomain(domain: String?): Boolean {
+fun isCookieApplicableToPopPage(
+    domain: String?,
+    path: String?,
+): Boolean {
     if (domain.isNullOrBlank()) return false
 
-    val normalized = domain
+    val normalizedDomain = domain
         .trim()
         .trimStart('.')
         .lowercase()
+    val isApplicableDomain = normalizedDomain == FANBOX_COOKIE_DOMAIN || normalizedDomain == "www.$FANBOX_COOKIE_DOMAIN"
+    if (!isApplicableDomain) return false
 
-    return normalized == FANBOX_COOKIE_DOMAIN || normalized.endsWith(".$FANBOX_COOKIE_DOMAIN")
+    val normalizedPath = path
+        ?.trim()
+        .orEmpty()
+        .ifEmpty { "/" }
+    val isRootOrPopPath = normalizedPath == "/" || normalizedPath == "/pop"
+
+    return isRootOrPopPath || normalizedPath.startsWith("/pop/")
 }
 
 /**
@@ -100,78 +113,11 @@ fun formatAndroidSetCookieHeader(
     return buildList {
         add("${record.name}=${record.value}")
         add("Path=$path")
-        add("Domain=$domain")
+        if (!record.hostOnly) add("Domain=$domain")
         if (maxAgeSeconds != null) add("Max-Age=$maxAgeSeconds")
         if (record.secure) add("Secure")
         if (record.name == FANBOX_SESSION_COOKIE_NAME) add("HttpOnly")
     }.joinToString(separator = "; ")
-}
-
-/**
- * Android の `CookieManagerCompat.getCookieInfo` の 1 エントリから、同じスコープの Cookie を
- * `Max-Age=0` で失効させる `Set-Cookie` 文字列を組み立てる。
- *
- * `Domain` 属性を含まないエントリは host-only Cookie として扱い、`Domain` を付けずに出力する。
- */
-fun formatAndroidExpireCookieHeaderFromInfo(cookieInfo: String): String? {
-    val segments = cookieInfo
-        .split(';')
-        .map { it.trim() }
-        .filter { it.isNotEmpty() }
-    val name = segments
-        .firstOrNull()
-        ?.substringBefore('=', missingDelimiterValue = "")
-        ?.trim()
-    if (name.isNullOrEmpty()) return null
-
-    var domain: String? = null
-    var path = "/"
-
-    for (segment in segments.drop(1)) {
-        val key = segment.substringBefore('=', missingDelimiterValue = segment).trim()
-        val value = segment.substringAfter('=', missingDelimiterValue = "").trim()
-        when {
-            key.equals("Domain", ignoreCase = true) && value.isNotEmpty() -> domain = value
-            key.equals("Path", ignoreCase = true) && value.isNotEmpty() -> path = value
-        }
-    }
-
-    return buildList {
-        add("$name=")
-        add("Path=$path")
-        if (domain != null) add("Domain=$domain")
-        add("Max-Age=0")
-    }.joinToString(separator = "; ")
-}
-
-/**
- * Android の `CookieManager.getCookie` が返す `name=value; ...` 文字列から Cookie 名を重複なく取り出す。
- */
-fun extractCookieNamesFromHeader(rawCookieHeader: String?): List<String> {
-    if (rawCookieHeader.isNullOrBlank()) return emptyList()
-
-    return rawCookieHeader
-        .split(';')
-        .mapNotNull { entry ->
-            entry
-                .substringBefore('=', missingDelimiterValue = "")
-                .trim()
-                .ifEmpty { null }
-        }
-        .distinct()
-}
-
-/**
- * `GET_COOKIE_INFO` 非対応端末向けに、指定した Cookie 名を host-only とドメイン Cookie（`.fanbox.cc`）の
- * 両方で失効させる `Set-Cookie` 文字列を返す。
- */
-fun formatAndroidExpireCookieHeadersByName(name: String): List<String> {
-    if (name.isBlank()) return emptyList()
-
-    return listOf(
-        "$name=; Path=/; Max-Age=0",
-        "$name=; Path=/; Domain=.$FANBOX_COOKIE_DOMAIN; Max-Age=0",
-    )
 }
 
 /**
