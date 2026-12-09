@@ -151,10 +151,18 @@ interface FanboxRepository {
     /** アプリの鍵ストアに PoP の鍵が保存されているかを返す。 */
     suspend fun hasPopKey(): Boolean
 
-    /** 強制 PoP ログインの 1 回限りの目印が立っているかを返す。 */
+    /**
+     * 強制 PoP ログインの 1 回限りの目印が立っているかを返す。
+     *
+     * 画面の回転や途中離脱では消さず、ログインを完了したときに消去する。
+     */
     suspend fun isForcePopLoginPending(): Boolean
 
-    /** 強制 PoP ログインの 1 回限りの目印を保存または消去する。 */
+    /**
+     * 強制 PoP ログインの 1 回限りの目印を保存または消去する。
+     *
+     * 画面の再生成で失われないよう、消去はログイン完了時のみ行う。
+     */
     suspend fun setForcePopLoginPending(isPending: Boolean)
 
     /** 403 応答を待たずに PoP の手続きを 1 回試す。 */

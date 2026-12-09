@@ -105,8 +105,12 @@ internal fun WelcomeWebScreen(
     var isDisplayHelpDialog by remember { mutableStateOf(false) }
     var checkedSessionId by remember { mutableStateOf<String?>(null) }
     var isLoggedIn by remember { mutableStateOf(false) }
+    var isProbingPop by remember { mutableStateOf(false) }
 
     suspend fun refreshFanboxCookies(): String? {
+        // FANBOX オリジンの Cookie だけを保持する。ログインは oauth.secure.pixiv.net を経由するが、
+        // そのオリジンの Cookie は FANBOX のリクエストに不要であり、保存すると以降のすべての
+        // リクエストに送信され続ける。
         val fanboxCookies = webViewState.cookieManager.getCookies(fanboxOrigin)
         currentCookies.clear()
         currentCookies.addAll(fanboxCookies)
@@ -159,7 +163,14 @@ internal fun WelcomeWebScreen(
             return
         }
 
-        if (viewModel.probePopAfterLogin() == PopProbeResult.Rejected) {
+        val probeResult = try {
+            isProbingPop = true
+            viewModel.probePopAfterLogin()
+        } finally {
+            isProbingPop = false
+        }
+
+        if (probeResult == PopProbeResult.Rejected) {
             popTracker.allowWebPop(reason = "rejected")
             checkedSessionId = null
             navigator.loadUrl(url)
@@ -192,9 +203,9 @@ internal fun WelcomeWebScreen(
         withContext(Dispatchers.Main) { WebViewCookieManager().removeAllCookies() }
     }
 
+    // どの画面で利用者が諦めたかを数える。認証画面で止まったのか、ログイン後の FANBOX まで戻れなかったのかを分けるため。
     DisposableEffect(Unit) {
         onDispose {
-            viewModel.clearForcePopLoginPending()
             popTracker.reportClosed(
                 lastHost = webViewState.lastLoadedUrl?.urlHost().orEmpty(),
                 isLoggedIn = isLoggedIn,
@@ -208,6 +219,7 @@ internal fun WelcomeWebScreen(
             redirectUrl = fanboxRedirectUrl,
             popTracker = popTracker,
             refreshSessionId = ::refreshFanboxCookies,
+            getCookieNames = { currentCookies.map { it.name } },
             getCheckedSessionId = { checkedSessionId },
             setCheckedSessionId = { checkedSessionId = it },
             onStopLoading = { navigator.stopLoading() },
@@ -255,6 +267,7 @@ internal fun WelcomeWebScreen(
                 .fillMaxSize(),
             webViewState = webViewState,
             navigator = navigator,
+            isProbingPop = isProbingPop,
             onObserverEvent = popTracker::onObserverEvent,
         )
     }
@@ -384,13 +397,14 @@ private class WelcomeWebPopTracker {
     }
 }
 
-// ページ読み込み時の分岐を WelcomeWebScreen 本体から切り出すための private ヘルパー。
+// ページを読み込むたびに Cookie を取り直し、ログインが終わっていれば確かめに行く。
 @Suppress("LongParameterList")
 private suspend fun handleWelcomePageLoaded(
     url: String?,
     redirectUrl: String,
     popTracker: WelcomeWebPopTracker,
     refreshSessionId: suspend () -> String?,
+    getCookieNames: () -> List<String>,
     getCheckedSessionId: () -> String?,
     setCheckedSessionId: (String) -> Unit,
     onStopLoading: () -> Unit,
@@ -417,6 +431,9 @@ private suspend fun handleWelcomePageLoaded(
         checkedSessionId = getCheckedSessionId(),
     )
     if (!shouldCheck) return
+
+    // Cookie の値は認証情報そのものであり、logcat に残すと他経路から読み取られうるため出力しない。
+    Napier.d { "try login. current url: $url, cookies: ${getCookieNames()}" }
 
     if (sessionId != null) setCheckedSessionId(sessionId)
     onTryLogin(loginTriggerOf(url, redirectUrl))
@@ -458,6 +475,7 @@ private fun WelcomeWebBottomBar(
 private fun WelcomeWebContent(
     webViewState: WebViewState,
     navigator: WebViewNavigator,
+    isProbingPop: Boolean,
     onObserverEvent: (PopObserverEvent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -483,13 +501,21 @@ private fun WelcomeWebContent(
             },
         )
 
-        (webViewState.loadingState as? LoadingState.Loading)?.also { loading ->
+        if (isProbingPop) {
             LinearProgressIndicator(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .fillMaxWidth(),
-                progress = { loading.progress },
             )
+        } else {
+            (webViewState.loadingState as? LoadingState.Loading)?.also { loading ->
+                LinearProgressIndicator(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth(),
+                    progress = { loading.progress },
+                )
+            }
         }
     }
 }

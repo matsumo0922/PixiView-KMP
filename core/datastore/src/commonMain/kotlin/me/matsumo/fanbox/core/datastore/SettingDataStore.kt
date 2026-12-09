@@ -458,12 +458,20 @@ class SettingDataStore(
         }
     }
 
-    /** 強制 PoP ログインの 1 回限りの目印が立っているかを返す。 */
+    /**
+     * 強制 PoP ログインの 1 回限りの目印が立っているかを返す。
+     *
+     * 画面の回転や途中離脱では消さず、ログインを完了したときに消去する。
+     */
     suspend fun isForcePopLoginPending(): Boolean = withContext(ioDispatcher) {
         settingPreference.data.first()[booleanPreferencesKey(KEY_FORCE_POP_LOGIN_PENDING)] ?: false
     }
 
-    /** 強制 PoP ログインの 1 回限りの目印を保存または消去する。 */
+    /**
+     * 強制 PoP ログインの 1 回限りの目印を保存または消去する。
+     *
+     * 画面の再生成で失われないよう、消去はログイン完了時のみ行う。
+     */
     suspend fun setForcePopLoginPending(isPending: Boolean) = withContext(ioDispatcher) {
         settingPreference.edit { preferences ->
             val key = booleanPreferencesKey(KEY_FORCE_POP_LOGIN_PENDING)

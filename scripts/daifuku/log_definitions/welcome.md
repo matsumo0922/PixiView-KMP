@@ -68,9 +68,9 @@ WebView のログイン画面で /pop への遷移を検知したときのログ
 - error_code: !string 32
   - 最後の鍵ステップの error 値。無い場合は none
 - key_state: !string 16
-  - 手続きで使った鍵の状態。unused、loaded、created、recreated、unavailable
+  - 手続きで使った鍵の状態。unused、loaded、created、recreated、unavailable、unknown
 - failure: !string 32
-  - 失敗理由。none、csrf_unavailable、challenge_missing、key_unavailable、network、timeout
+  - 失敗理由。none、csrf_unavailable、challenge_missing、key_unavailable、network、timeout、exception
 - elapsed_ms: !bigint
   - 試行にかかったミリ秒
 

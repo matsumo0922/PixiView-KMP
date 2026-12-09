@@ -76,13 +76,33 @@ class WelcomeWebViewModel(private val fanboxRepository: FanboxRepository, privat
         }
     }
 
-    /** アプリ側の PoP 手続きを試して結果をログに記録し、フォールバック判定区分を返す。 */
+    /**
+     * アプリ側の PoP 手続きを試して結果をログに記録し、フォールバック判定区分を返す。
+     *
+     * `performPop` が例外を投げた場合もログインを止めないよう [PopProbeResult.Indeterminate] を返し、
+     * キャンセルだけはそのまま呼び出し元へ伝える。
+     */
     suspend fun probePopAfterLogin(): PopProbeResult {
         val startedAt = TimeSource.Monotonic.markNow()
-        val attempt = fanboxRepository.performPop(
-            endpoint = "login",
-            timeout = 10.seconds,
-        )
+        val attempt = suspendRunCatching {
+            fanboxRepository.performPop(
+                endpoint = "login",
+                timeout = 10.seconds,
+            )
+        }.getOrNull()
+
+        if (attempt == null) {
+            WelcomeLog.loginPopProbe(
+                result = PopProbeResult.Indeterminate.label,
+                steps = "none",
+                errorCode = "none",
+                keyState = "unknown",
+                failure = "exception",
+                elapsedMs = startedAt.elapsedNow().inWholeMilliseconds,
+            ).send()
+            return PopProbeResult.Indeterminate
+        }
+
         val result = classifyPopAttemptForFallback(attempt)
 
         WelcomeLog.loginPopProbe(
