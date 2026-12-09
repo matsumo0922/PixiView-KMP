@@ -30,7 +30,8 @@ internal class PopEventReporter(private val scope: CoroutineScope) {
     fun report(
         attempt: FanboxPopAttempt,
         minutesSinceLastPopSuccess: Int = -1,
-        isAfterRelogin: Boolean = false,
+        elapsedType: String = "never",
+        isForced: Boolean = false,
     ) {
         val summary = attempt.summary()
 
@@ -41,7 +42,8 @@ internal class PopEventReporter(private val scope: CoroutineScope) {
             sendLog(
                 attempt.toLog(
                     minutesSinceLastPopSuccess = minutesSinceLastPopSuccess,
-                    isAfterRelogin = isAfterRelogin,
+                    elapsedType = elapsedType,
+                    isForced = isForced,
                 ),
             )
         }
@@ -112,7 +114,8 @@ internal fun fallbackSummary(
 
 private fun FanboxPopAttempt.toLog(
     minutesSinceLastPopSuccess: Int,
-    isAfterRelogin: Boolean,
+    elapsedType: String,
+    isForced: Boolean,
 ): PopLog.Attempted = PopLog.attempted(
     endpoint = endpoint,
     required = requiredError.popLabel(),
@@ -122,7 +125,8 @@ private fun FanboxPopAttempt.toLog(
     failure = failure?.name?.lowercase() ?: "none",
     retryStatus = retryStatusCode ?: 0,
     minutesSinceLastPopSuccess = minutesSinceLastPopSuccess,
-    isAfterRelogin = isAfterRelogin,
+    type = elapsedType,
+    isForced = isForced,
 )
 
 private fun PopFallbackReport.toLog(

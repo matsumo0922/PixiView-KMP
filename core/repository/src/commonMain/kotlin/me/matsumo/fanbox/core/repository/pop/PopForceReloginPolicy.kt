@@ -106,3 +106,13 @@ fun minutesSinceLastPopSuccess(
 
     return (elapsedMillis / 60_000L).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
 }
+
+/** 最後に PoP が成功してからの経過分を GA4 分析用のバケット名へ分類する。 */
+fun popSuccessElapsedBucket(minutesSinceLastPopSuccess: Int): String = when {
+    minutesSinceLastPopSuccess < 0 -> "never"
+    minutesSinceLastPopSuccess < 60 -> "lt_1h"
+    minutesSinceLastPopSuccess < 360 -> "1h_6h"
+    minutesSinceLastPopSuccess < 1_440 -> "6h_24h"
+    minutesSinceLastPopSuccess < 10_080 -> "1d_7d"
+    else -> "gt_7d"
+}

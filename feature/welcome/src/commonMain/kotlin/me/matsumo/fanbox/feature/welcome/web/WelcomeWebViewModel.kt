@@ -73,14 +73,14 @@ class WelcomeWebViewModel(private val fanboxRepository: FanboxRepository, privat
 
     fun onLoginCompleted(
         isForcedPop: Boolean,
-        isWebPopCompleted: Boolean,
+        isWebPopSucceeded: Boolean,
     ) {
         viewModelScope.launch {
             withContext(NonCancellable) {
                 suspendRunCatching {
                     fanboxRepository.onLoginCompleted(
                         isForcedPop = isForcedPop,
-                        isWebPopCompleted = isWebPopCompleted,
+                        isWebPopSucceeded = isWebPopSucceeded,
                     )
                 }
             }

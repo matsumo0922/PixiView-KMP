@@ -98,6 +98,20 @@ class PopForceReloginPolicyTest {
         assertEquals(12, minutesSinceLastPopSuccess(lastSuccessEpochMillis = 100_000L, nowEpochMillis = 820_000L))
     }
 
+    @Test
+    fun popSuccessElapsedBucketClassifiesAllBoundaries() {
+        assertEquals("never", popSuccessElapsedBucket(-1))
+        assertEquals("lt_1h", popSuccessElapsedBucket(0))
+        assertEquals("lt_1h", popSuccessElapsedBucket(59))
+        assertEquals("1h_6h", popSuccessElapsedBucket(60))
+        assertEquals("1h_6h", popSuccessElapsedBucket(359))
+        assertEquals("6h_24h", popSuccessElapsedBucket(360))
+        assertEquals("6h_24h", popSuccessElapsedBucket(1_439))
+        assertEquals("1d_7d", popSuccessElapsedBucket(1_440))
+        assertEquals("1d_7d", popSuccessElapsedBucket(10_079))
+        assertEquals("gt_7d", popSuccessElapsedBucket(10_080))
+    }
+
     private fun attempt(
         endpoint: String = "post.info",
         steps: List<FanboxPopStepResult> = emptyList(),

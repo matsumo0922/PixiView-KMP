@@ -210,9 +210,10 @@ class PostDetailViewModel(
             is ForcePopReloginDecision.Trigger -> {
                 val count = suspendRunCatching { fanboxRepository.incrementForcePopReloginCount() }.getOrDefault(0)
                 PopLog.forceRelogin(
-                    action = "triggered",
-                    failureKind = decision.failureKind,
+                    result = "triggered",
+                    failure = decision.failureKind,
                     count = count,
+                    isRetry = count >= 2,
                 ).send()
                 fanboxRepository.reloginForForcePop()
                 true
@@ -221,9 +222,10 @@ class PostDetailViewModel(
             is ForcePopReloginDecision.Suppress -> {
                 val count = suspendRunCatching { fanboxRepository.forcePopReloginCount() }.getOrDefault(0)
                 PopLog.forceRelogin(
-                    action = "suppressed",
-                    failureKind = decision.failureKind,
+                    result = "suppressed",
+                    failure = decision.failureKind,
                     count = count,
+                    isRetry = count >= 2,
                 ).send()
                 false
             }

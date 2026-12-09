@@ -105,6 +105,7 @@ import me.matsumo.fanbox.core.repository.pop.PopAttemptHistory
 import me.matsumo.fanbox.core.repository.pop.PopEventReporter
 import me.matsumo.fanbox.core.repository.pop.PopFallbackReport
 import me.matsumo.fanbox.core.repository.pop.minutesSinceLastPopSuccess
+import me.matsumo.fanbox.core.repository.pop.popSuccessElapsedBucket
 import me.matsumo.fankt.fanbox.Fanbox
 import me.matsumo.fankt.fanbox.FanboxCookieRecord
 import me.matsumo.fankt.fanbox.FanboxException
@@ -197,12 +198,13 @@ interface FanboxRepository {
      * ログイン完了時の PoP 関連状態を更新する。
      *
      * 強制 PoP の 1 回限りの目印を消去し、現在セッションのループ防止フラグと
-     * ログイン後初回 PoP 判定フラグを設定する。WebView の `/pop` を通過していた場合は
+     * 強制 PoP 再ログイン後初回 PoP 判定フラグを設定する。WebView の `/pop` で
+     * 受け入れられた `verify` または `register`（HTTP 200）を観測していた場合は
      * 最後に PoP が成功した時刻も更新する。
      */
     suspend fun onLoginCompleted(
         isForcedPop: Boolean,
-        isWebPopCompleted: Boolean,
+        isWebPopSucceeded: Boolean,
     )
 
     /**
@@ -631,13 +633,13 @@ class FanboxRepositoryImpl(
     @OptIn(ExperimentalTime::class)
     override suspend fun onLoginCompleted(
         isForcedPop: Boolean,
-        isWebPopCompleted: Boolean,
+        isWebPopSucceeded: Boolean,
     ) = withContext(ioDispatcher + NonCancellable) {
         userDataStore.setForcePopLoginPending(false)
         userDataStore.setForcePopCompletedForSession(isForcedPop)
-        userDataStore.setPendingFirstPopAfterRelogin(true)
+        userDataStore.setPendingFirstPopAfterRelogin(isForcedPop)
 
-        if (isWebPopCompleted) {
+        if (isWebPopSucceeded) {
             userDataStore.setLastPopSuccessEpochMillis(Clock.System.now().toEpochMilliseconds())
         }
     }
@@ -655,7 +657,7 @@ class FanboxRepositoryImpl(
         scope.launch {
             val nowMillis = Clock.System.now().toEpochMilliseconds()
             val lastSuccessMillis = suspendRunCatching { userDataStore.lastPopSuccessEpochMillis() }.getOrNull()
-            val isAfterRelogin = suspendRunCatching {
+            val isForced = suspendRunCatching {
                 userDataStore.consumePendingFirstPopAfterRelogin()
             }.getOrDefault(false)
             val minutes = minutesSinceLastPopSuccess(
@@ -670,7 +672,8 @@ class FanboxRepositoryImpl(
             popEventReporter.report(
                 attempt = attempt,
                 minutesSinceLastPopSuccess = minutes,
-                isAfterRelogin = isAfterRelogin,
+                elapsedType = popSuccessElapsedBucket(minutes),
+                isForced = isForced,
             )
         }
     }

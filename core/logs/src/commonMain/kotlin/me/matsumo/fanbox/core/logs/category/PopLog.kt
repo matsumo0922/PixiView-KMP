@@ -18,7 +18,8 @@ sealed interface PopLog : LogCategory {
         failure: String,
         retryStatus: Int,
         minutesSinceLastPopSuccess: Int,
-        isAfterRelogin: Boolean,
+        type: String,
+        isForced: Boolean,
     ) : PopLog {
         override val properties: JsonObject = buildJsonObject {
             put("event_category", "pop")
@@ -31,21 +32,24 @@ sealed interface PopLog : LogCategory {
             put("failure", failure)
             put("retry_status", retryStatus)
             put("minutes_since_last_pop_success", minutesSinceLastPopSuccess)
-            put("is_after_relogin", isAfterRelogin)
+            put("type", type)
+            put("is_forced", isForced)
         }
     }
 
     class ForceRelogin internal constructor(
-        action: String,
-        failureKind: String,
+        result: String,
+        failure: String,
         count: Int,
+        isRetry: Boolean,
     ) : PopLog {
         override val properties: JsonObject = buildJsonObject {
             put("event_category", "pop")
             put("event_name", "force_relogin")
-            put("action", action)
-            put("failure_kind", failureKind)
+            put("result", result)
+            put("failure", failure)
             put("count", count)
+            put("is_retry", isRetry)
         }
     }
 
@@ -99,7 +103,8 @@ sealed interface PopLog : LogCategory {
             failure: String,
             retryStatus: Int,
             minutesSinceLastPopSuccess: Int,
-            isAfterRelogin: Boolean,
+            type: String,
+            isForced: Boolean,
         ) = Attempted(
             endpoint = endpoint,
             required = required,
@@ -109,18 +114,21 @@ sealed interface PopLog : LogCategory {
             failure = failure,
             retryStatus = retryStatus,
             minutesSinceLastPopSuccess = minutesSinceLastPopSuccess,
-            isAfterRelogin = isAfterRelogin,
+            type = type,
+            isForced = isForced,
         )
 
         // 投稿詳細での確定した PoP 拒否により強制再ログインを発動または抑止したときのログ
         fun forceRelogin(
-            action: String,
-            failureKind: String,
+            result: String,
+            failure: String,
             count: Int,
+            isRetry: Boolean,
         ) = ForceRelogin(
-            action = action,
-            failureKind = failureKind,
+            result = result,
+            failure = failure,
             count = count,
+            isRetry = isRetry,
         )
 
         // PoP が要る 403 で「認証が必要」のエラー画面を出したときのログ

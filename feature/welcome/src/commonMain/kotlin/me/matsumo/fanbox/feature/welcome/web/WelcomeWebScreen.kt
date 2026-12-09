@@ -124,7 +124,7 @@ internal fun WelcomeWebScreen(
             isLoggedIn = true
             viewModel.onLoginCompleted(
                 isForcedPop = popTracker.isForced,
-                isWebPopCompleted = popTracker.isWebPopAllowed,
+                isWebPopSucceeded = popTracker.isWebPopSucceeded,
             )
             terminate.invoke()
             return
@@ -304,6 +304,12 @@ private class WelcomeWebPopTracker {
 
     val isForced: Boolean
         get() = isForcedPop
+
+    val isWebPopSucceeded: Boolean
+        get() = observedPopSteps.any { step ->
+            val isKeyStep = step.step == "verify" || step.step == "register"
+            isKeyStep && step.statusCode == 200
+        }
 
     var isWebPopAllowed by mutableStateOf(false)
         private set
