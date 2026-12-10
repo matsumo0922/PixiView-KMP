@@ -3,13 +3,16 @@ package me.matsumo.fanbox.core.repository.pop
 import me.matsumo.fankt.fanbox.pop.FanboxPopAttempt
 import me.matsumo.fankt.fanbox.pop.FanboxPopFailure
 import me.matsumo.fankt.fanbox.pop.FanboxPopStep
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.ExperimentalTime
+import kotlin.time.Instant
 
 /** 自動 PoP の試行後に強制再ログインを行うかどうかの判定結果。 */
 sealed interface ForcePopReloginDecision {
     /** 強制 PoP オプションを立てて再ログインへ遷移する。 */
     data class Trigger(val failureKind: String) : ForcePopReloginDecision
 
-    /** 強制 PoP ログイン済みセッションでの再発のため、ループ防止として抑止する。 */
+    /** 強制 PoP ログイン完了から 1 時間未満のため、再ログインを抑止する。 */
     data class Suppress(val failureKind: String) : ForcePopReloginDecision
 
     /** 通信失敗・タイムアウト・抑止中・不明な結果のため強制再ログインは行わない。 */
@@ -25,37 +28,48 @@ sealed interface ForcePopReloginDecision {
  */
 fun decideForcePopRelogin(
     attempt: FanboxPopAttempt?,
-    isCompletedForSession: Boolean,
+    isSuppressed: Boolean,
 ): ForcePopReloginDecision {
     if (attempt == null) return ForcePopReloginDecision.Ignore
     if (classifyPopAttemptForFallback(attempt) != PopProbeResult.Rejected) return ForcePopReloginDecision.Ignore
 
     val failureKind = popFailureKindLabel(attempt)
 
-    return if (isCompletedForSession) {
+    return if (isSuppressed) {
         ForcePopReloginDecision.Suppress(failureKind = failureKind)
     } else {
         ForcePopReloginDecision.Trigger(failureKind = failureKind)
     }
 }
 
-/** 自動 PoP の成功で抑止を解除し、確定した拒否を強制再ログインの判定へ渡す。 */
+/** 強制 PoP ログインの完了から 1 時間未満なら強制再ログインを抑止する。 */
+@OptIn(ExperimentalTime::class)
+internal fun isWithinForcePopReloginSuppressionWindow(completedAtEpochMillis: Long?, now: Instant): Boolean {
+    if (completedAtEpochMillis == null) return false
+
+    val completedAt = Instant.fromEpochMilliseconds(completedAtEpochMillis)
+
+    return now - completedAt < 1.hours
+}
+
+/** 確定した拒否を強制再ログインの判定へ渡し、発動または抑止の結果を記録する。 */
 internal suspend fun handlePopAttemptForForceRelogin(
     attempt: FanboxPopAttempt,
-    readCompletedForSession: suspend () -> Boolean?,
-    resetCompletedForSession: suspend () -> Unit,
+    readSuppression: suspend () -> Boolean?,
     startRelogin: suspend () -> Boolean,
     report: suspend (result: String, failureKind: String) -> Unit,
 ) {
-    if (attempt.isAccepted) {
-        resetCompletedForSession()
-        return
-    }
+    if (attempt.isAccepted) return
 
-    val isCompleted = readCompletedForSession()
-    when (val decision = decideForcePopRelogin(attempt, isCompletedForSession = isCompleted == true)) {
+    val suppression = readSuppression()
+    val decision = decideForcePopRelogin(
+        attempt = attempt,
+        isSuppressed = suppression == true,
+    )
+
+    when (decision) {
         is ForcePopReloginDecision.Trigger -> {
-            val isStarted = isCompleted != null && startRelogin()
+            val isStarted = suppression != null && startRelogin()
             report(
                 if (isStarted) "triggered" else "not_started",
                 decision.failureKind,

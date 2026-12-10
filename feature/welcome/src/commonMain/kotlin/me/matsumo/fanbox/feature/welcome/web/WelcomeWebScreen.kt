@@ -174,7 +174,7 @@ internal fun WelcomeWebScreen(
         }
 
         if (probeResult == PopProbeResult.Rejected) {
-            popTracker.allowWebPop(reason = "rejected")
+            popTracker.allowWebPopAfterRejection()
             checkedSessionId = null
             // navigator は requestInterceptor の後に作るため、読み込みは下の LaunchedEffect に任せる
             webPopUrl = url
@@ -307,7 +307,6 @@ private class WelcomeWebPopTracker {
     private var isForcedPop = false
     private var hasAppPopKey = false
     private var hasHandledPop = false
-    private var webPopReason: String? = null
     private var webPopStartedAt: ComparableTimeMark? = null
     private var popDbState = PopIndexedDbState.Unknown
     private var lastObservedPopUrl: String? = null
@@ -348,18 +347,12 @@ private class WelcomeWebPopTracker {
             hasAppKey = hasAppPopKey,
         ).send()
 
-        if (isForcedPop) {
-            allowWebPop(reason = "forced")
-            return true
-        }
-
         onBlocked()
         return false
     }
 
-    fun allowWebPop(reason: String) {
+    fun allowWebPopAfterRejection() {
         isWebPopAllowed = true
-        webPopReason = reason
         webPopStartedAt = TimeSource.Monotonic.markNow()
         observedPopSteps.clear()
         popDbState = PopIndexedDbState.Unknown
@@ -392,12 +385,11 @@ private class WelcomeWebPopTracker {
         loginState: LoginState,
         fallbackUrl: String?,
     ) {
-        val reason = webPopReason ?: return
         val startedAt = webPopStartedAt ?: return
 
-        webPopReason = null
+        webPopStartedAt = null
         WelcomeLog.loginPopWebCompleted(
-            reason = reason,
+            reason = "rejected",
             steps = observedPopSteps.webStepsLabel(),
             errorCode = observedPopSteps.webErrorCode(),
             lastPath = sanitizePopLastPath(lastObservedPopUrl ?: fallbackUrl),

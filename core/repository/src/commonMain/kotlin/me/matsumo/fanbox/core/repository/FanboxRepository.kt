@@ -102,6 +102,7 @@ import me.matsumo.fanbox.core.repository.paging.SearchPostsPagingSource
 import me.matsumo.fanbox.core.repository.paging.SupportedPostsPagingSource
 import me.matsumo.fanbox.core.repository.pop.PopEventReporter
 import me.matsumo.fanbox.core.repository.pop.handlePopAttemptForForceRelogin
+import me.matsumo.fanbox.core.repository.pop.isWithinForcePopReloginSuppressionWindow
 import me.matsumo.fanbox.core.repository.pop.minutesSinceLastPopSuccess
 import me.matsumo.fanbox.core.repository.pop.popSuccessElapsedBucket
 import me.matsumo.fankt.fanbox.Fanbox
@@ -176,7 +177,7 @@ interface FanboxRepository {
     /**
      * ログイン完了時の PoP 関連状態を更新する。
      *
-     * 強制 PoP の目印を消去し、自動 PoP が受け入れられるまでの強制再ログイン抑止と
+     * 強制 PoP の目印を消去し、強制 PoP ログイン完了から 1 時間の再ログイン抑止と
      * 再ログイン後初回の PoP 試行を記録する目印を設定する。WebView の `/pop` で
      * 受け入れられた `verify` または `register`（HTTP 200）を観測していた場合は
      * 最後に PoP が成功した時刻も更新する。
@@ -509,7 +510,7 @@ class FanboxRepositoryImpl(
         cookieStorage.logout()
 
         userDataStore.setTestUser(false)
-        userDataStore.setForcePopCompletedForSession(false)
+        userDataStore.setForcePopLoginCompletedEpochMillis(null)
         _followStates.value = persistentMapOf()
     }
 
@@ -557,21 +558,23 @@ class FanboxRepositoryImpl(
 
     @OptIn(ExperimentalTime::class)
     private suspend fun savePopLoginCompletion(isForcedPop: Boolean, isWebPopSucceeded: Boolean) {
+        val nowEpochMillis = Clock.System.now().toEpochMilliseconds()
+        val forcedLoginCompletedAt = nowEpochMillis.takeIf { isForcedPop }
+
         // 目印を消す前にループ防止を保存する。途中でプロセスが終了しても再ログインを繰り返さないため。
-        userDataStore.setForcePopCompletedForSession(isForcedPop)
+        userDataStore.setForcePopLoginCompletedEpochMillis(forcedLoginCompletedAt)
         userDataStore.setPendingFirstPopAfterRelogin(isForcedPop)
         userDataStore.setForcePopLoginPending(false)
 
         if (isWebPopSucceeded) {
-            userDataStore.setLastPopSuccessEpochMillis(Clock.System.now().toEpochMilliseconds())
+            userDataStore.setLastPopSuccessEpochMillis(nowEpochMillis)
         }
     }
 
     /** どの API の確定拒否でも、進行中の再ログインやループ抑止がなければセッションを破棄する。 */
     private suspend fun reloginForForcePop(): Boolean = withContext(ioDispatcher + NonCancellable) {
         forcePopReloginMutex.withLock {
-            // 再ログインの進行中と、再ログイン後に PoP がまだ一度も成功していない間は発動しない。
-            val isAlreadyHandled = userDataStore.isForcePopLoginPending() || userDataStore.isForcePopCompletedForSession()
+            val isAlreadyHandled = userDataStore.isForcePopLoginPending() || isForcePopReloginSuppressed()
             if (isAlreadyHandled) return@withLock false
 
             userDataStore.setForcePopLoginPending(true)
@@ -603,8 +606,7 @@ class FanboxRepositoryImpl(
 
         handlePopAttemptForForceRelogin(
             attempt = attempt,
-            readCompletedForSession = { suspendRunCatching { userDataStore.isForcePopCompletedForSession() }.getOrNull() },
-            resetCompletedForSession = { suspendRunCatching { resetForcePopReloginAfterSuccess() } },
+            readSuppression = { suspendRunCatching { isForcePopReloginSuppressed() }.getOrNull() },
             startRelogin = { suspendRunCatching { reloginForForcePop() }.getOrDefault(false) },
             report = ::reportForcePopRelogin,
         )
@@ -617,9 +619,14 @@ class FanboxRepositoryImpl(
         )
     }
 
-    private suspend fun resetForcePopReloginAfterSuccess() = forcePopReloginMutex.withLock {
-        // ログインが完了するまでは、元のセッションから遅れて届いた成功で抑止を解除しない。
-        if (!userDataStore.isForcePopLoginPending()) userDataStore.setForcePopCompletedForSession(false)
+    @OptIn(ExperimentalTime::class)
+    private suspend fun isForcePopReloginSuppressed(): Boolean {
+        val completedAt = userDataStore.forcePopLoginCompletedEpochMillis()
+
+        return isWithinForcePopReloginSuppressionWindow(
+            completedAtEpochMillis = completedAt,
+            now = Clock.System.now(),
+        )
     }
 
     private suspend fun reportForcePopRelogin(result: String, failureKind: String) {
@@ -636,7 +643,7 @@ class FanboxRepositoryImpl(
 
     override suspend fun setSessionId(sessionId: String) {
         resetUnreadableSession()
-        userDataStore.setForcePopCompletedForSession(false)
+        userDataStore.setForcePopLoginCompletedEpochMillis(null)
         fanbox.setFanboxSessionId(sessionId)
     }
 
@@ -659,7 +666,7 @@ class FanboxRepositoryImpl(
 
     override suspend fun setCookies(cookies: List<FanboxCookieRecord>) {
         resetUnreadableSession()
-        userDataStore.setForcePopCompletedForSession(false)
+        userDataStore.setForcePopLoginCompletedEpochMillis(null)
         fanbox.setCookies(cookies, reset = true)
     }
 

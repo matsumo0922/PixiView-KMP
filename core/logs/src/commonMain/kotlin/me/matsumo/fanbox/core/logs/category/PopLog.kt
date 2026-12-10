@@ -98,7 +98,7 @@ sealed interface PopLog : LogCategory {
         )
 
         // アプリ側の PoP 自動手続きがどの API でも確定拒否されたときの強制再ログインの結果。
-        // 強制再ログイン後は、自動 PoP が一度受け入れられるまで再発動を抑止する。
+        // 強制 PoP ログインの完了から 1 時間は再発動を抑止する。
         fun forceRelogin(
             result: String,
             failure: String,

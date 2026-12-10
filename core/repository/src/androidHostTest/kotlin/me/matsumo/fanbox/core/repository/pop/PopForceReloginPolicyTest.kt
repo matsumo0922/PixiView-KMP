@@ -9,7 +9,12 @@ import me.matsumo.fankt.fanbox.pop.FanboxPopStep
 import me.matsumo.fankt.fanbox.pop.FanboxPopStepResult
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.ExperimentalTime
+import kotlin.time.Instant
 
+@OptIn(ExperimentalTime::class)
 class PopForceReloginPolicyTest {
 
     @Test
@@ -22,26 +27,26 @@ class PopForceReloginPolicyTest {
         )
         assertEquals(
             ForcePopReloginDecision.Trigger(failureKind = "register_403"),
-            decideForcePopRelogin(attempt = rejectedRegister, isCompletedForSession = false),
+            decideForcePopRelogin(attempt = rejectedRegister, isSuppressed = false),
         )
 
         val keyUnavailable = attempt(failure = FanboxPopFailure.KEY_UNAVAILABLE)
         assertEquals(
             ForcePopReloginDecision.Trigger(failureKind = "key_unavailable"),
-            decideForcePopRelogin(attempt = keyUnavailable, isCompletedForSession = false),
+            decideForcePopRelogin(attempt = keyUnavailable, isSuppressed = false),
         )
 
         assertEquals(
             ForcePopReloginDecision.Ignore,
-            decideForcePopRelogin(attempt = null, isCompletedForSession = false),
+            decideForcePopRelogin(attempt = null, isSuppressed = false),
         )
         assertEquals(
             ForcePopReloginDecision.Ignore,
-            decideForcePopRelogin(attempt = attempt(failure = FanboxPopFailure.NETWORK), isCompletedForSession = false),
+            decideForcePopRelogin(attempt = attempt(failure = FanboxPopFailure.NETWORK), isSuppressed = false),
         )
         assertEquals(
             ForcePopReloginDecision.Ignore,
-            decideForcePopRelogin(attempt = attempt(failure = FanboxPopFailure.TIMEOUT), isCompletedForSession = false),
+            decideForcePopRelogin(attempt = attempt(failure = FanboxPopFailure.TIMEOUT), isSuppressed = false),
         )
         assertEquals(
             ForcePopReloginDecision.Ignore,
@@ -49,7 +54,7 @@ class PopForceReloginPolicyTest {
                 attempt = attempt(
                     steps = listOf(FanboxPopStepResult(FanboxPopStep.VERIFY_SIGNATURE, statusCode = 500, error = null)),
                 ),
-                isCompletedForSession = false,
+                isSuppressed = false,
             ),
         )
 
@@ -63,12 +68,12 @@ class PopForceReloginPolicyTest {
         )
         assertEquals(
             ForcePopReloginDecision.Ignore,
-            decideForcePopRelogin(attempt = challengeUnavailableAfterVerify403, isCompletedForSession = false),
+            decideForcePopRelogin(attempt = challengeUnavailableAfterVerify403, isSuppressed = false),
         )
     }
 
     @Test
-    fun decideForcePopReloginSuppressesWhenAlreadyCompletedForCurrentSession() {
+    fun decideForcePopReloginSuppressesWhileSuppressionIsActive() {
         val rejectedVerify = attempt(
             steps = listOf(
                 FanboxPopStepResult(FanboxPopStep.CREATE_CHALLENGE, statusCode = 200, error = null),
@@ -78,7 +83,7 @@ class PopForceReloginPolicyTest {
 
         assertEquals(
             ForcePopReloginDecision.Suppress(failureKind = "verify_401"),
-            decideForcePopRelogin(attempt = rejectedVerify, isCompletedForSession = true),
+            decideForcePopRelogin(attempt = rejectedVerify, isSuppressed = true),
         )
     }
 
@@ -93,8 +98,26 @@ class PopForceReloginPolicyTest {
     }
 
     @Test
-    fun acceptanceAfterForcedLoginAllowsAnotherRelogin() {
-        val state = ReloginState(isCompletedForSession = true)
+    fun rejectionAfterOneHourStartsReloginWithoutAnInterveningSuccess() {
+        val completedAt = Instant.parse("2026-12-10T00:00:00Z")
+        val state = ReloginState(
+            completedAt = completedAt,
+            now = completedAt + 1.hours + 1.milliseconds,
+        )
+
+        runBlocking { state.handle(rejectedAttempt(endpoint = "creator.list")) }
+
+        assertEquals(listOf("triggered" to "verify_401"), state.logs)
+        assertEquals(1, state.starts)
+    }
+
+    @Test
+    fun rejectionWithinOneHourIsSuppressedEvenAfterAcceptance() {
+        val completedAt = Instant.parse("2026-12-10T00:00:00Z")
+        val state = ReloginState(
+            completedAt = completedAt,
+            now = completedAt + 1.hours - 1.milliseconds,
+        )
         val accepted = attempt(
             steps = listOf(FanboxPopStepResult(FanboxPopStep.VERIFY_SIGNATURE, statusCode = 200, error = null)),
         )
@@ -103,16 +126,6 @@ class PopForceReloginPolicyTest {
             state.handle(accepted)
             state.handle(rejectedAttempt(endpoint = "creator.list"))
         }
-
-        assertEquals(listOf("triggered" to "verify_401"), state.logs)
-        assertEquals(1, state.starts)
-    }
-
-    @Test
-    fun rejectionWithoutAcceptanceAfterForcedLoginIsSuppressed() {
-        val state = ReloginState(isCompletedForSession = true)
-
-        runBlocking { state.handle(rejectedAttempt(endpoint = "creator.list")) }
 
         assertEquals(listOf("suppressed" to "verify_401"), state.logs)
         assertEquals(0, state.starts)
@@ -130,7 +143,8 @@ class PopForceReloginPolicyTest {
 
     /** 強制再ログインの開始とログを記録するテスト用の状態。 */
     private class ReloginState(
-        private var isCompletedForSession: Boolean = false,
+        private val completedAt: Instant? = null,
+        private val now: Instant = Instant.parse("2026-12-10T01:00:00Z"),
         private val canStart: Boolean = true,
     ) {
         var starts = 0
@@ -139,8 +153,12 @@ class PopForceReloginPolicyTest {
 
         suspend fun handle(attempt: FanboxPopAttempt) = handlePopAttemptForForceRelogin(
             attempt = attempt,
-            readCompletedForSession = { isCompletedForSession },
-            resetCompletedForSession = { isCompletedForSession = false },
+            readSuppression = {
+                isWithinForcePopReloginSuppressionWindow(
+                    completedAtEpochMillis = completedAt?.toEpochMilliseconds(),
+                    now = now,
+                )
+            },
             startRelogin = {
                 if (canStart) starts++
                 canStart

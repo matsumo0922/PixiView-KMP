@@ -47,7 +47,7 @@ WebView のログイン画面を閉じたときのログ
   - ログイン画面の中で /pop への遷移を検知したか
 
 ## web_login_pop_detected
-WebView のログイン画面で /pop への遷移を検知したときのログ
+通常ログインと強制再ログインの WebView で /pop への遷移を検知し、アプリの鍵で確認するために停止したときのログ
 
 - source: !string 32
   - 検知した箇所。interceptor は RequestInterceptor、url_observer は URL 監視
@@ -78,7 +78,7 @@ WebView のログイン画面で /pop への遷移を検知したときのログ
 ログイン画面の WebView で /pop を通したあとにログイン確認が終わったときのログ
 
 - reason: !string 16
-  - WebView の /pop を通した理由。rejected（事前試行が拒否された）、forced（強制 pop）
+  - WebView の /pop を通した理由。アプリ側の事前試行が拒否された場合に rejected を送る
 - steps: !string 100
   - WebView 内で観測した pop.* の手順と HTTP status。無い場合は none
 - error_code: !string 32

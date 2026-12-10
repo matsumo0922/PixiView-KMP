@@ -28,10 +28,10 @@ PoP の手続きを 1 回行い、元のリクエストを再送したときの�
   - 強制 pop の再ログインを完了したあと最初の PoP 試行かどうか（GA4 の登録済みディメンション `is_forced` を共用する）。通常ログインでは false
 
 ## force_relogin
-アプリ側の PoP 自動手続きがどの API でも確定拒否されたときの強制再ログインの結果。強制再ログイン後は、自動 PoP が一度受け入れられるまで再発動を抑止する
+アプリ側の PoP 自動手続きがどの API でも確定拒否されたときの強制再ログインの結果。強制 PoP ログインの完了から 1 時間は再発動を抑止する
 
 - result: !string 16
-  - 発動結果（GA4 の登録済みディメンション `result` を共用する）。triggered は発動、suppressed は成功前の再発を抑止、not_started は再ログイン進行中や状態確認失敗などで開始できなかった場合
+  - 発動結果（GA4 の登録済みディメンション `result` を共用する）。triggered は発動、suppressed は強制 PoP ログイン完了から 1 時間未満のため抑止、not_started は再ログイン進行中や状態確認失敗などで開始できなかった場合
 - failure: !string 32
   - 発動・抑止の根拠になった失敗の区分（GA4 の登録済みディメンション `failure` を共用する）。key_unavailable、register_400、register_401、register_403、verify_400、verify_401、verify_403、other
 - count: !integer
