@@ -510,12 +510,12 @@ class SettingDataStore(
         nextCount
     }
 
-    /** 現在のセッションが強制 PoP ログインで完了したセッションかを返す（ループ防止用）。 */
+    /** 強制 PoP ログイン後、現在のセッションで自動 PoP がまだ受け入れられていないかを返す。 */
     suspend fun isForcePopCompletedForSession(): Boolean = withContext(ioDispatcher) {
         settingPreference.data.first()[booleanPreferencesKey(KEY_FORCE_POP_COMPLETED_FOR_SESSION)] ?: false
     }
 
-    /** 現在のセッションが強制 PoP ログイン済みかを保存または消去する。 */
+    /** 自動 PoP が受け入れられるまでの強制再ログイン抑止を保存または消去する。 */
     suspend fun setForcePopCompletedForSession(isCompleted: Boolean) = withContext(ioDispatcher) {
         settingPreference.edit { preferences ->
             val key = booleanPreferencesKey(KEY_FORCE_POP_COMPLETED_FOR_SESSION)
