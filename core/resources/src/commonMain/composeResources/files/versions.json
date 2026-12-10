@@ -299,5 +299,12 @@
     "date": "2026/12/10",
     "logJp": "・支援中の投稿で FANBOX の認証が必要な場合に、ログインし直して認証を完了できるように改善",
     "logEn": "・When FANBOX verification is required to view posts from creators you support, you can now complete it by signing in again."
+  },
+  {
+    "versionName": "2.4.5",
+    "versionCode": 82,
+    "date": "2026/12/10",
+    "logJp": "・FANBOX の認証が必要な場合に、どの画面からでもログインし直して認証を完了できるように改善",
+    "logEn": "・When FANBOX verification is required, you can now complete it by signing in again from any screen."
   }
 ]
