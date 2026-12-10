@@ -3,52 +3,16 @@ package me.matsumo.fanbox.core.repository.pop
 import me.matsumo.fankt.fanbox.pop.FanboxPopAttempt
 import me.matsumo.fankt.fanbox.pop.FanboxPopFailure
 import me.matsumo.fankt.fanbox.pop.FanboxPopStep
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.ExperimentalTime
+import kotlin.time.Instant
 
-/** 連番付きで記録する PoP 試行履歴の 1 件。 */
-data class PopAttemptRecord(
-    val seq: Long,
-    val attempt: FanboxPopAttempt,
-)
-
-/**
- * 最近の PoP 試行を単調増加の連番付きで保持する不変履歴。
- *
- * 画面側がリクエスト開始前の [lastSeq] を記録し、失敗後に [findLatestAfter] で照合することで、
- * 別の endpoint のイベントや、クールダウン抑止中に残った過去の試行と混ざることを防ぐ。
- */
-data class PopAttemptHistory(
-    val lastSeq: Long = 0L,
-    val records: List<PopAttemptRecord> = emptyList(),
-) {
-    /** [attempt] に新しい連番を振って末尾へ追加する。古い履歴は [maxSize] 件まで切り詰める。 */
-    fun append(
-        attempt: FanboxPopAttempt,
-        maxSize: Int = 32,
-    ): PopAttemptHistory {
-        val nextSeq = lastSeq + 1L
-        val nextRecords = (records + PopAttemptRecord(seq = nextSeq, attempt = attempt)).takeLast(maxSize)
-
-        return PopAttemptHistory(
-            lastSeq = nextSeq,
-            records = nextRecords,
-        )
-    }
-
-    /** [afterSeq] より後に記録された [endpoint] 向けの最新の試行を返す。該当が無ければ `null`。 */
-    fun findLatestAfter(
-        afterSeq: Long,
-        endpoint: String,
-    ): FanboxPopAttempt? = records
-        .lastOrNull { record -> record.seq > afterSeq && record.attempt.endpoint == endpoint }
-        ?.attempt
-}
-
-/** 投稿詳細の `post.info` 失敗時に強制再ログインを行うかどうかの判定結果。 */
+/** 自動 PoP の試行後に強制再ログインを行うかどうかの判定結果。 */
 sealed interface ForcePopReloginDecision {
     /** 強制 PoP オプションを立てて再ログインへ遷移する。 */
     data class Trigger(val failureKind: String) : ForcePopReloginDecision
 
-    /** 強制 PoP ログイン済みセッションでの再発のため、ループ防止として抑止する。 */
+    /** 強制 PoP ログイン完了から 1 時間未満のため、再ログインを抑止する。 */
     data class Suppress(val failureKind: String) : ForcePopReloginDecision
 
     /** 通信失敗・タイムアウト・抑止中・不明な結果のため強制再ログインは行わない。 */
@@ -64,17 +28,60 @@ sealed interface ForcePopReloginDecision {
  */
 fun decideForcePopRelogin(
     attempt: FanboxPopAttempt?,
-    isCompletedForSession: Boolean,
+    isSuppressed: Boolean,
 ): ForcePopReloginDecision {
     if (attempt == null) return ForcePopReloginDecision.Ignore
     if (classifyPopAttemptForFallback(attempt) != PopProbeResult.Rejected) return ForcePopReloginDecision.Ignore
 
     val failureKind = popFailureKindLabel(attempt)
 
-    return if (isCompletedForSession) {
+    return if (isSuppressed) {
         ForcePopReloginDecision.Suppress(failureKind = failureKind)
     } else {
         ForcePopReloginDecision.Trigger(failureKind = failureKind)
+    }
+}
+
+/** 強制 PoP ログインの完了から 1 時間未満なら強制再ログインを抑止する。 */
+@OptIn(ExperimentalTime::class)
+internal fun isWithinForcePopReloginSuppressionWindow(completedAtEpochMillis: Long?, now: Instant): Boolean {
+    if (completedAtEpochMillis == null) return false
+
+    val completedAt = Instant.fromEpochMilliseconds(completedAtEpochMillis)
+
+    return now - completedAt < 1.hours
+}
+
+/** 確定した拒否を強制再ログインの判定へ渡し、発動または抑止の結果を記録する。 */
+internal suspend fun handlePopAttemptForForceRelogin(
+    attempt: FanboxPopAttempt,
+    readSuppression: suspend () -> Boolean?,
+    startRelogin: suspend () -> Boolean,
+    report: suspend (result: String, failureKind: String) -> Unit,
+) {
+    if (attempt.isAccepted) return
+
+    val suppression = readSuppression()
+    val decision = decideForcePopRelogin(
+        attempt = attempt,
+        isSuppressed = suppression == true,
+    )
+
+    when (decision) {
+        is ForcePopReloginDecision.Trigger -> {
+            val isStarted = suppression != null && startRelogin()
+            report(
+                if (isStarted) "triggered" else "not_started",
+                decision.failureKind,
+            )
+        }
+
+        is ForcePopReloginDecision.Suppress -> report(
+            "suppressed",
+            decision.failureKind,
+        )
+
+        ForcePopReloginDecision.Ignore -> Unit
     }
 }
 

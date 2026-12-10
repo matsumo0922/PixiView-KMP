@@ -510,16 +510,16 @@ class SettingDataStore(
         nextCount
     }
 
-    /** 現在のセッションが強制 PoP ログインで完了したセッションかを返す（ループ防止用）。 */
-    suspend fun isForcePopCompletedForSession(): Boolean = withContext(ioDispatcher) {
-        settingPreference.data.first()[booleanPreferencesKey(KEY_FORCE_POP_COMPLETED_FOR_SESSION)] ?: false
+    /** 現在のセッションで強制 PoP ログインが完了した時刻（エポックミリ秒）を返す。 */
+    suspend fun forcePopLoginCompletedEpochMillis(): Long? = withContext(ioDispatcher) {
+        settingPreference.data.first()[longPreferencesKey(KEY_FORCE_POP_LOGIN_COMPLETED_EPOCH_MILLIS)]
     }
 
-    /** 現在のセッションが強制 PoP ログイン済みかを保存または消去する。 */
-    suspend fun setForcePopCompletedForSession(isCompleted: Boolean) = withContext(ioDispatcher) {
+    /** 強制 PoP ログインの完了時刻を保存する。通常ログインやセッション破棄では `null` で消去する。 */
+    suspend fun setForcePopLoginCompletedEpochMillis(epochMillis: Long?) = withContext(ioDispatcher) {
         settingPreference.edit { preferences ->
-            val key = booleanPreferencesKey(KEY_FORCE_POP_COMPLETED_FOR_SESSION)
-            if (isCompleted) preferences[key] = true else preferences.remove(key)
+            val key = longPreferencesKey(KEY_FORCE_POP_LOGIN_COMPLETED_EPOCH_MILLIS)
+            if (epochMillis == null) preferences.remove(key) else preferences[key] = epochMillis
         }
     }
 
@@ -548,5 +548,5 @@ class SettingDataStore(
 private const val KEY_FORCE_POP_LOGIN_PENDING = "is_force_pop_login_pending"
 private const val KEY_LAST_POP_SUCCESS_EPOCH_MILLIS = "last_pop_success_epoch_millis"
 private const val KEY_FORCE_POP_RELOGIN_COUNT = "force_pop_relogin_count"
-private const val KEY_FORCE_POP_COMPLETED_FOR_SESSION = "is_force_pop_completed_for_session"
+private const val KEY_FORCE_POP_LOGIN_COMPLETED_EPOCH_MILLIS = "force_pop_login_completed_epoch_millis"
 private const val KEY_PENDING_FIRST_POP_AFTER_RELOGIN = "is_pending_first_pop_after_relogin"

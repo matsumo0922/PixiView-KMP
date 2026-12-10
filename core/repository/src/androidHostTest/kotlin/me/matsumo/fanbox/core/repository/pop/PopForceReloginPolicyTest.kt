@@ -1,5 +1,6 @@
 package me.matsumo.fanbox.core.repository.pop
 
+import kotlinx.coroutines.runBlocking
 import me.matsumo.fankt.fanbox.pop.FanboxPopAttempt
 import me.matsumo.fankt.fanbox.pop.FanboxPopError
 import me.matsumo.fankt.fanbox.pop.FanboxPopFailure
@@ -8,8 +9,12 @@ import me.matsumo.fankt.fanbox.pop.FanboxPopStep
 import me.matsumo.fankt.fanbox.pop.FanboxPopStepResult
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNull
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.ExperimentalTime
+import kotlin.time.Instant
 
+@OptIn(ExperimentalTime::class)
 class PopForceReloginPolicyTest {
 
     @Test
@@ -22,26 +27,26 @@ class PopForceReloginPolicyTest {
         )
         assertEquals(
             ForcePopReloginDecision.Trigger(failureKind = "register_403"),
-            decideForcePopRelogin(attempt = rejectedRegister, isCompletedForSession = false),
+            decideForcePopRelogin(attempt = rejectedRegister, isSuppressed = false),
         )
 
         val keyUnavailable = attempt(failure = FanboxPopFailure.KEY_UNAVAILABLE)
         assertEquals(
             ForcePopReloginDecision.Trigger(failureKind = "key_unavailable"),
-            decideForcePopRelogin(attempt = keyUnavailable, isCompletedForSession = false),
+            decideForcePopRelogin(attempt = keyUnavailable, isSuppressed = false),
         )
 
         assertEquals(
             ForcePopReloginDecision.Ignore,
-            decideForcePopRelogin(attempt = null, isCompletedForSession = false),
+            decideForcePopRelogin(attempt = null, isSuppressed = false),
         )
         assertEquals(
             ForcePopReloginDecision.Ignore,
-            decideForcePopRelogin(attempt = attempt(failure = FanboxPopFailure.NETWORK), isCompletedForSession = false),
+            decideForcePopRelogin(attempt = attempt(failure = FanboxPopFailure.NETWORK), isSuppressed = false),
         )
         assertEquals(
             ForcePopReloginDecision.Ignore,
-            decideForcePopRelogin(attempt = attempt(failure = FanboxPopFailure.TIMEOUT), isCompletedForSession = false),
+            decideForcePopRelogin(attempt = attempt(failure = FanboxPopFailure.TIMEOUT), isSuppressed = false),
         )
         assertEquals(
             ForcePopReloginDecision.Ignore,
@@ -49,7 +54,7 @@ class PopForceReloginPolicyTest {
                 attempt = attempt(
                     steps = listOf(FanboxPopStepResult(FanboxPopStep.VERIFY_SIGNATURE, statusCode = 500, error = null)),
                 ),
-                isCompletedForSession = false,
+                isSuppressed = false,
             ),
         )
 
@@ -63,12 +68,12 @@ class PopForceReloginPolicyTest {
         )
         assertEquals(
             ForcePopReloginDecision.Ignore,
-            decideForcePopRelogin(attempt = challengeUnavailableAfterVerify403, isCompletedForSession = false),
+            decideForcePopRelogin(attempt = challengeUnavailableAfterVerify403, isSuppressed = false),
         )
     }
 
     @Test
-    fun decideForcePopReloginSuppressesWhenAlreadyCompletedForCurrentSession() {
+    fun decideForcePopReloginSuppressesWhileSuppressionIsActive() {
         val rejectedVerify = attempt(
             steps = listOf(
                 FanboxPopStepResult(FanboxPopStep.CREATE_CHALLENGE, statusCode = 200, error = null),
@@ -78,31 +83,94 @@ class PopForceReloginPolicyTest {
 
         assertEquals(
             ForcePopReloginDecision.Suppress(failureKind = "verify_401"),
-            decideForcePopRelogin(attempt = rejectedVerify, isCompletedForSession = true),
+            decideForcePopRelogin(attempt = rejectedVerify, isSuppressed = true),
         )
     }
 
     @Test
-    fun popAttemptHistoryMatchesOnlyEventsAfterSeqAndSameEndpoint() {
-        val firstPost = attempt(endpoint = "post.info")
-        val otherEndpoint = attempt(endpoint = "creator.list")
-        val secondPost = attempt(
-            endpoint = "post.info",
-            failure = FanboxPopFailure.KEY_UNAVAILABLE,
+    fun rejectionOutsidePostDetailStartsRelogin() {
+        val state = ReloginState()
+
+        runBlocking { state.handle(rejectedAttempt(endpoint = "creator.list")) }
+
+        assertEquals(listOf("triggered" to "verify_401"), state.logs)
+        assertEquals(1, state.starts)
+    }
+
+    @Test
+    fun rejectionAfterOneHourStartsReloginWithoutAnInterveningSuccess() {
+        val completedAt = Instant.parse("2026-12-10T00:00:00Z")
+        val state = ReloginState(
+            completedAt = completedAt,
+            now = completedAt + 1.hours + 1.milliseconds,
         )
 
-        val historyAfterFirst = PopAttemptHistory().append(firstPost)
-        val seqBeforeSecondFetch = historyAfterFirst.lastSeq
-        val historyAfterOther = historyAfterFirst.append(otherEndpoint)
+        runBlocking { state.handle(rejectedAttempt(endpoint = "creator.list")) }
 
-        assertNull(historyAfterOther.findLatestAfter(afterSeq = seqBeforeSecondFetch, endpoint = "post.info"))
+        assertEquals(listOf("triggered" to "verify_401"), state.logs)
+        assertEquals(1, state.starts)
+    }
 
-        val historyAfterSecond = historyAfterOther.append(secondPost)
-        assertEquals(
-            secondPost,
-            historyAfterSecond.findLatestAfter(afterSeq = seqBeforeSecondFetch, endpoint = "post.info"),
+    @Test
+    fun rejectionWithinOneHourIsSuppressedEvenAfterAcceptance() {
+        val completedAt = Instant.parse("2026-12-10T00:00:00Z")
+        val state = ReloginState(
+            completedAt = completedAt,
+            now = completedAt + 1.hours - 1.milliseconds,
+        )
+        val accepted = attempt(
+            steps = listOf(FanboxPopStepResult(FanboxPopStep.VERIFY_SIGNATURE, statusCode = 200, error = null)),
+        )
+
+        runBlocking {
+            state.handle(accepted)
+            state.handle(rejectedAttempt(endpoint = "creator.list"))
+        }
+
+        assertEquals(listOf("suppressed" to "verify_401"), state.logs)
+        assertEquals(0, state.starts)
+    }
+
+    @Test
+    fun rejectedReloginStartIsReportedWithoutCountingItAsStarted() {
+        val state = ReloginState(canStart = false)
+
+        runBlocking { state.handle(rejectedAttempt(endpoint = "creator.list")) }
+
+        assertEquals(listOf("not_started" to "verify_401"), state.logs)
+        assertEquals(0, state.starts)
+    }
+
+    /** 強制再ログインの開始とログを記録するテスト用の状態。 */
+    private class ReloginState(
+        private val completedAt: Instant? = null,
+        private val now: Instant = Instant.parse("2026-12-10T01:00:00Z"),
+        private val canStart: Boolean = true,
+    ) {
+        var starts = 0
+            private set
+        val logs = mutableListOf<Pair<String, String>>()
+
+        suspend fun handle(attempt: FanboxPopAttempt) = handlePopAttemptForForceRelogin(
+            attempt = attempt,
+            readSuppression = {
+                isWithinForcePopReloginSuppressionWindow(
+                    completedAtEpochMillis = completedAt?.toEpochMilliseconds(),
+                    now = now,
+                )
+            },
+            startRelogin = {
+                if (canStart) starts++
+                canStart
+            },
+            report = { result, failure -> logs.add(result to failure) },
         )
     }
+
+    private fun rejectedAttempt(endpoint: String) = attempt(
+        endpoint = endpoint,
+        steps = listOf(FanboxPopStepResult(FanboxPopStep.VERIFY_SIGNATURE, statusCode = 401, error = FanboxPopError.OTHER)),
+    )
 
     @Test
     fun minutesSinceLastPopSuccessHandlesMissingNegativeAndElapsedValues() {

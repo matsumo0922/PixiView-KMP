@@ -33,8 +33,6 @@ import me.matsumo.fanbox.core.repository.DownloadPostsRepository
 import me.matsumo.fanbox.core.repository.FanboxRepository
 import me.matsumo.fanbox.core.repository.SettingRepository
 import me.matsumo.fanbox.core.repository.TranslationRepository
-import me.matsumo.fanbox.core.repository.pop.ForcePopReloginDecision
-import me.matsumo.fanbox.core.repository.pop.decideForcePopRelogin
 import me.matsumo.fanbox.core.repository.pop.popLabel
 import me.matsumo.fanbox.core.resources.Res
 import me.matsumo.fanbox.core.resources.error_network
@@ -89,19 +87,9 @@ class PostDetailViewModel(
 
     private suspend fun fetchDetail() {
         _screenState.value = ScreenState.Loading
-        val attemptSeqBeforeFetch = fanboxRepository.latestPopAttemptSeq()
-
-        // 強制再ログインは、投稿そのもの（post.info）の取得に失敗した場合だけを対象にする。
-        // 後続の取得の失敗まで対象にすると、別のリクエストの PoP の結果で判定してしまうため
-        val postDetail = suspendRunCatching { fanboxRepository.getPostDetail(postId) }.getOrElse { failure ->
-            handleFetchFailure(
-                failure = failure,
-                attemptSeqBeforeFetch = attemptSeqBeforeFetch,
-            )
-            return
-        }
 
         suspendRunCatching {
+            val postDetail = fanboxRepository.getPostDetail(postId)
             val creatorDetail = fanboxRepository.getCreatorDetailCached(postDetail.user!!.creatorId!!)
             val comments = runCatching { fanboxRepository.getPostComment(postId) }
                 .onFailure { recordException(it) }
@@ -119,25 +107,13 @@ class PostDetailViewModel(
             onSuccess = { uiState ->
                 _screenState.value = ScreenState.Idle(uiState)
             },
-            onFailure = { failure ->
-                handleFetchFailure(
-                    failure = failure,
-                    attemptSeqBeforeFetch = null,
-                )
-            },
+            onFailure = ::handleFetchFailure,
         )
     }
 
-    /** [attemptSeqBeforeFetch] が null の場合は、投稿そのものの取得ではない失敗として強制再ログインを判定しない。 */
-    private suspend fun handleFetchFailure(
-        failure: Throwable,
-        attemptSeqBeforeFetch: Long?,
-    ) {
+    private fun handleFetchFailure(failure: Throwable) {
         val popError = failure.popRequiredErrorOrNull()
         if (popError != null) {
-            val isReloginStarted = attemptSeqBeforeFetch != null && handleForcePopReloginIfNeeded(attemptSeqBeforeFetch)
-            if (isReloginStarted) return
-
             PopLog.requiredShown(endpoint = "post.info", required = popError.popLabel()).send()
             _screenState.value = ScreenState.Error(
                 title = Res.string.error_pop_required_title,
@@ -147,49 +123,6 @@ class PostDetailViewModel(
         }
 
         _screenState.value = failure.toScreenStateError()
-    }
-
-    private suspend fun handleForcePopReloginIfNeeded(attemptSeqBeforeFetch: Long): Boolean {
-        val attempt = fanboxRepository.findLatestPopAttemptAfter(
-            afterSeq = attemptSeqBeforeFetch,
-            endpoint = "post.info",
-        )
-        // 状態を読めない場合は、ループ防止が効いているか分からないため強制再ログインしない
-        val isCompletedForSession = suspendRunCatching {
-            fanboxRepository.isForcePopCompletedForSession()
-        }.getOrNull() ?: return false
-
-        return when (val decision = decideForcePopRelogin(attempt, isCompletedForSession)) {
-            is ForcePopReloginDecision.Trigger -> triggerForcePopRelogin(decision.failureKind)
-
-            is ForcePopReloginDecision.Suppress -> {
-                val count = suspendRunCatching { fanboxRepository.forcePopReloginCount() }.getOrDefault(0)
-                PopLog.forceRelogin(
-                    result = "suppressed",
-                    failure = decision.failureKind,
-                    count = count,
-                    isRetry = count >= 2,
-                ).send()
-                false
-            }
-
-            ForcePopReloginDecision.Ignore -> false
-        }
-    }
-
-    private suspend fun triggerForcePopRelogin(failureKind: String): Boolean {
-        val isStarted = suspendRunCatching { fanboxRepository.reloginForForcePop() }.getOrDefault(false)
-        if (!isStarted) return false
-
-        val count = suspendRunCatching { fanboxRepository.incrementForcePopReloginCount() }.getOrDefault(0)
-        PopLog.forceRelogin(
-            result = "triggered",
-            failure = failureKind,
-            count = count,
-            isRetry = count >= 2,
-        ).send()
-
-        return true
     }
 
     fun translate(postDetail: PostDetail) {

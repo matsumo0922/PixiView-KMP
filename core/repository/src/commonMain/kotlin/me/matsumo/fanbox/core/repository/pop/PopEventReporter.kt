@@ -20,7 +20,7 @@ import me.matsumo.fankt.fanbox.pop.FanboxPopStepResult
  *
  * 結果の要約を Crashlytics の custom key に設定し、要約ごとにプロセスの中で 1 回だけ non-fatal を記録する。
  * 要約は既知の列挙・HTTP status・拒否の応答の `error` の値だけで組み立て、challenge・署名・鍵・Cookie は含まない。
- * Analytics の `steps` は 100 文字の上限に収めるため、拒否の応答の `error` の値を含めず、既知の列挙だけで表す。
+ * Analytics の `steps` は既知の列挙だけで 100 文字以内に収め、最後の応答の拒否理由は `error_code` で送る。
  */
 internal class PopEventReporter(private val scope: CoroutineScope) {
 
@@ -44,6 +44,24 @@ internal class PopEventReporter(private val scope: CoroutineScope) {
                     minutesSinceLastPopSuccess = minutesSinceLastPopSuccess,
                     elapsedType = elapsedType,
                     isForced = isForced,
+                ),
+            )
+        }
+    }
+
+    /** 確定拒否に対して強制再ログインを開始したかを Analytics へ送る。 */
+    fun reportForceRelogin(
+        result: String,
+        failure: String,
+        count: Int,
+    ) {
+        scope.launch {
+            sendLog(
+                PopLog.forceRelogin(
+                    result = result,
+                    failure = failure,
+                    count = count,
+                    isRetry = count >= 2,
                 ),
             )
         }
@@ -90,6 +108,7 @@ private fun FanboxPopAttempt.toLog(
     required = requiredError.popLabel(),
     keyState = keyState.name.lowercase(),
     steps = stepsLabel(isErrorCodeIncluded = false).take(100),
+    errorCode = steps.lastOrNull()?.rejectionErrorCode() ?: "none",
     isCsrfRefreshed = isCsrfTokenRefreshed,
     failure = failure?.name?.lowercase() ?: "none",
     retryStatus = retryStatusCode ?: 0,
@@ -97,6 +116,17 @@ private fun FanboxPopAttempt.toLog(
     type = elapsedType,
     isForced = isForced,
 )
+
+private fun FanboxPopStepResult.rejectionErrorCode(): String? {
+    if (isAccepted) return null
+
+    return errorCode ?: when (error) {
+        FanboxPopError.KEY_REGISTRATION_REQUIRED -> "pop_key_registration_required"
+        FanboxPopError.SIGNATURE_REQUIRED -> "pop_signature_required"
+        FanboxPopError.OTHER -> "other"
+        null -> null
+    }
+}
 
 private fun FanboxPopAttempt.stepsLabel(isErrorCodeIncluded: Boolean): String = steps.joinToString(",") { step -> step.label(isErrorCodeIncluded) }
 
