@@ -54,7 +54,7 @@ internal fun <T : Any> createDownloadRepository(
 internal class DownloadPostsRepositoryImpl<T : Any>(
     private val storage: DownloadStorage<T>,
     private val getPostDetail: suspend (PostId) -> PostDetail,
-    private val download: suspend (String, (Float) -> Unit, suspend (ByteArray) -> Unit) -> Unit,
+    private val download: suspend (url: String, onDownload: (Float) -> Unit, onChunk: suspend (ByteArray) -> Unit) -> Unit,
     private val fileType: suspend () -> DownloadFileType,
     private val scope: CoroutineScope,
     parallelism: Int?,
@@ -91,7 +91,7 @@ internal class DownloadPostsRepositoryImpl<T : Any>(
             throw exception
         } catch (exception: Throwable) {
             reportFailure(exception)
-            Napier.i { "Failed to process download request: ${exception.stackTraceToString().take(1000)}" }
+            Napier.e(exception) { "Failed to process download request: ${request.key}" }
         }
     }
 
@@ -243,7 +243,7 @@ private fun fileItem(file: FileItem): Item = Item(
     type = Type.File,
 )
 
-internal fun Item.downloadUrl(fileType: DownloadFileType): String = if (extension.lowercase() != "gif" || fileType == DownloadFileType.ORIGINAL) originalUrl else thumbnailUrl
+private fun Item.downloadUrl(fileType: DownloadFileType): String = if (extension.lowercase() != "gif" || fileType == DownloadFileType.ORIGINAL) originalUrl else thumbnailUrl
 
 private fun sendDownloadLog(item: Item, success: Boolean) {
     PostsLog.download(

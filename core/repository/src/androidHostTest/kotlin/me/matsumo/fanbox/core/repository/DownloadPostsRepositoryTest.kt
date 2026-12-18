@@ -17,6 +17,7 @@ import me.matsumo.fanbox.core.model.fanbox.PostId
 import me.matsumo.fanbox.core.model.fanbox.PostItemId
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
@@ -39,9 +40,19 @@ class DownloadPostsRepositoryTest {
     }
 
     @Test
-    fun onlyGifThumbnailsUseThumbnailUrl() = withQueue {
+    fun originalSettingDownloadsOriginalsForAllImages() = withQueue {
         enqueueImages()
-        verifyUrls()
+        verifyUrls(
+            expected = listOf("a", "b", "c"),
+        )
+    }
+
+    @Test
+    fun onlyGifThumbnailsUseThumbnailUrl() = withQueue(fileType = DownloadFileType.THUMBNAIL) {
+        enqueueImages()
+        verifyUrls(
+            expected = listOf("thumb-a", "b", "thumb-c"),
+        )
     }
 
     @Test
@@ -58,11 +69,16 @@ class DownloadPostsRepositoryTest {
 
     private fun withQueue(
         parallelism: Int? = 2,
+        fileType: DownloadFileType = DownloadFileType.ORIGINAL,
         block: suspend QueueFixture.() -> Unit,
     ) = runBlocking {
         withTimeout(10.seconds) {
             try {
-                QueueFixture(this, parallelism).block()
+                QueueFixture(
+                    scope = this,
+                    parallelism = parallelism,
+                    fileType = fileType,
+                ).block()
             } finally {
                 coroutineContext.cancelChildren()
             }
@@ -70,9 +86,14 @@ class DownloadPostsRepositoryTest {
     }
 
     /** 単一スレッド上で転送を一度中断し、同時に進行する件数と保存順を観測する。 */
-    private inner class QueueFixture(scope: CoroutineScope, parallelism: Int?) : DownloadStorage<Unit> {
+    private inner class QueueFixture(
+        scope: CoroutineScope,
+        parallelism: Int?,
+        fileType: DownloadFileType,
+    ) : DownloadStorage<Unit> {
         private val failure = IllegalStateException("detail")
         private val failures = mutableListOf<Throwable>()
+        private val urls = mutableListOf<String>()
         private val saved = MutableStateFlow(emptyList<Item>())
         private var active = 0
         private var peak = 0
@@ -80,8 +101,11 @@ class DownloadPostsRepositoryTest {
         private val repository = DownloadPostsRepositoryImpl(
             storage = this,
             getPostDetail = { throw failure },
-            download = { _, _, write -> simulateTransfer(write) },
-            fileType = { DownloadFileType.ORIGINAL },
+            download = { url, _, write ->
+                urls.add(url)
+                simulateTransfer(write)
+            },
+            fileType = { fileType },
             scope = scope,
             parallelism = parallelism,
             reportFailure = { failures.add(it) },
@@ -162,9 +186,13 @@ class DownloadPostsRepositoryTest {
         suspend fun verifyRecovery() {
             saved.first { it.size == 3 }
 
+            val observed = assertIs<IllegalStateException>(
+                value = failures.single(),
+            )
+
             assertEquals(
-                expected = listOf<Throwable>(failure),
-                actual = failures,
+                expected = failure.message,
+                actual = observed.message,
             )
         }
 
@@ -177,16 +205,12 @@ class DownloadPostsRepositoryTest {
             )
         }
 
-        suspend fun verifyUrls() {
-            val items = saved.first { it.size == 3 }
+        suspend fun verifyUrls(expected: List<String>) {
+            saved.first { it.size == 3 }
 
             assertEquals(
-                expected = listOf("a", "b", "c"),
-                actual = items.map { it.downloadUrl(DownloadFileType.ORIGINAL) },
-            )
-            assertEquals(
-                expected = listOf("thumb-a", "b", "thumb-c"),
-                actual = items.map { it.downloadUrl(DownloadFileType.THUMBNAIL) },
+                expected = expected.sorted(),
+                actual = urls.sorted(),
             )
         }
 
