@@ -38,7 +38,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import me.matsumo.fanbox.core.common.PixiViewConfig
-import me.matsumo.fanbox.core.common.util.recordException
+import me.matsumo.fanbox.core.common.util.recordDiagnostic
 import me.matsumo.fanbox.core.common.util.setCrashReportKey
 import me.matsumo.fanbox.core.common.util.suspendRunCatching
 import me.matsumo.fanbox.core.datastore.BlockDataStore
@@ -706,7 +706,7 @@ class FanboxRepositoryImpl(
         if (loginState.errorKind == FanboxErrorKind.Network) return
 
         val endpoint = (failure as? FanboxException)?.endpoint
-        recordException(IllegalStateException("Login check failed. kind=${loginState.errorKind}, endpoint=$endpoint"))
+        recordDiagnostic(IllegalStateException("Login check failed. kind=${loginState.errorKind}, endpoint=$endpoint"))
     }
 
     /**
@@ -727,7 +727,7 @@ class FanboxRepositoryImpl(
      * ログ出力は fankt が同じ内容を Napier へ出すため行わない。
      */
     private fun recordSchemaMismatch(mismatch: FanboxListItemSchemaMismatch) {
-        recordException(
+        recordDiagnostic(
             IllegalStateException(
                 "FANBOX list item schema mismatch. endpoint=${mismatch.endpoint}, indexPath=${mismatch.indexPath}",
             ),
@@ -782,7 +782,7 @@ class FanboxRepositoryImpl(
         val key = "${exception.endpoint} ${reason.errorCategory()} $context"
         val isFirst = reportedForbiddenMutex.withLock { reportedForbidden.add(key) }
 
-        if (isFirst) recordException(IllegalStateException("FANBOX forbidden. $description"))
+        if (isFirst) recordDiagnostic(IllegalStateException("FANBOX forbidden. $description"))
     }
 
     override suspend fun getMetadata(): MetaData = withSessionCheck {

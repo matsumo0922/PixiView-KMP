@@ -7,7 +7,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import me.matsumo.fanbox.core.common.util.recordException
+import me.matsumo.fanbox.core.common.util.recordDiagnostic
 import me.matsumo.fanbox.core.common.util.setCrashReportKey
 import me.matsumo.fanbox.core.logs.category.GuestLog
 import me.matsumo.fanbox.core.logs.logger.LogConfigurator
@@ -41,11 +41,11 @@ internal class GuestEventReporter(private val scope: CoroutineScope) {
         when (event) {
             is FanboxGuestEvent.Loaded -> reportLoaded(event.version ?: "local")
 
-            is FanboxGuestEvent.LoadFailed -> recordException(GuestEventException("Guest load failed (${event.errorType})"))
+            is FanboxGuestEvent.LoadFailed -> recordDiagnostic(GuestEventException("Guest load failed (${event.errorType})"))
 
-            is FanboxGuestEvent.SchemaMismatch -> recordException(GuestEventException("Guest rejected the ${event.endpoint} response"))
+            is FanboxGuestEvent.SchemaMismatch -> recordDiagnostic(GuestEventException("Guest rejected the ${event.endpoint} response"))
 
-            is FanboxGuestEvent.CallFailed -> recordException(
+            is FanboxGuestEvent.CallFailed -> recordDiagnostic(
                 GuestEventException("Guest ${event.operation} failed for ${event.endpoint} (${event.errorType})"),
             )
         }

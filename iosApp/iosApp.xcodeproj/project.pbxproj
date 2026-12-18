@@ -10,6 +10,7 @@
 		058557BB273AAA24004C7B11 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 058557BA273AAA24004C7B11 /* Assets.xcassets */; };
 		058557D9273AAEEB004C7B11 /* Preview Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 058557D8273AAEEB004C7B11 /* Preview Assets.xcassets */; };
 		2152FB042600AC8F00CF470E /* iOSApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2152FB032600AC8F00CF470E /* iOSApp.swift */; };
+		0B9E61D3A9914ADD89DA24BA /* FirebaseCrashReporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 161EBBC8AEF944919E21B4B8 /* FirebaseCrashReporter.swift */; };
 		AD14F5952B55A31600B367F8 /* StoreKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = AD14F5942B55A31600B367F8 /* StoreKit.framework */; };
 		AD310C742B80D2F500D91635 /* BillingClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD310C732B80D2F500D91635 /* BillingClient.swift */; };
 		AD310C762B80FF6C00D91635 /* BillingController.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD310C752B80FF6C00D91635 /* BillingController.swift */; };
@@ -30,6 +31,7 @@
 		058557BA273AAA24004C7B11 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		058557D8273AAEEB004C7B11 /* Preview Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = "Preview Assets.xcassets"; sourceTree = "<group>"; };
 		2152FB032600AC8F00CF470E /* iOSApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = iOSApp.swift; sourceTree = "<group>"; };
+		161EBBC8AEF944919E21B4B8 /* FirebaseCrashReporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FirebaseCrashReporter.swift; sourceTree = "<group>"; };
 		7555FF7B242A565900829871 /* PixiView-KMP.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "PixiView-KMP.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		AB3632DC29227652001CCB65 /* Config.xcconfig */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.xcconfig; path = Config.xcconfig; sourceTree = "<group>"; };
 		AD14F5942B55A31600B367F8 /* StoreKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = StoreKit.framework; path = System/Library/Frameworks/StoreKit.framework; sourceTree = SDKROOT; };
@@ -106,6 +108,7 @@
 				AD6E4F662B8508BB0000CD56 /* UI */,
 				AD310C6D2B80AB7000D91635 /* Billing */,
 				2152FB032600AC8F00CF470E /* iOSApp.swift */,
+				161EBBC8AEF944919E21B4B8 /* FirebaseCrashReporter.swift */,
 				AD5F8B812B4D50A3004888F6 /* ComposeViewController.swift */,
 				AD38EBF92B9EE531001603D7 /* Info.plist */,
 				AD38EBF72B9EE45E001603D7 /* InfoPlist.strings */,
@@ -274,6 +277,7 @@
 			files = (
 				AD310C762B80FF6C00D91635 /* BillingController.swift in Sources */,
 				2152FB042600AC8F00CF470E /* iOSApp.swift in Sources */,
+				0B9E61D3A9914ADD89DA24BA /* FirebaseCrashReporter.swift in Sources */,
 				AD6E4F812B88A1060000CD56 /* BannerAdView.swift in Sources */,
 				AD310C742B80D2F500D91635 /* BillingClient.swift in Sources */,
 				AD5F8B822B4D50A3004888F6 /* ComposeViewController.swift in Sources */,

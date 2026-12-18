@@ -165,8 +165,8 @@ the next time the app starts. Each target has its own cache, so a bundle cached 
 in place of the other. A faulty bundle is fixed by publishing a corrected one or by rolling
 the delivery target back to the previous one.
 
-The Android app reports when a bundle loads, with the version it loaded, to Firebase Analytics, and
-reports a bundle that fails to load or to handle a response to Firebase Crashlytics. These reports
+The Android app reports bundle loads and versions to Firebase Analytics. Both Android and iOS
+report bundle load and response handling failures to Firebase Crashlytics. These reports
 carry neither response contents nor credentials. The Information section of the settings screen
 shows which bundle is handling FANBOX: the commit it was built from, followed by `(cache)` when it was
 loaded from the cache, or `Native` when the app is using the code it was released with.
@@ -221,6 +221,7 @@ Each event is sent to Firebase Analytics as `<category>_<event>`, for example `b
 
 For both Debug and Release builds in Xcode, the Crashlytics script uploads dSYMs in the background to symbolicate crash reports.
 The app initializes Firebase and AdMob at launch. Automatic data collection for Firebase Analytics and Crashlytics is enabled in Debug builds as well.
+For Kotlin non-fatal reports, iOS sends the outer exception's class name and stack addresses. It includes the full message for app-generated diagnostics passed to `recordDiagnostic`, including redacted redirect URLs for HTTP 403 errors. It omits the message for exceptions passed to `recordException`. Custom keys are sent as supplied, so callers must exclude sensitive data.
 
 ## Contribute
 

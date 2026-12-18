@@ -5,7 +5,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import me.matsumo.fanbox.core.common.util.recordException
+import me.matsumo.fanbox.core.common.util.recordDiagnostic
 import me.matsumo.fanbox.core.common.util.setCrashReportKey
 import me.matsumo.fanbox.core.logs.category.PopLog
 import me.matsumo.fanbox.core.logs.logger.LogConfigurator
@@ -70,7 +70,7 @@ internal class PopEventReporter(private val scope: CoroutineScope) {
     private suspend fun recordOnce(message: String) {
         val isFirst = reportedSummariesMutex.withLock { reportedSummaries.add(message) }
 
-        if (isFirst) recordException(PopAttemptException(message))
+        if (isFirst) recordDiagnostic(PopAttemptException(message))
     }
 
     // ログの送信先の設定より先に手続きが終わりうる。設定前に送ると失敗するため、設定を待ってから送る。
