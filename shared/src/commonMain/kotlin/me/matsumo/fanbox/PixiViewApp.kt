@@ -18,6 +18,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.icerock.moko.biometry.compose.BindBiometryAuthenticatorEffect
@@ -27,6 +28,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import me.matsumo.fanbox.components.PixiViewScreen
 import me.matsumo.fanbox.core.common.PixiViewConfig
+import me.matsumo.fanbox.core.logs.logger.startApplicationLogging
 import me.matsumo.fanbox.core.model.GuestSource
 import me.matsumo.fanbox.core.model.ScreenState
 import me.matsumo.fanbox.core.model.Setting
@@ -76,6 +78,14 @@ fun PixiViewApp(
         WindowWidthSizeClass.Medium -> PixiViewNavigationType.NavigationRail
         WindowWidthSizeClass.Expanded -> PixiViewNavigationType.PermanentNavigationDrawer
         else -> PixiViewNavigationType.BottomNavigation
+    }
+
+    LifecycleStartEffect(
+        key1 = Unit,
+    ) {
+        val stopLogging = scope.startApplicationLogging()
+
+        onStopOrDispose { stopLogging() }
     }
 
     BindBiometryAuthenticatorEffect(biometryAuthenticator)

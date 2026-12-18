@@ -41,7 +41,6 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import me.matsumo.fanbox.core.common.util.suspendRunCatching
-import me.matsumo.fanbox.core.logs.category.ApplicationLog
 import me.matsumo.fanbox.core.logs.category.NotificationsLog
 import me.matsumo.fanbox.core.logs.category.ReviewsLog
 import me.matsumo.fanbox.core.logs.logger.LogConfigurator
@@ -68,7 +67,6 @@ class MainActivity :
     private val viewModel by viewModel<MainViewModel>()
     private val nativeAdsPreLoader by inject<NativeAdsPreLoader>()
     private val isMobileAdsSdkInitializationStarted = AtomicBoolean(false)
-    private var stayTime = 0L
 
     @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -138,25 +136,6 @@ class MainActivity :
         super.onResume()
 
         refreshNativeAdInventory()
-
-        if (stayTime == 0L) {
-            lifecycleScope.launch {
-                // LogConfigurator が初期化されるまで待つ
-                LogConfigurator.isConfigured.first { it }
-
-                stayTime = System.currentTimeMillis()
-                ApplicationLog.open().send()
-            }
-        }
-    }
-
-    override fun onStop() {
-        super.onStop()
-
-        if (stayTime != 0L) {
-            ApplicationLog.close((System.currentTimeMillis() - stayTime) / 1000).send()
-            stayTime = 0L
-        }
     }
 
     private fun collectReviewRequest() {
