@@ -217,6 +217,11 @@ After generation, check formatting with `./gradlew :core:logs:detekt --auto-corr
 Log events and their parameters are listed in `scripts/daifuku/log_definitions/`, one Markdown file per category. Definitions that are no longer sent are kept in `scripts/daifuku/log_definitions/obsoleted/`, which the generator does not read.
 Each event is sent to Firebase Analytics as `<category>_<event>`, for example `billing_paywall_shown`.
 
+## iOS builds and telemetry
+
+For both Debug and Release builds in Xcode, the Crashlytics script uploads dSYMs in the background to symbolicate crash reports.
+The app initializes Firebase and AdMob at launch. Automatic data collection for Firebase Analytics and Crashlytics is enabled in Debug builds as well.
+
 ## Contribute
 
 This app uses Gradle's Convention Plugins to standardize the build logic, and all the logic is written in a module called `build-logic`. For information on this approach, see [nowinandroid](https://github.com/matsumo0922/nowinandroid/tree/main/build-logic).

@@ -17,6 +17,7 @@ import platform.Foundation.NSCachesDirectory
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSSearchPathForDirectoriesInDomains
 import platform.Foundation.NSUserDomainMask
+import kotlin.experimental.ExperimentalNativeApi
 
 fun initKoin() {
     startKoin {
@@ -24,8 +25,13 @@ fun initKoin() {
     }
 }
 
+@OptIn(ExperimentalNativeApi::class)
 fun initNapier() {
-    Napier.base(DebugAntilog())
+    if (Platform.isDebugBinary) {
+        Napier.base(
+            antilog = DebugAntilog(),
+        )
+    }
 }
 
 @OptIn(ExperimentalForeignApi::class, ExperimentalCoilApi::class)
