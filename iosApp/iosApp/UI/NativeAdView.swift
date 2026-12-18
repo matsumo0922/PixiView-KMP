@@ -79,11 +79,7 @@ private class NativeAdModel: NSObject, ObservableObject, GADNativeAdLoaderDelega
     var nativeAd: GADNativeAd?
     
     private var adLoader: GADAdLoader?
-    private var adUnitID: String
-    
-    override init() {
-        self.adUnitID = KeyManager().getValue(key: "ADMOB_IOS_NATIVE_AD_UNIT_ID") as! String
-    }
+    private let adUnitID = BuildKonfig.shared.ADMOB_IOS_NATIVE_AD_UNIT_ID
     
     func load(windowScene: UIWindowScene?, rootViewController: UIViewController?) {
         let request = GADRequest()

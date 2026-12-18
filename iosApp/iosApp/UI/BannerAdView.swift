@@ -8,6 +8,7 @@
 
 import SwiftUI
 import GoogleMobileAds
+import shared
 
 struct BannerAdView: View {
     
@@ -22,11 +23,7 @@ struct BannerAdItem: UIViewControllerRepresentable {
     private var viewWidth: CGFloat = .zero
     
     private let bannerView = GADBannerView()
-    private var adUnitID = "ca-app-pub-3940256099942544/2934735716"  // Test用のID
-    
-    init() {
-        self.adUnitID = (KeyManager().getValue(key: "ADMOB_IOS_BANNER_AD_UNIT_ID") as? String) ?? adUnitID
-    }
+    private let adUnitID = BuildKonfig.shared.ADMOB_IOS_BANNER_AD_UNIT_ID
     
     func makeUIViewController(context: Context) -> some UIViewController {
         let bannerViewController = BannerViewController()

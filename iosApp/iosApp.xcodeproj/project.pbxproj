@@ -19,8 +19,6 @@
 		AD6E4F682B8508E70000CD56 /* NativeAdView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD6E4F672B8508E70000CD56 /* NativeAdView.swift */; };
 		AD6E4F732B865E6F0000CD56 /* NativeAdView.xib in Resources */ = {isa = PBXBuildFile; fileRef = AD6E4F722B865E6F0000CD56 /* NativeAdView.xib */; };
 		AD6E4F772B86663F0000CD56 /* UIProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD6E4F762B86663F0000CD56 /* UIProvider.swift */; };
-		AD6E4F7D2B885A5F0000CD56 /* secret.plist in Resources */ = {isa = PBXBuildFile; fileRef = AD6E4F7C2B885A5F0000CD56 /* secret.plist */; };
-		AD6E4F7F2B885B9B0000CD56 /* KeyManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD6E4F7E2B885B9B0000CD56 /* KeyManager.swift */; };
 		AD6E4F812B88A1060000CD56 /* BannerAdView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD6E4F802B88A1060000CD56 /* BannerAdView.swift */; };
 		AD6E4F832B8A46FD0000CD56 /* GoogleService-Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = AD6E4F822B8A46FD0000CD56 /* GoogleService-Info.plist */; };
 		AD6E4F862B8A47C40000CD56 /* FirebaseAnalytics in Frameworks */ = {isa = PBXBuildFile; productRef = AD6E4F852B8A47C40000CD56 /* FirebaseAnalytics */; };
@@ -69,8 +67,6 @@
 		AD6E4F672B8508E70000CD56 /* NativeAdView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeAdView.swift; sourceTree = "<group>"; };
 		AD6E4F722B865E6F0000CD56 /* NativeAdView.xib */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = file.xib; path = NativeAdView.xib; sourceTree = "<group>"; };
 		AD6E4F762B86663F0000CD56 /* UIProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UIProvider.swift; sourceTree = "<group>"; };
-		AD6E4F7C2B885A5F0000CD56 /* secret.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = secret.plist; sourceTree = "<group>"; };
-		AD6E4F7E2B885B9B0000CD56 /* KeyManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyManager.swift; sourceTree = "<group>"; };
 		AD6E4F802B88A1060000CD56 /* BannerAdView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BannerAdView.swift; sourceTree = "<group>"; };
 		AD6E4F822B8A46FD0000CD56 /* GoogleService-Info.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; path = "GoogleService-Info.plist"; sourceTree = "<group>"; };
 		ADA53B072B8B73B4005CD892 /* iosApp.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = iosApp.entitlements; sourceTree = "<group>"; };
@@ -161,10 +157,8 @@
 				AD310C6D2B80AB7000D91635 /* Billing */,
 				2152FB032600AC8F00CF470E /* iOSApp.swift */,
 				AD5F8B812B4D50A3004888F6 /* ComposeViewController.swift */,
-				AD6E4F7E2B885B9B0000CD56 /* KeyManager.swift */,
 				AD38EBF92B9EE531001603D7 /* Info.plist */,
 				AD38EBF72B9EE45E001603D7 /* InfoPlist.strings */,
-				AD6E4F7C2B885A5F0000CD56 /* secret.plist */,
 				AD6E4F822B8A46FD0000CD56 /* GoogleService-Info.plist */,
 				058557BA273AAA24004C7B11 /* Assets.xcassets */,
 				058557D7273AAEEB004C7B11 /* Preview Content */,
@@ -295,7 +289,6 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				AD6E4F7D2B885A5F0000CD56 /* secret.plist in Resources */,
 				AD38EBF52B9EE45E001603D7 /* InfoPlist.strings in Resources */,
 				ADE3E5542B9ED888009C5D51 /* Localizable.strings in Resources */,
 				058557D9273AAEEB004C7B11 /* Preview Assets.xcassets in Resources */,
@@ -335,7 +328,6 @@
 			files = (
 				AD310C762B80FF6C00D91635 /* BillingController.swift in Sources */,
 				2152FB042600AC8F00CF470E /* iOSApp.swift in Sources */,
-				AD6E4F7F2B885B9B0000CD56 /* KeyManager.swift in Sources */,
 				AD6E4F812B88A1060000CD56 /* BannerAdView.swift in Sources */,
 				AD310C742B80D2F500D91635 /* BillingClient.swift in Sources */,
 				AD5F8B822B4D50A3004888F6 /* ComposeViewController.swift in Sources */,
