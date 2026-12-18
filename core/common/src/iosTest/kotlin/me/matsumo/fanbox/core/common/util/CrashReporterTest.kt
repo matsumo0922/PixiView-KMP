@@ -43,13 +43,27 @@ class CrashReporterTest {
             actual = recorded.name,
         )
         assertEquals(
-            expected = "Guest load failed",
+            expected = "",
             actual = recorded.message,
         )
         assertTrue(recorded.addresses.isNotEmpty())
         assertEquals(
             expected = failure.getStackTraceAddresses(),
             actual = recorded.addresses,
+        )
+    }
+
+    @Test
+    fun preservesTheFullDiagnostic() {
+        val message = "Login check failed. kind=Forbidden, endpoint=post.info"
+        val failure = IllegalStateException(message)
+
+        registerCrashReporter(reporter)
+        recordDiagnostic(failure)
+
+        assertEquals(
+            expected = message,
+            actual = reporter.exceptions.single().message,
         )
     }
 

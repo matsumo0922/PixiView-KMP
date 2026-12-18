@@ -23,12 +23,23 @@ fun registerCrashReporter(reporter: CrashReporter?) {
     crashReporter = reporter
 }
 
+actual fun recordException(exception: Throwable) {
+    report(exception, false)
+}
+
+actual fun recordDiagnostic(exception: Throwable) {
+    report(exception, true)
+}
+
 /** 原因例外の本文やスタックを混在させず、渡された例外だけを 1 件として記録する。 */
 @OptIn(ExperimentalNativeApi::class)
-actual fun recordException(exception: Throwable) {
+private fun report(exception: Throwable, isDiagnostic: Boolean) {
     crashReporter?.record(
         name = exception::class.simpleName ?: "Throwable",
-        message = crashReportMessage(exception.message),
+        message = crashReportMessage(
+            exception = exception,
+            isDiagnostic = isDiagnostic,
+        ),
         addresses = exception.getStackTraceAddresses(),
     )
 }

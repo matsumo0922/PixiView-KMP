@@ -221,7 +221,7 @@ Each event is sent to Firebase Analytics as `<category>_<event>`, for example `b
 
 For both Debug and Release builds in Xcode, the Crashlytics script uploads dSYMs in the background to symbolicate crash reports.
 The app initializes Firebase and AdMob at launch. Automatic data collection for Firebase Analytics and Crashlytics is enabled in Debug builds as well.
-For Kotlin non-fatal reports, iOS sends the outer exception's class name and stack addresses. It replaces known messages with fixed diagnostic labels and omits all other message text. Custom keys are sent as supplied, so callers must exclude sensitive data.
+For Kotlin non-fatal reports, iOS sends the outer exception's class name and stack addresses. It includes the full message for app-generated diagnostics passed to `recordDiagnostic`, including redacted redirect URLs for HTTP 403 errors. It omits the message for exceptions passed to `recordException`. Custom keys are sent as supplied, so callers must exclude sensitive data.
 
 ## Contribute
 
