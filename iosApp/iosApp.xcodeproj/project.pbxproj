@@ -22,32 +22,7 @@
 		AD6E4F812B88A1060000CD56 /* BannerAdView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD6E4F802B88A1060000CD56 /* BannerAdView.swift */; };
 		AD6E4F832B8A46FD0000CD56 /* GoogleService-Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = AD6E4F822B8A46FD0000CD56 /* GoogleService-Info.plist */; };
 		AD6E4F862B8A47C40000CD56 /* FirebaseAnalytics in Frameworks */ = {isa = PBXBuildFile; productRef = AD6E4F852B8A47C40000CD56 /* FirebaseAnalytics */; };
-		AD6E4F882B8A47C40000CD56 /* FirebaseAnalyticsOnDeviceConversion in Frameworks */ = {isa = PBXBuildFile; productRef = AD6E4F872B8A47C40000CD56 /* FirebaseAnalyticsOnDeviceConversion */; };
-		AD6E4F8A2B8A47C40000CD56 /* FirebaseAnalyticsSwift in Frameworks */ = {isa = PBXBuildFile; productRef = AD6E4F892B8A47C40000CD56 /* FirebaseAnalyticsSwift */; };
-		AD6E4F8C2B8A47C40000CD56 /* FirebaseAnalyticsWithoutAdIdSupport in Frameworks */ = {isa = PBXBuildFile; productRef = AD6E4F8B2B8A47C40000CD56 /* FirebaseAnalyticsWithoutAdIdSupport */; };
-		AD6E4F8E2B8A47C40000CD56 /* FirebaseAppCheck in Frameworks */ = {isa = PBXBuildFile; productRef = AD6E4F8D2B8A47C40000CD56 /* FirebaseAppCheck */; };
-		AD6E4F902B8A47C40000CD56 /* FirebaseAppDistribution-Beta in Frameworks */ = {isa = PBXBuildFile; productRef = AD6E4F8F2B8A47C40000CD56 /* FirebaseAppDistribution-Beta */; };
-		AD6E4F922B8A47C40000CD56 /* FirebaseAuth in Frameworks */ = {isa = PBXBuildFile; productRef = AD6E4F912B8A47C40000CD56 /* FirebaseAuth */; };
-		AD6E4F942B8A47C40000CD56 /* FirebaseAuthCombine-Community in Frameworks */ = {isa = PBXBuildFile; productRef = AD6E4F932B8A47C40000CD56 /* FirebaseAuthCombine-Community */; };
 		AD6E4F962B8A47C40000CD56 /* FirebaseCrashlytics in Frameworks */ = {isa = PBXBuildFile; productRef = AD6E4F952B8A47C40000CD56 /* FirebaseCrashlytics */; };
-		AD6E4F982B8A47C40000CD56 /* FirebaseDatabase in Frameworks */ = {isa = PBXBuildFile; productRef = AD6E4F972B8A47C40000CD56 /* FirebaseDatabase */; };
-		AD6E4F9A2B8A47C40000CD56 /* FirebaseDatabaseSwift in Frameworks */ = {isa = PBXBuildFile; productRef = AD6E4F992B8A47C40000CD56 /* FirebaseDatabaseSwift */; };
-		AD6E4F9C2B8A47C40000CD56 /* FirebaseDynamicLinks in Frameworks */ = {isa = PBXBuildFile; productRef = AD6E4F9B2B8A47C40000CD56 /* FirebaseDynamicLinks */; };
-		AD6E4F9E2B8A47C40000CD56 /* FirebaseFirestore in Frameworks */ = {isa = PBXBuildFile; productRef = AD6E4F9D2B8A47C40000CD56 /* FirebaseFirestore */; };
-		AD6E4FA02B8A47C40000CD56 /* FirebaseFirestoreCombine-Community in Frameworks */ = {isa = PBXBuildFile; productRef = AD6E4F9F2B8A47C40000CD56 /* FirebaseFirestoreCombine-Community */; };
-		AD6E4FA22B8A47C40000CD56 /* FirebaseFirestoreSwift in Frameworks */ = {isa = PBXBuildFile; productRef = AD6E4FA12B8A47C40000CD56 /* FirebaseFirestoreSwift */; };
-		AD6E4FA42B8A47C40000CD56 /* FirebaseFunctions in Frameworks */ = {isa = PBXBuildFile; productRef = AD6E4FA32B8A47C40000CD56 /* FirebaseFunctions */; };
-		AD6E4FA62B8A47C40000CD56 /* FirebaseFunctionsCombine-Community in Frameworks */ = {isa = PBXBuildFile; productRef = AD6E4FA52B8A47C40000CD56 /* FirebaseFunctionsCombine-Community */; };
-		AD6E4FA82B8A47C40000CD56 /* FirebaseInAppMessaging-Beta in Frameworks */ = {isa = PBXBuildFile; productRef = AD6E4FA72B8A47C40000CD56 /* FirebaseInAppMessaging-Beta */; };
-		AD6E4FAA2B8A47C40000CD56 /* FirebaseInAppMessagingSwift-Beta in Frameworks */ = {isa = PBXBuildFile; productRef = AD6E4FA92B8A47C40000CD56 /* FirebaseInAppMessagingSwift-Beta */; };
-		AD6E4FAC2B8A47C40000CD56 /* FirebaseInstallations in Frameworks */ = {isa = PBXBuildFile; productRef = AD6E4FAB2B8A47C40000CD56 /* FirebaseInstallations */; };
-		AD6E4FAE2B8A47C40000CD56 /* FirebaseMLModelDownloader in Frameworks */ = {isa = PBXBuildFile; productRef = AD6E4FAD2B8A47C40000CD56 /* FirebaseMLModelDownloader */; };
-		AD6E4FB02B8A47C40000CD56 /* FirebaseMessaging in Frameworks */ = {isa = PBXBuildFile; productRef = AD6E4FAF2B8A47C40000CD56 /* FirebaseMessaging */; };
-		AD6E4FB22B8A47C40000CD56 /* FirebasePerformance in Frameworks */ = {isa = PBXBuildFile; productRef = AD6E4FB12B8A47C40000CD56 /* FirebasePerformance */; };
-		AD6E4FB42B8A47C40000CD56 /* FirebaseRemoteConfig in Frameworks */ = {isa = PBXBuildFile; productRef = AD6E4FB32B8A47C40000CD56 /* FirebaseRemoteConfig */; };
-		AD6E4FB62B8A47C40000CD56 /* FirebaseRemoteConfigSwift in Frameworks */ = {isa = PBXBuildFile; productRef = AD6E4FB52B8A47C40000CD56 /* FirebaseRemoteConfigSwift */; };
-		AD6E4FB82B8A47C40000CD56 /* FirebaseStorage in Frameworks */ = {isa = PBXBuildFile; productRef = AD6E4FB72B8A47C40000CD56 /* FirebaseStorage */; };
-		AD6E4FBA2B8A47C40000CD56 /* FirebaseStorageCombine-Community in Frameworks */ = {isa = PBXBuildFile; productRef = AD6E4FB92B8A47C40000CD56 /* FirebaseStorageCombine-Community */; };
 		ADE3E5542B9ED888009C5D51 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = ADE3E5562B9ED888009C5D51 /* Localizable.strings */; };
 /* End PBXBuildFile section */
 
@@ -79,35 +54,10 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				AD6E4FAA2B8A47C40000CD56 /* FirebaseInAppMessagingSwift-Beta in Frameworks */,
-				AD6E4F9A2B8A47C40000CD56 /* FirebaseDatabaseSwift in Frameworks */,
-				AD6E4F982B8A47C40000CD56 /* FirebaseDatabase in Frameworks */,
-				AD6E4FAE2B8A47C40000CD56 /* FirebaseMLModelDownloader in Frameworks */,
-				AD6E4F8E2B8A47C40000CD56 /* FirebaseAppCheck in Frameworks */,
-				AD6E4FA62B8A47C40000CD56 /* FirebaseFunctionsCombine-Community in Frameworks */,
-				AD6E4FAC2B8A47C40000CD56 /* FirebaseInstallations in Frameworks */,
-				AD6E4FB02B8A47C40000CD56 /* FirebaseMessaging in Frameworks */,
-				AD6E4F922B8A47C40000CD56 /* FirebaseAuth in Frameworks */,
-				AD6E4FB42B8A47C40000CD56 /* FirebaseRemoteConfig in Frameworks */,
-				AD6E4F8A2B8A47C40000CD56 /* FirebaseAnalyticsSwift in Frameworks */,
-				AD6E4FB82B8A47C40000CD56 /* FirebaseStorage in Frameworks */,
-				AD6E4FB22B8A47C40000CD56 /* FirebasePerformance in Frameworks */,
-				AD6E4F9E2B8A47C40000CD56 /* FirebaseFirestore in Frameworks */,
 				AD6E4F652B84F33D0000CD56 /* GoogleMobileAds in Frameworks */,
-				AD6E4FA82B8A47C40000CD56 /* FirebaseInAppMessaging-Beta in Frameworks */,
-				AD6E4F882B8A47C40000CD56 /* FirebaseAnalyticsOnDeviceConversion in Frameworks */,
-				AD6E4FB62B8A47C40000CD56 /* FirebaseRemoteConfigSwift in Frameworks */,
-				AD6E4F942B8A47C40000CD56 /* FirebaseAuthCombine-Community in Frameworks */,
-				AD6E4FA42B8A47C40000CD56 /* FirebaseFunctions in Frameworks */,
-				AD6E4F8C2B8A47C40000CD56 /* FirebaseAnalyticsWithoutAdIdSupport in Frameworks */,
-				AD6E4FBA2B8A47C40000CD56 /* FirebaseStorageCombine-Community in Frameworks */,
-				AD6E4FA02B8A47C40000CD56 /* FirebaseFirestoreCombine-Community in Frameworks */,
 				AD6E4F862B8A47C40000CD56 /* FirebaseAnalytics in Frameworks */,
 				AD6E4F962B8A47C40000CD56 /* FirebaseCrashlytics in Frameworks */,
 				AD14F5952B55A31600B367F8 /* StoreKit.framework in Frameworks */,
-				AD6E4F902B8A47C40000CD56 /* FirebaseAppDistribution-Beta in Frameworks */,
-				AD6E4F9C2B8A47C40000CD56 /* FirebaseDynamicLinks in Frameworks */,
-				AD6E4FA22B8A47C40000CD56 /* FirebaseFirestoreSwift in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -205,6 +155,7 @@
 				7555FF77242A565900829871 /* Sources */,
 				7555FF79242A565900829871 /* Resources */,
 				AD14F5962B55A31600B367F8 /* Frameworks */,
+				3CB5EA71291A4294B3F56DAE /* Upload Crashlytics dSYMs */,
 			);
 			buildRules = (
 			);
@@ -214,32 +165,7 @@
 			packageProductDependencies = (
 				AD6E4F642B84F33D0000CD56 /* GoogleMobileAds */,
 				AD6E4F852B8A47C40000CD56 /* FirebaseAnalytics */,
-				AD6E4F872B8A47C40000CD56 /* FirebaseAnalyticsOnDeviceConversion */,
-				AD6E4F892B8A47C40000CD56 /* FirebaseAnalyticsSwift */,
-				AD6E4F8B2B8A47C40000CD56 /* FirebaseAnalyticsWithoutAdIdSupport */,
-				AD6E4F8D2B8A47C40000CD56 /* FirebaseAppCheck */,
-				AD6E4F8F2B8A47C40000CD56 /* FirebaseAppDistribution-Beta */,
-				AD6E4F912B8A47C40000CD56 /* FirebaseAuth */,
-				AD6E4F932B8A47C40000CD56 /* FirebaseAuthCombine-Community */,
 				AD6E4F952B8A47C40000CD56 /* FirebaseCrashlytics */,
-				AD6E4F972B8A47C40000CD56 /* FirebaseDatabase */,
-				AD6E4F992B8A47C40000CD56 /* FirebaseDatabaseSwift */,
-				AD6E4F9B2B8A47C40000CD56 /* FirebaseDynamicLinks */,
-				AD6E4F9D2B8A47C40000CD56 /* FirebaseFirestore */,
-				AD6E4F9F2B8A47C40000CD56 /* FirebaseFirestoreCombine-Community */,
-				AD6E4FA12B8A47C40000CD56 /* FirebaseFirestoreSwift */,
-				AD6E4FA32B8A47C40000CD56 /* FirebaseFunctions */,
-				AD6E4FA52B8A47C40000CD56 /* FirebaseFunctionsCombine-Community */,
-				AD6E4FA72B8A47C40000CD56 /* FirebaseInAppMessaging-Beta */,
-				AD6E4FA92B8A47C40000CD56 /* FirebaseInAppMessagingSwift-Beta */,
-				AD6E4FAB2B8A47C40000CD56 /* FirebaseInstallations */,
-				AD6E4FAD2B8A47C40000CD56 /* FirebaseMLModelDownloader */,
-				AD6E4FAF2B8A47C40000CD56 /* FirebaseMessaging */,
-				AD6E4FB12B8A47C40000CD56 /* FirebasePerformance */,
-				AD6E4FB32B8A47C40000CD56 /* FirebaseRemoteConfig */,
-				AD6E4FB52B8A47C40000CD56 /* FirebaseRemoteConfigSwift */,
-				AD6E4FB72B8A47C40000CD56 /* FirebaseStorage */,
-				AD6E4FB92B8A47C40000CD56 /* FirebaseStorageCombine-Community */,
 			);
 			productName = iosApp;
 			productReference = 7555FF7B242A565900829871 /* PixiView-KMP.app */;
@@ -318,6 +244,26 @@
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
 			shellScript = "if [ \"YES\" = \"$OVERRIDE_KOTLIN_BUILD_IDE_SUPPORTED\" ]; then\n  echo \"Skipping Gradle build task invocation due to OVERRIDE_KOTLIN_BUILD_IDE_SUPPORTED environment variable set to \\\"YES\\\"\"\n  exit 0\nfi\ncd \"$SRCROOT/..\"\n./gradlew :shared:embedAndSignAppleFrameworkForXcode\n";
+		};
+		3CB5EA71291A4294B3F56DAE /* Upload Crashlytics dSYMs */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+				"${DWARF_DSYM_FOLDER_PATH}/${DWARF_DSYM_FILE_NAME}",
+				"${DWARF_DSYM_FOLDER_PATH}/${DWARF_DSYM_FILE_NAME}/Contents/Resources/DWARF/${PRODUCT_NAME}",
+				"${DWARF_DSYM_FOLDER_PATH}/${DWARF_DSYM_FILE_NAME}/Contents/Info.plist",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/GoogleService-Info.plist",
+				"$(TARGET_BUILD_DIR)/$(EXECUTABLE_PATH)",
+			);
+			name = "Upload Crashlytics dSYMs";
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "\"${BUILD_DIR%/Build/*}/SourcePackages/checkouts/firebase-ios-sdk/Crashlytics/run\"\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 
@@ -643,135 +589,10 @@
 			package = AD6E4F842B8A47C40000CD56 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
 			productName = FirebaseAnalytics;
 		};
-		AD6E4F872B8A47C40000CD56 /* FirebaseAnalyticsOnDeviceConversion */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = AD6E4F842B8A47C40000CD56 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
-			productName = FirebaseAnalyticsOnDeviceConversion;
-		};
-		AD6E4F892B8A47C40000CD56 /* FirebaseAnalyticsSwift */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = AD6E4F842B8A47C40000CD56 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
-			productName = FirebaseAnalyticsSwift;
-		};
-		AD6E4F8B2B8A47C40000CD56 /* FirebaseAnalyticsWithoutAdIdSupport */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = AD6E4F842B8A47C40000CD56 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
-			productName = FirebaseAnalyticsWithoutAdIdSupport;
-		};
-		AD6E4F8D2B8A47C40000CD56 /* FirebaseAppCheck */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = AD6E4F842B8A47C40000CD56 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
-			productName = FirebaseAppCheck;
-		};
-		AD6E4F8F2B8A47C40000CD56 /* FirebaseAppDistribution-Beta */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = AD6E4F842B8A47C40000CD56 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
-			productName = "FirebaseAppDistribution-Beta";
-		};
-		AD6E4F912B8A47C40000CD56 /* FirebaseAuth */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = AD6E4F842B8A47C40000CD56 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
-			productName = FirebaseAuth;
-		};
-		AD6E4F932B8A47C40000CD56 /* FirebaseAuthCombine-Community */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = AD6E4F842B8A47C40000CD56 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
-			productName = "FirebaseAuthCombine-Community";
-		};
 		AD6E4F952B8A47C40000CD56 /* FirebaseCrashlytics */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = AD6E4F842B8A47C40000CD56 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
 			productName = FirebaseCrashlytics;
-		};
-		AD6E4F972B8A47C40000CD56 /* FirebaseDatabase */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = AD6E4F842B8A47C40000CD56 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
-			productName = FirebaseDatabase;
-		};
-		AD6E4F992B8A47C40000CD56 /* FirebaseDatabaseSwift */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = AD6E4F842B8A47C40000CD56 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
-			productName = FirebaseDatabaseSwift;
-		};
-		AD6E4F9B2B8A47C40000CD56 /* FirebaseDynamicLinks */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = AD6E4F842B8A47C40000CD56 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
-			productName = FirebaseDynamicLinks;
-		};
-		AD6E4F9D2B8A47C40000CD56 /* FirebaseFirestore */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = AD6E4F842B8A47C40000CD56 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
-			productName = FirebaseFirestore;
-		};
-		AD6E4F9F2B8A47C40000CD56 /* FirebaseFirestoreCombine-Community */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = AD6E4F842B8A47C40000CD56 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
-			productName = "FirebaseFirestoreCombine-Community";
-		};
-		AD6E4FA12B8A47C40000CD56 /* FirebaseFirestoreSwift */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = AD6E4F842B8A47C40000CD56 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
-			productName = FirebaseFirestoreSwift;
-		};
-		AD6E4FA32B8A47C40000CD56 /* FirebaseFunctions */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = AD6E4F842B8A47C40000CD56 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
-			productName = FirebaseFunctions;
-		};
-		AD6E4FA52B8A47C40000CD56 /* FirebaseFunctionsCombine-Community */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = AD6E4F842B8A47C40000CD56 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
-			productName = "FirebaseFunctionsCombine-Community";
-		};
-		AD6E4FA72B8A47C40000CD56 /* FirebaseInAppMessaging-Beta */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = AD6E4F842B8A47C40000CD56 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
-			productName = "FirebaseInAppMessaging-Beta";
-		};
-		AD6E4FA92B8A47C40000CD56 /* FirebaseInAppMessagingSwift-Beta */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = AD6E4F842B8A47C40000CD56 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
-			productName = "FirebaseInAppMessagingSwift-Beta";
-		};
-		AD6E4FAB2B8A47C40000CD56 /* FirebaseInstallations */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = AD6E4F842B8A47C40000CD56 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
-			productName = FirebaseInstallations;
-		};
-		AD6E4FAD2B8A47C40000CD56 /* FirebaseMLModelDownloader */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = AD6E4F842B8A47C40000CD56 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
-			productName = FirebaseMLModelDownloader;
-		};
-		AD6E4FAF2B8A47C40000CD56 /* FirebaseMessaging */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = AD6E4F842B8A47C40000CD56 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
-			productName = FirebaseMessaging;
-		};
-		AD6E4FB12B8A47C40000CD56 /* FirebasePerformance */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = AD6E4F842B8A47C40000CD56 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
-			productName = FirebasePerformance;
-		};
-		AD6E4FB32B8A47C40000CD56 /* FirebaseRemoteConfig */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = AD6E4F842B8A47C40000CD56 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
-			productName = FirebaseRemoteConfig;
-		};
-		AD6E4FB52B8A47C40000CD56 /* FirebaseRemoteConfigSwift */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = AD6E4F842B8A47C40000CD56 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
-			productName = FirebaseRemoteConfigSwift;
-		};
-		AD6E4FB72B8A47C40000CD56 /* FirebaseStorage */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = AD6E4F842B8A47C40000CD56 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
-			productName = FirebaseStorage;
-		};
-		AD6E4FB92B8A47C40000CD56 /* FirebaseStorageCombine-Community */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = AD6E4F842B8A47C40000CD56 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
-			productName = "FirebaseStorageCombine-Community";
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

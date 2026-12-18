@@ -173,6 +173,11 @@ KMP の `expect` / `actual` に関するコンパイラ解析診断が出る場�
 ログイベントとパラメータの一覧は、カテゴリごとに `scripts/daifuku/log_definitions/` の Markdown に書く。送らなくなった定義は、生成の対象外の `scripts/daifuku/log_definitions/obsoleted/` に移す。
 各イベントは `<カテゴリ>_<イベント>` の名前で Firebase Analytics に送る（例: `billing_paywall_shown`）。
 
+## iOS のビルドと計測
+
+Xcode の Debug・Release ビルドでは、クラッシュ時のスタックトレースを解読できるように、Crashlytics のスクリプトが dSYM をバックグラウンドでアップロードします。
+アプリは起動時に Firebase と AdMob を初期化します。Debug でも Firebase Analytics と Crashlytics の自動収集は有効です。
+
 ## Contribute
 
 このアプリは Gradle の Convention Plugins を用いてビルドのロジックを共通化しており、`build-logic` というモジュールに全てのロジックが記述されています。このアプローチに関しては、[nowinandroid](https://github.com/matsumo0922/nowinandroid/tree/main/build-logic) をご覧ください。

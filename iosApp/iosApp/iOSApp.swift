@@ -34,9 +34,12 @@ struct iOSApp: App {
 
 class PixiViewDelegate: NSObject, UIApplicationDelegate, ObservableObject {
     
-    func application(application: UIApplication, launchOptions: [UIApplication.LaunchOptionsKey : Any]? = nil) -> Bool {
-        GADMobileAds.sharedInstance().start(completionHandler: nil)
+    func application(
+        _ application: UIApplication,
+        didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
+    ) -> Bool {
         FirebaseApp.configure()
+        GADMobileAds.sharedInstance().start(completionHandler: nil)
         
         return true
     }
