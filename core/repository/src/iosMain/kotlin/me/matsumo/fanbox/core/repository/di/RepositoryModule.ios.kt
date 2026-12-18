@@ -1,8 +1,9 @@
 package me.matsumo.fanbox.core.repository.di
 
 import me.matsumo.fanbox.core.repository.DownloadPostsRepository
-import me.matsumo.fanbox.core.repository.DownloadPostsRepositoryImpl
 import me.matsumo.fanbox.core.repository.GuestCacheFactory
+import me.matsumo.fanbox.core.repository.IosDownloadStorage
+import me.matsumo.fanbox.core.repository.createDownloadRepository
 import me.matsumo.fanbox.core.repository.createGuestCache
 import me.matsumo.fanbox.core.repository.pop.KeychainPopKeyStore
 import me.matsumo.fankt.fanbox.pop.FanboxPopKeyStore
@@ -11,10 +12,12 @@ import org.koin.dsl.module
 
 actual val repositorySubModule: Module = module {
     single<DownloadPostsRepository> {
-        DownloadPostsRepositoryImpl(
-            fanboxRepository = get(),
+        createDownloadRepository(
+            storage = IosDownloadStorage(),
             userDataStore = get(),
+            fanboxRepository = get(),
             scope = get(),
+            parallelism = 2,
         )
     }
 
