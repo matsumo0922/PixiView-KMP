@@ -13,7 +13,7 @@
 外部リンクを開いたときのログ
 
 - url: !string 2000
-  - 開いたURL
+  - 外部リンクの URL（クエリとフラグメントを除く）
 - referer: !string 2000
   - 遷移元の画面
 - is_success: !boolean

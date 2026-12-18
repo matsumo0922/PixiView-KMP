@@ -12,6 +12,8 @@ import io.github.aakira.napier.Napier
 import kotlinx.cinterop.ExperimentalForeignApi
 import me.matsumo.fanbox.core.common.util.CrashReporter
 import me.matsumo.fanbox.core.common.util.registerCrashReporter
+import me.matsumo.fanbox.core.logs.logger.AnalyticsReporter
+import me.matsumo.fanbox.core.logs.logger.registerAnalyticsReporter
 import me.matsumo.fanbox.di.applyModules
 import okio.Path.Companion.toPath
 import org.koin.core.context.startKoin
@@ -23,6 +25,10 @@ import kotlin.experimental.ExperimentalNativeApi
 
 fun initCrashReporter(reporter: CrashReporter) {
     registerCrashReporter(reporter)
+}
+
+fun initAnalyticsReporter(reporter: AnalyticsReporter) {
+    registerAnalyticsReporter(reporter)
 }
 
 fun initKoin() {

@@ -165,7 +165,7 @@ the next time the app starts. Each target has its own cache, so a bundle cached 
 in place of the other. A faulty bundle is fixed by publishing a corrected one or by rolling
 the delivery target back to the previous one.
 
-The Android app reports bundle loads and versions to Firebase Analytics. Both Android and iOS
+Both Android and iOS report bundle loads and versions to Firebase Analytics. Both platforms
 report bundle load and response handling failures to Firebase Crashlytics. These reports
 carry neither response contents nor credentials. The Information section of the settings screen
 shows which bundle is handling FANBOX: the commit it was built from, followed by `(cache)` when it was
@@ -216,6 +216,9 @@ The log-event template in `scripts/daifuku/templates/LogCategory.kt.erb` is main
 After generation, check formatting with `./gradlew :core:logs:detekt --auto-correct`.
 Log events and their parameters are listed in `scripts/daifuku/log_definitions/`, one Markdown file per category. Definitions that are no longer sent are kept in `scripts/daifuku/log_definitions/obsoleted/`, which the generator does not read.
 Each event is sent to Firebase Analytics as `<category>_<event>`, for example `billing_paywall_shown`.
+Both platforms strip the query and fragment from the URL in `navigation_open_url` and open the original URL. On iOS the result reflects the system callback.
+The iOS device field contains the model family, such as iPhone. The machine identifier stays in `device_abis`. The user-assigned device name is excluded.
+Firebase Analytics accepts up to 25 parameters per event. `pop_attempted` uses all 25, including the common fields.
 
 ## iOS builds and telemetry
 

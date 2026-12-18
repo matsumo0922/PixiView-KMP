@@ -19,6 +19,10 @@ kotlin {
             implementation(project(":core:model"))
         }
 
+        commonTest.dependencies {
+            implementation(kotlin("test"))
+        }
+
         getByName("androidHostTest").dependencies {
             implementation(kotlin("test-junit"))
         }

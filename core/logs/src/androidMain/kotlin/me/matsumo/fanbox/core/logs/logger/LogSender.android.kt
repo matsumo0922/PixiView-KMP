@@ -6,13 +6,10 @@ import com.google.firebase.Firebase
 import com.google.firebase.analytics.FirebaseAnalytics
 import com.google.firebase.analytics.ParametersBuilder
 import com.google.firebase.analytics.logEvent
+import com.google.firebase.crashlytics.KeyValueBuilder
 import com.google.firebase.crashlytics.crashlytics
 import com.google.firebase.crashlytics.setCustomKeys
-import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.doubleOrNull
-import kotlinx.serialization.json.jsonPrimitive
-import kotlinx.serialization.json.longOrNull
 import me.matsumo.fanbox.core.model.Setting
 
 // 通信権限は host の AndroidManifest.xml で宣言し、この SDK 呼び出しに適用する。
@@ -23,42 +20,43 @@ class LogSenderImpl(context: Context) : LogSender {
 
     override fun init(setting: Setting) {
         Firebase.crashlytics.setCustomKeys {
-            key("pixiViewId", setting.pixiViewId)
-            key("isUseAppLock", setting.isUseAppLock)
-            key("isUseDynamicColor", setting.isUseDynamicColor)
-            key("isUseGridMode", setting.isUseGridMode)
-            key("isUseInfinityPostDetail", setting.isUseInfinityPostDetail)
-            key("isDefaultFollowTabInHome", setting.isDefaultFollowTabInHome)
-            key("isHideAdultContents", setting.isHideAdultContents)
-            key("isOverrideAdultContents", setting.isOverrideAdultContents)
-            key("isHideRestricted", setting.isHideRestricted)
-            key("isTestUser", setting.isTestUser)
-            key("isPlusMode", setting.isPlusMode)
-            key("isDeveloperMode", setting.isDeveloperMode)
-        }
-    }
-
-    override fun sendLog(log: JsonObject) {
-        val eventName = listOf(
-            log["event_category"]?.jsonPrimitive?.content,
-            log["event_name"]?.jsonPrimitive?.content,
-        ).joinToString("_")
-
-        analytics.logEvent(eventName) {
-            for ((key, value) in log) {
-                param(key, value)
+            for ((name, value) in setting.crashReportKeys()) {
+                addKey(name, value)
             }
         }
     }
 
-    private fun ParametersBuilder.param(key: String, value: JsonElement) {
-        val longValue = value.jsonPrimitive.longOrNull
-        val doubleValue = value.jsonPrimitive.doubleOrNull
+    override fun sendLog(log: JsonObject) {
+        val event = log.toAnalyticsEvent()
 
-        when {
-            longValue != null -> param(key, longValue)
-            doubleValue != null -> param(key, doubleValue)
-            else -> param(key, value.jsonPrimitive.content)
+        analytics.logEvent(event.name) {
+            for ((name, value) in event.parameters) {
+                addParameter(name, value)
+            }
+        }
+    }
+
+    private fun KeyValueBuilder.addKey(name: String, value: Any) {
+        when (value) {
+            is Boolean -> key(name, value)
+
+            is String -> key(
+                key = name,
+                value = value,
+            )
+        }
+    }
+
+    private fun ParametersBuilder.addParameter(name: String, value: Any) {
+        when (value) {
+            is Long -> param(name, value)
+
+            is Double -> param(name, value)
+
+            is String -> param(
+                key = name,
+                value = value,
+            )
         }
     }
 }

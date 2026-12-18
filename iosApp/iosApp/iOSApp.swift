@@ -40,6 +40,7 @@ class PixiViewDelegate: NSObject, UIApplicationDelegate, ObservableObject {
     ) -> Bool {
         FirebaseApp.configure()
         InitHelperKt.doInitCrashReporter(reporter: FirebaseCrashReporter())
+        InitHelperKt.doInitAnalyticsReporter(reporter: FirebaseAnalyticsReporter())
         GADMobileAds.sharedInstance().start(completionHandler: nil)
         
         return true

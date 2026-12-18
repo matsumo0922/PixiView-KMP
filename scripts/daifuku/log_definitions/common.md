@@ -21,8 +21,8 @@
 - platform_version: !string 32
   - プラットフォームバージョン (12(32))
 - device: !string 32
-  - デバイス名 (SOV36, iPhone 12 Pro)
+  - 端末のモデル（Android はメーカー名を併記、iOS は iPhone などの機種種別）
 - device_abis: !string 32
-  - デバイスの ABI (arm64-v8a, x86)
+  - Android は ABI、iOS は uname の machine（例 iPhone15,2）
 - time_zone: !string 64
   - タイムゾーン(Asia/Tokyoなど)

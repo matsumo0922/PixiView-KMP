@@ -25,9 +25,9 @@ data class CommonPayload(
     val platform: String,
     // プラットフォームバージョン (12(32))
     val platformVersion: String,
-    // デバイス名 (SOV36, iPhone 12 Pro)
+    // 端末のモデル（Android はメーカー名を併記、iOS は iPhone などの機種種別）
     val device: String,
-    // デバイスの ABI (arm64-v8a, x86)
+    // Android は ABI、iOS は uname の machine（例 iPhone15,2）
     val deviceAbis: String,
     // タイムゾーン(Asia/Tokyoなど)
     val timeZone: String,
