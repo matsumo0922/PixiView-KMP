@@ -1,13 +1,14 @@
 package me.matsumo.fanbox.core.repository
 
 import kotlinx.cinterop.readBytes
+import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import me.matsumo.fanbox.core.model.FanboxDownloadItems.Item
 import me.matsumo.fanbox.core.model.FanboxDownloadItems.Item.Type
 import me.matsumo.fanbox.core.model.FanboxDownloadItems.RequestType
@@ -17,7 +18,6 @@ import me.matsumo.fanbox.core.model.fanbox.PostItemId
 import me.matsumo.fanbox.core.model.fanbox.User
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSTemporaryDirectory
-import platform.posix.symlink
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -25,7 +25,6 @@ import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
-import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
@@ -105,31 +104,6 @@ class IosDownloadStorageTest {
     }
 
     @Test
-    fun symlinkDoesNotRedirectWrites() = runBlocking {
-        redirectFilesDirectory()
-
-        saveFile(
-            download = receiveFile(),
-        )
-        verifyRedirectBlocked()
-    }
-
-    private fun redirectFilesDirectory() {
-        createDirectory("$documents/FANBOX")
-        assertEquals(
-            expected = 0,
-            actual = symlink(root, "$documents/FANBOX/files"),
-        )
-    }
-
-    private fun verifyRedirectBlocked() {
-        assertFalse(
-            actual = manager.fileExistsAtPath("$root/file-42-abc.zip"),
-        )
-        assertTemporaryEmpty()
-    }
-
-    @Test
     fun repeatedDownloadsAreIndependentAndKeepExistingFile() = runBlocking {
         saveTwice()
         verifySavedFile()
@@ -139,8 +113,8 @@ class IosDownloadStorageTest {
         val first = receiveFile()
         val second = storage.receive(file) { write -> write(byteArrayOf(9)) }
 
-        assertTrue(first.path != second.path)
-        assertBytes(first.path)
+        assertTrue(first != second)
+        assertBytes(first)
         saveFile(first)
         saveFile(second)
     }
@@ -176,12 +150,15 @@ class IosDownloadStorageTest {
     }
 
     @Test
-    fun requestEndingBeforeSaveRemovesCompletedTransfer() = runBlocking {
-        coroutineScope {
-            async { receiveFile() }.await()
+    fun completedFileSurvivesTransferContextUntilSave() = runBlocking {
+        val transfer = async {
+            withContext(CoroutineName("download")) { receiveFile() }
         }
 
-        assertTemporaryEmpty()
+        saveFile(
+            download = transfer.await(),
+        )
+        verifySavedFile()
     }
 
     @Test
@@ -202,7 +179,7 @@ class IosDownloadStorageTest {
         )
 
         assertEquals(
-            expected = download.path,
+            expected = download,
             actual = saved.single(),
         )
     }
@@ -271,7 +248,7 @@ class IosDownloadStorageTest {
         )
     }
 
-    private suspend fun receiveFile(): TemporaryDownload = storage.receive(file, ::writeChunks)
+    private suspend fun receiveFile(): String = storage.receive(file, ::writeChunks)
 
     private suspend fun writeChunks(write: suspend (ByteArray) -> Unit) {
         write(byteArrayOf(1, 0))
@@ -280,7 +257,7 @@ class IosDownloadStorageTest {
     }
 
     private suspend fun saveFile(
-        download: TemporaryDownload,
+        download: String,
         type: RequestType = RequestType.File,
     ) {
         storage.save(

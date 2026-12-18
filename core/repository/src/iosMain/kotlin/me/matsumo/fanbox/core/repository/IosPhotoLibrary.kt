@@ -19,7 +19,7 @@ internal suspend fun savePhotoResource(path: String) {
             continuation.resume(it)
         }
     }
-    check(status == PHAuthorizationStatusAuthorized) { "Photo library add access denied: $status" }
+    if (status != PHAuthorizationStatusAuthorized) error("Photo library add access denied: $status")
 
     val url = NSURL.fileURLWithPath(path)
 
@@ -36,7 +36,7 @@ internal suspend fun savePhotoResource(path: String) {
     }
 
     currentCoroutineContext().ensureActive()
-    check(result == null) { "Photo library save failed: $result" }
+    if (result != null) error("Photo library save failed: $result")
 }
 
 private fun addPhoto(url: NSURL) {

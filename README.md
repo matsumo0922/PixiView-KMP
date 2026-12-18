@@ -70,7 +70,6 @@ There was only a web version of FANBOX, which was a bit inconvenient for viewing
   - Display messages.
 - Download
   - Download in image/file/GIF format.
-    - On iOS, images go to Photos and attachments go to the app’s `Documents/FANBOX` directory. Individual attachments go in `files`. Attachments from a whole post go in a folder named after the creator. Existing files are never overwritten.
   - Download all images included in a post.
   - Download fan cards.
   - Bulk download function for individual creators.
