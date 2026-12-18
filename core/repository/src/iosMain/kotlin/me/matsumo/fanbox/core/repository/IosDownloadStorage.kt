@@ -1,95 +1,62 @@
 package me.matsumo.fanbox.core.repository
 
-import kotlinx.cinterop.BetaInteropApi
-import kotlinx.cinterop.ExperimentalForeignApi
-import kotlinx.cinterop.allocArrayOf
-import kotlinx.cinterop.memScoped
+import io.github.aakira.napier.Napier
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import me.matsumo.fanbox.core.model.FanboxDownloadItems.Item
 import me.matsumo.fanbox.core.model.FanboxDownloadItems.Item.Type
 import me.matsumo.fanbox.core.model.FanboxDownloadItems.RequestType
-import platform.Foundation.NSData
-import platform.Foundation.NSFileHandle
-import platform.Foundation.NSFileManager
 import platform.Foundation.NSHomeDirectory
-import platform.Foundation.closeFile
-import platform.Foundation.create
-import platform.Foundation.fileHandleForWritingAtPath
-import platform.Foundation.writeData
-import platform.UIKit.UIImage
-import platform.UIKit.UIImageWriteToSavedPhotosAlbum
+import platform.Foundation.NSTemporaryDirectory
+import kotlin.coroutines.cancellation.CancellationException
+import kotlin.uuid.Uuid
 
-/** 受信したチャンクをメモリで結合し、写真ライブラリまたは Documents に保存する。 */
-@OptIn(ExperimentalForeignApi::class)
-internal class IosDownloadStorage : DownloadStorage<ByteArray> {
+/**
+ * 受信データを一時ファイルへ逐次書き込み、画像は写真ライブラリに保存する。
+ * 添付ファイルは Documents/FANBOX 配下の files または投稿者名のフォルダに移動し、同名のファイルは上書きしない。
+ */
+internal class IosDownloadStorage(
+    private val documents: String = NSHomeDirectory() + "/Documents",
+    private val temporaryDirectory: String = NSTemporaryDirectory(),
+    private val savePhoto: suspend (String) -> Unit = ::savePhotoResource,
+) : DownloadStorage<String> {
     override suspend fun getSaveDirectory(requestType: RequestType): String = "Unknown"
 
-    override suspend fun receive(item: Item, transfer: ChunkTransfer): ByteArray {
-        val buffer = mutableListOf<ByteArray>()
-
-        transfer { chunk -> buffer += chunk }
-
-        val bytes = ByteArray(
-            size = buffer.sumOf { it.size },
+    override suspend fun receive(item: Item, transfer: ChunkTransfer): String {
+        val name = item.downloadFileName(
+            baseName = Uuid.random().toHexString(),
         )
-        var offset = 0
+        val path = "${temporaryDirectory.trimEnd('/')}/$name"
 
-        for (chunk in buffer) {
-            chunk.copyInto(bytes, offset)
-            offset += chunk.size
-        }
+        writeDownload(path, transfer)
 
-        return bytes
+        return path
     }
 
     override suspend fun save(
         item: Item,
         requestType: RequestType,
-        data: ByteArray,
+        data: String,
     ) {
-        runCatching {
-            saveItem(
-                item = item,
-                requestType = requestType,
-                bytes = data,
-            )
-        }
-    }
+        try {
+            currentCoroutineContext().ensureActive()
 
-    @OptIn(BetaInteropApi::class)
-    private fun saveItem(
-        item: Item,
-        requestType: RequestType,
-        bytes: ByteArray,
-    ) {
-        when (item.type) {
-            Type.Image -> {
-                val nsData = memScoped { NSData.create(bytes = allocArrayOf(bytes), length = bytes.size.toULong()) }
-                val uiImage = UIImage.imageWithData(nsData)!!
+            when (item.type) {
+                Type.Image -> savePhoto(data)
 
-                UIImageWriteToSavedPhotosAlbum(uiImage, null, null, null)
+                Type.File -> moveDownload(
+                    path = data,
+                    documents = documents,
+                    directory = requestType.directoryName(),
+                    fileName = item.downloadFileName(item.name),
+                )
             }
-
-            Type.File -> {
-                val path = NSHomeDirectory() + "/Documents/FANBOX/${getParentDirName(requestType)}"
-                val nsData = memScoped { NSData.create(bytes = allocArrayOf(bytes), length = bytes.size.toULong()) }
-                val fileManager = NSFileManager.defaultManager
-
-                if (!fileManager.fileExistsAtPath(path)) {
-                    fileManager.createDirectoryAtPath(path, true, null, null)
-                }
-
-                NSFileHandle.fileHandleForWritingAtPath(path + item.name)!!.apply {
-                    writeData(nsData)
-                    closeFile()
-                }
-            }
+        } catch (exception: CancellationException) {
+            throw exception
+        } catch (exception: Exception) {
+            Napier.e(exception) { "Failed to save download: ${item.name}" }
+        } finally {
+            removeDownload(data)
         }
-    }
-
-    private fun getParentDirName(requestType: RequestType?): String = when (requestType) {
-        is RequestType.Image -> "images"
-        is RequestType.File -> "files"
-        is RequestType.WholePost -> requestType.post?.user?.name ?: "UnknownUser"
-        else -> "FANBOX"
     }
 }
