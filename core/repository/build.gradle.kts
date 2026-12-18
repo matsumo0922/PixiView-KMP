@@ -41,6 +41,10 @@ kotlin {
             api(libs.ktor.darwin)
         }
 
+        iosTest.dependencies {
+            implementation(kotlin("test"))
+        }
+
         val androidHostTest by getting {
             dependencies {
                 implementation(kotlin("test-junit"))
