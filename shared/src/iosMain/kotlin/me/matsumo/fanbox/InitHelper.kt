@@ -10,6 +10,8 @@ import coil3.request.crossfade
 import io.github.aakira.napier.DebugAntilog
 import io.github.aakira.napier.Napier
 import kotlinx.cinterop.ExperimentalForeignApi
+import me.matsumo.fanbox.core.common.util.CrashReporter
+import me.matsumo.fanbox.core.common.util.registerCrashReporter
 import me.matsumo.fanbox.di.applyModules
 import okio.Path.Companion.toPath
 import org.koin.core.context.startKoin
@@ -18,6 +20,10 @@ import platform.Foundation.NSFileManager
 import platform.Foundation.NSSearchPathForDirectoriesInDomains
 import platform.Foundation.NSUserDomainMask
 import kotlin.experimental.ExperimentalNativeApi
+
+fun initCrashReporter(reporter: CrashReporter) {
+    registerCrashReporter(reporter)
+}
 
 fun initKoin() {
     startKoin {

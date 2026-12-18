@@ -39,6 +39,7 @@ class PixiViewDelegate: NSObject, UIApplicationDelegate, ObservableObject {
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
         FirebaseApp.configure()
+        InitHelperKt.doInitCrashReporter(reporter: FirebaseCrashReporter())
         GADMobileAds.sharedInstance().start(completionHandler: nil)
         
         return true

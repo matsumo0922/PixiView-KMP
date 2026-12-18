@@ -177,6 +177,7 @@ KMP の `expect` / `actual` に関するコンパイラ解析診断が出る場�
 
 Xcode の Debug・Release ビルドでは、クラッシュ時のスタックトレースを解読できるように、Crashlytics のスクリプトが dSYM をバックグラウンドでアップロードします。
 アプリは起動時に Firebase と AdMob を初期化します。Debug でも Firebase Analytics と Crashlytics の自動収集は有効です。
+iOS では Kotlin の non-fatal の記録に、渡された例外のクラス名とスタックのアドレスを使用します。例外メッセージは既知の診断に対応する定型文だけを送信します。custom key の値はそのまま送信するため、呼び出し側で機密情報を除外してください。
 
 ## Contribute
 
