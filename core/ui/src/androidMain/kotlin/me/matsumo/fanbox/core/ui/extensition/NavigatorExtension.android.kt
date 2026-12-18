@@ -9,7 +9,6 @@ import android.widget.Toast
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.core.net.toUri
 import io.github.aakira.napier.Napier
-import me.matsumo.fanbox.core.logs.category.NavigationLog
 import me.matsumo.fanbox.core.logs.logger.send
 
 class NavigatorExtensionImpl(private val context: Context) : NavigatorExtension {
@@ -37,9 +36,9 @@ class NavigatorExtensionImpl(private val context: Context) : NavigatorExtension 
             Napier.e(it) { "Failed to open the web page" }
             Toast.makeText(context, "Failed to open the web page", Toast.LENGTH_SHORT).show()
         }.also {
-            NavigationLog.openUrl(
+            openUrlLog(
                 url = url,
-                referer = referrer,
+                referrer = referrer,
                 isSuccess = it.isSuccess,
             ).send()
         }
