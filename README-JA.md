@@ -176,6 +176,8 @@ KMP の `expect` / `actual` に関するコンパイラ解析診断が出る場�
 iOS の `device` は iPhone などの機種種別で、利用者が設定した端末名は含めない。機種識別子は `device_abis` に記録する。
 Firebase Analytics のパラメータ上限は 1 イベントあたり 25 個で、`pop_attempted` は共通項目を含めて 25 個を使用する。
 
+両 OS で `application_open` は画面のライフサイクルが STARTED 以上でログ設定が完了した時点に送信する。`application_close` は open を送信した場合だけ、停止または画面の破棄時に送信する。`stay_time` は open からの経過秒数で、1 秒未満の端数は切り捨てる。
+
 ## iOS のビルドと計測
 
 Xcode の Debug・Release ビルドでは、クラッシュ時のスタックトレースを解読できるように、Crashlytics のスクリプトが dSYM をバックグラウンドでアップロードします。

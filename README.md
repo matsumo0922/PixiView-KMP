@@ -220,6 +220,8 @@ Both platforms strip the query and fragment from the URL in `navigation_open_url
 The iOS device field contains the model family, such as iPhone. The machine identifier stays in `device_abis`. The user-assigned device name is excluded.
 Firebase Analytics accepts up to 25 parameters per event. `pop_attempted` uses all 25, including the common fields.
 
+On both platforms, `application_open` is sent once the root screen is at least STARTED and logging is configured. If an open was sent, stopping or disposing the screen sends `application_close` with `stay_time` in whole seconds since the open.
+
 ## iOS builds and telemetry
 
 For both Debug and Release builds in Xcode, the Crashlytics script uploads dSYMs in the background to symbolicate crash reports.
