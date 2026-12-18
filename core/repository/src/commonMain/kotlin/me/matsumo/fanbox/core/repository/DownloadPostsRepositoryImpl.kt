@@ -1,0 +1,256 @@
+package me.matsumo.fanbox.core.repository
+
+import io.github.aakira.napier.Napier
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.getAndUpdate
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import me.matsumo.fanbox.core.common.util.recordException
+import me.matsumo.fanbox.core.common.util.suspendRunCatching
+import me.matsumo.fanbox.core.datastore.SettingDataStore
+import me.matsumo.fanbox.core.logs.category.PostsLog
+import me.matsumo.fanbox.core.logs.logger.send
+import me.matsumo.fanbox.core.model.DownloadFileType
+import me.matsumo.fanbox.core.model.DownloadState
+import me.matsumo.fanbox.core.model.FanboxDownloadItems
+import me.matsumo.fanbox.core.model.FanboxDownloadItems.Item
+import me.matsumo.fanbox.core.model.FanboxDownloadItems.Item.Type
+import me.matsumo.fanbox.core.model.FanboxDownloadItems.RequestType
+import me.matsumo.fanbox.core.model.fanbox.Post
+import me.matsumo.fanbox.core.model.fanbox.PostDetail
+import me.matsumo.fanbox.core.model.fanbox.PostDetail.FileItem
+import me.matsumo.fanbox.core.model.fanbox.PostDetail.ImageItem
+import me.matsumo.fanbox.core.model.fanbox.PostId
+import kotlin.coroutines.cancellation.CancellationException
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.uuid.Uuid
+
+internal fun <T : Any> createDownloadRepository(
+    storage: DownloadStorage<T>,
+    userDataStore: SettingDataStore,
+    fanboxRepository: FanboxRepository,
+    scope: CoroutineScope,
+    parallelism: Int?,
+): DownloadPostsRepository = DownloadPostsRepositoryImpl(
+    storage = storage,
+    getPostDetail = fanboxRepository::getPostDetail,
+    download = fanboxRepository::download,
+    fileType = { userDataStore.setting.first().downloadFileType },
+    scope = scope,
+    parallelism = parallelism,
+)
+
+/** 投稿単位で待機列を処理する。[parallelism] が null の場合は投稿内の並列数を制限しない。 */
+internal class DownloadPostsRepositoryImpl<T : Any>(
+    private val storage: DownloadStorage<T>,
+    private val getPostDetail: suspend (PostId) -> PostDetail,
+    private val download: suspend (String, (Float) -> Unit, suspend (ByteArray) -> Unit) -> Unit,
+    private val fileType: suspend () -> DownloadFileType,
+    private val scope: CoroutineScope,
+    parallelism: Int?,
+    private val reportFailure: (Throwable) -> Unit = ::recordException,
+    private val logTransfer: (Item, Boolean) -> Unit = ::sendDownloadLog,
+) : DownloadPostsRepository {
+    private val semaphore = parallelism?.let { Semaphore(it) }
+    private val pending = MutableStateFlow(emptyList<FanboxDownloadItems>())
+    private val state = MutableStateFlow<DownloadState>(DownloadState.None)
+
+    override val reservingPosts = pending.asStateFlow()
+    override val downloadState = state.asStateFlow()
+
+    init {
+        scope.launch {
+            while (isActive) {
+                delay(500.milliseconds)
+                processNext()
+            }
+        }
+    }
+
+    private suspend fun processNext() {
+        val request = pending.getAndUpdate { it.drop(1) }.firstOrNull()
+
+        if (request == null) {
+            state.value = DownloadState.None
+            return
+        }
+
+        try {
+            coroutineScope { process(request) }
+        } catch (exception: CancellationException) {
+            throw exception
+        } catch (exception: Throwable) {
+            reportFailure(exception)
+            Napier.i { "Failed to process download request: ${exception.stackTraceToString().take(1000)}" }
+        }
+    }
+
+    private suspend fun CoroutineScope.process(request: FanboxDownloadItems) {
+        val items = resolveItems(request)
+        val progress = List(items.size) { MutableStateFlow(0f) }
+        val transfers = items.mapIndexed { index, item ->
+            async {
+                transfer(item) { value ->
+                    progress[index].value = value
+                    updateProgress(request, progress)
+                }
+            }
+        }
+
+        for ((item, data) in transfers.awaitAll().filterNotNull()) {
+            storage.save(
+                item = item,
+                requestType = request.requestType,
+                data = data,
+            )
+        }
+    }
+
+    private suspend fun resolveItems(request: FanboxDownloadItems): List<Item> {
+        val type = request.requestType
+        if (type !is RequestType.WholePost) return request.items
+
+        val body = getPostDetail(request.postId).body
+        val images = body.imageItems.mapIndexed(::imageItem)
+
+        return if (type.isIgnoreFiles) images else images + body.fileItems.map(::fileItem)
+    }
+
+    private fun updateProgress(request: FanboxDownloadItems, progress: List<MutableStateFlow<Float>>) {
+        state.value = DownloadState.Downloading(
+            items = request,
+            progress = progress.sumOf { it.value.toDouble() }.toFloat() / progress.size,
+        )
+    }
+
+    private suspend fun transfer(item: Item, onProgress: (Float) -> Unit): Pair<Item, T>? {
+        val limit = semaphore ?: return downloadItem(item, onProgress)
+
+        return limit.withPermit { downloadItem(item, onProgress) }
+    }
+
+    private suspend fun downloadItem(item: Item, onProgress: (Float) -> Unit): Pair<Item, T>? {
+        val result = suspendRunCatching {
+            val url = item.downloadUrl(
+                fileType = fileType(),
+            )
+            val data = storage.receive(item) { write -> download(url, onProgress, write) }
+
+            data.also { onProgress(1f) }
+        }
+
+        result.onFailure { Napier.e(it) { "Failed to download item: ${item.name}" } }
+        logTransfer(item, result.isSuccess)
+
+        return result.getOrNull()?.let { item to it }
+    }
+
+    override fun cancelDownload(key: String) {
+        pending.update { posts -> posts.filter { it.key != key } }
+    }
+
+    override fun requestDownloadPost(post: Post, isIgnoreFiles: Boolean) {
+        scope.launch {
+            enqueue(
+                postId = post.id,
+                title = post.title,
+                items = emptyList(),
+                type = RequestType.WholePost(post, isIgnoreFiles),
+            )
+        }
+    }
+
+    override fun requestDownloadImages(
+        postId: PostId,
+        title: String,
+        images: List<ImageItem>,
+    ) {
+        enqueue(
+            postId = postId,
+            title = title,
+            items = images.mapIndexed(::imageItem),
+            type = RequestType.Image,
+        )
+    }
+
+    override fun requestDownloadFiles(
+        postId: PostId,
+        title: String,
+        files: List<FileItem>,
+    ) {
+        enqueue(
+            postId = postId,
+            title = title,
+            items = files.map(::fileItem),
+            type = RequestType.File,
+        )
+    }
+
+    private fun enqueue(
+        postId: PostId,
+        title: String,
+        items: List<Item>,
+        type: RequestType,
+    ) {
+        val request = FanboxDownloadItems(
+            postId = postId,
+            title = title,
+            items = items,
+            requestType = type,
+            key = Uuid.random().toHexString(),
+        )
+
+        pending.update { it + request }
+    }
+
+    override suspend fun getSaveDirectory(requestType: RequestType): String = storage.getSaveDirectory(requestType)
+}
+
+private fun imageItem(index: Int, image: ImageItem): Item {
+    val number = index.toString().padStart(
+        length = 3,
+        padChar = '0',
+    )
+
+    return Item(
+        postId = image.postId,
+        itemId = image.id,
+        name = "image-$number-${image.postId.value}-${image.id.value}",
+        extension = image.extension,
+        originalUrl = image.originalUrl,
+        thumbnailUrl = image.thumbnailUrl,
+        type = Type.Image,
+    )
+}
+
+private fun fileItem(file: FileItem): Item = Item(
+    postId = file.postId,
+    itemId = file.id,
+    name = "file-${file.postId.value}-${file.id.value}",
+    extension = file.extension,
+    originalUrl = file.url,
+    thumbnailUrl = "",
+    type = Type.File,
+)
+
+internal fun Item.downloadUrl(fileType: DownloadFileType): String = if (extension.lowercase() != "gif" || fileType == DownloadFileType.ORIGINAL) originalUrl else thumbnailUrl
+
+private fun sendDownloadLog(item: Item, success: Boolean) {
+    PostsLog.download(
+        type = "unknown",
+        postId = item.postId.value,
+        itemId = item.name,
+        extension = item.extension,
+        isSuccess = success,
+    ).send()
+}
