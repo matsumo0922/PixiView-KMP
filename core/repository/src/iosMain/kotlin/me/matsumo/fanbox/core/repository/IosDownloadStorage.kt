@@ -1,6 +1,5 @@
 package me.matsumo.fanbox.core.repository
 
-import io.github.aakira.napier.Napier
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import me.matsumo.fanbox.core.model.FanboxDownloadItems.Item
@@ -8,7 +7,6 @@ import me.matsumo.fanbox.core.model.FanboxDownloadItems.Item.Type
 import me.matsumo.fanbox.core.model.FanboxDownloadItems.RequestType
 import platform.Foundation.NSHomeDirectory
 import platform.Foundation.NSTemporaryDirectory
-import kotlin.coroutines.cancellation.CancellationException
 import kotlin.uuid.Uuid
 
 /**
@@ -51,12 +49,10 @@ internal class IosDownloadStorage(
                     fileName = item.downloadFileName(item.name),
                 )
             }
-        } catch (exception: CancellationException) {
-            throw exception
-        } catch (exception: Exception) {
-            Napier.e(exception) { "Failed to save download: ${item.name}" }
         } finally {
-            removeDownload(data)
+            discard(data)
         }
     }
+
+    override fun discard(data: String) = removeDownload(data)
 }

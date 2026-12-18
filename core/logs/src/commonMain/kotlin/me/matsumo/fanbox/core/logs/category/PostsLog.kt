@@ -68,7 +68,7 @@ sealed interface PostsLog : LogCategory {
     }
 
     companion object {
-        // 投稿をダウンロードした際のログ
+        // 投稿のアイテムごとに受信失敗時または保存結果の確定時に 1 回送信するログ。中断したアイテムは送信しない。
         fun download(
             type: String,
             postId: String,
