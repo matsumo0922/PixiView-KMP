@@ -53,8 +53,6 @@ captures/
 # Room schema
 core/database/schemas
 
-# iOS secret files
-iosApp/iosApp/secret.plist
 
 # Xcode
 xcuserdata
