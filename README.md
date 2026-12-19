@@ -216,7 +216,7 @@ The log-event template in `scripts/daifuku/templates/LogCategory.kt.erb` is main
 After generation, check formatting with `./gradlew :core:logs:detekt --auto-correct`.
 Log events and their parameters are listed in `scripts/daifuku/log_definitions/`, one Markdown file per category. Definitions that are no longer sent are kept in `scripts/daifuku/log_definitions/obsoleted/`, which the generator does not read.
 Each event is sent to Firebase Analytics as `<category>_<event>`, for example `billing_paywall_shown`.
-Both platforms strip the query and fragment from the URL in `navigation_open_url` and open the original URL. On iOS the result reflects the system callback.
+Both platforms strip the query and fragment from the URL in `navigation_open_url` and open the original URL. On iOS, success means Safari View Controller finished presenting or the system accepted an external URL. Automatic links in post content do not emit this event.
 The iOS device field contains the model family, such as iPhone. The machine identifier stays in `device_abis`. The user-assigned device name is excluded.
 Firebase Analytics accepts up to 25 parameters per event. `pop_attempted` uses all 25, including the common fields.
 

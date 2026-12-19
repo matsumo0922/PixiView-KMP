@@ -34,7 +34,7 @@ sealed interface NavigationLog : LogCategory {
         // 画面遷移したときのログ
         fun navigate(screenRoute: String, referer: String) = Navigate(screenRoute, referer)
 
-        // 外部リンクを開いたときのログ
+        // 明示的な外部リンク操作の結果。投稿本文の自動リンクは送信しない
         fun openUrl(
             url: String,
             referer: String,

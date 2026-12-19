@@ -26,6 +26,7 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -43,6 +44,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -136,6 +138,7 @@ internal fun PostDetailRoute(
     navigateToCommentDeleteDialog: (SimpleAlertContents, () -> Unit) -> Unit,
     terminate: () -> Unit,
     modifier: Modifier = Modifier,
+    navigatorExtension: NavigatorExtension = koinInject(),
     viewModel: PostDetailRootViewModel = koinViewModel { parametersOf(destination) },
 ) {
     val postId = destination.postId
@@ -216,18 +219,23 @@ internal fun PostDetailRoute(
                         userScrollEnabled = uiState.setting.isUseInfinityPostDetail,
                     ) { index ->
                         paging[index]?.let { id ->
-                            PostDetailView(
-                                modifier = Modifier.fillMaxSize(),
-                                postId = id,
-                                shouldShowReveal = uiState.shouldShowReveal,
-                                revealState = revealState,
-                                snackbarHostState = snackbarHostState,
-                                navigateTo = navigateTo,
-                                navigateToCommentDeleteDialog = navigateToCommentDeleteDialog,
-                                onPostDetailFetch = { postDetailMap[id] = it },
-                                onRevealComplete = viewModel::finishReveal,
-                                terminate = terminate,
-                            )
+                            val handler = navigatorExtension.postUriHandler ?: LocalUriHandler.current
+
+                            CompositionLocalProvider(LocalUriHandler provides handler) {
+                                PostDetailView(
+                                    modifier = Modifier.fillMaxSize(),
+                                    navigatorExtension = navigatorExtension,
+                                    postId = id,
+                                    shouldShowReveal = uiState.shouldShowReveal,
+                                    revealState = revealState,
+                                    snackbarHostState = snackbarHostState,
+                                    navigateTo = navigateTo,
+                                    navigateToCommentDeleteDialog = navigateToCommentDeleteDialog,
+                                    onPostDetailFetch = { postDetailMap[id] = it },
+                                    onRevealComplete = viewModel::finishReveal,
+                                    terminate = terminate,
+                                )
+                            }
                         }
                     }
                 }
@@ -247,6 +255,7 @@ internal fun PostDetailRoute(
 
 @Composable
 private fun PostDetailView(
+    navigatorExtension: NavigatorExtension,
     postId: PostId,
     shouldShowReveal: Boolean,
     revealState: RevealState,
@@ -260,7 +269,6 @@ private fun PostDetailView(
     viewModel: PostDetailViewModel = koinViewModel(key = postId.value) {
         parametersOf(postId)
     },
-    navigatorExtension: NavigatorExtension = koinInject(),
     snackExtension: ToastExtension = koinInject(),
 ) {
     val screenState by viewModel.screenState.collectAsStateWithLifecycle()
@@ -368,7 +376,7 @@ private fun PostDetailView(
             onClickCreatorPlans = { navigateTo(Destination.CreatorTop(it, false)) },
             onClickFollow = viewModel::follow,
             onClickUnfollow = viewModel::unfollow,
-            onClickOpenBrowser = { navigatorExtension.navigateToWebPage(it, "") },
+            onClickOpenBrowser = navigatorExtension::navigateToExternalWebPage,
             onClickBillingPlus = { navigateTo(Destination.BillingPlusBottomSheet(it)) },
             onRevealComplete = onRevealComplete,
             onTerminate = terminate,
