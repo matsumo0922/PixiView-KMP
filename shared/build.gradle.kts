@@ -35,11 +35,13 @@ kotlin {
     }
 
     sourceSets {
-        val androidHostTest by getting {
-            dependencies {
-                implementation(kotlin("test-junit"))
-                implementation(libs.kotlinx.coroutines.test)
-            }
+        commonTest.dependencies {
+            implementation(kotlin("test"))
+            implementation(libs.kotlinx.coroutines.test)
+        }
+
+        getByName("androidHostTest").dependencies {
+            implementation(kotlin("test-junit"))
         }
 
         commonMain.dependencies {

@@ -17,16 +17,20 @@ internal class ReviewRequests {
     suspend fun observe(
         reservations: Flow<List<*>>,
         launchCount: suspend () -> Int,
-        report: (Boolean) -> Unit = { ReviewsLog.tryRequestReview(it).send() },
+        report: (Boolean) -> Unit = { isEligible -> ReviewsLog.tryRequestReview(isEligible).send() },
     ) {
+        // 予約が増減するたびではなく、空から空でない状態に変わったときだけ判定する
         reservations
-            .map { it.isNotEmpty() }
+            .map { reservingPosts -> reservingPosts.isNotEmpty() }
             .distinctUntilChanged()
-            .filter { it }
+            .filter { hasReservingPosts -> hasReservingPosts }
             .collect {
-                val eligible = launchCount() >= 3
-                report(eligible)
-                if (eligible) pending.send(Unit)
+                // 使い始めたばかりのユーザーには依頼しない
+                val isEligible = launchCount() >= 3
+
+                report(isEligible)
+
+                if (isEligible) pending.send(Unit)
             }
     }
 }

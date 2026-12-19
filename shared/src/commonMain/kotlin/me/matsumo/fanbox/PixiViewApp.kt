@@ -86,6 +86,7 @@ fun PixiViewApp(
     }
 
     val requestReview by rememberUpdatedState(onRequestReview)
+
     LaunchedEffect(viewModel, lifecycleOwner) {
         lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
             viewModel.reviewRequest.collect { requestReview() }

@@ -117,6 +117,7 @@ class PixiViewViewModel(
 
     init {
         launchLogRepository.launch()
+
         viewModelScope.launch {
             reviews.observe(
                 reservations = downloadPostsRepository.reservingPosts,
