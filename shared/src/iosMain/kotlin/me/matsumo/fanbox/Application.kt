@@ -16,6 +16,7 @@ import platform.UIKit.UIViewController
 fun MainViewController(
     topSafeArea: Float,
     bottomSafeArea: Float,
+    requestReview: () -> Unit,
     iosUis: Map<String, () -> UIViewController?>,
 ) = ComposeUIViewController {
     KoinContext {
@@ -24,6 +25,7 @@ fun MainViewController(
         PixiViewApp(
             modifier = Modifier.fillMaxSize(),
             windowSize = calculateWindowSizeClass().widthSizeClass,
+            onRequestReview = { requestReview() },
             nativeViews = iosUis.toImmutableMap(),
         )
     }

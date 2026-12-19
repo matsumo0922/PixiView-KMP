@@ -14,10 +14,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.fragment.app.FragmentActivity
-import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
-import androidx.lifecycle.repeatOnLifecycle
 import com.applovin.sdk.AppLovinMediationProvider
 import com.applovin.sdk.AppLovinPrivacySettings
 import com.applovin.sdk.AppLovinSdk
@@ -93,6 +91,7 @@ class MainActivity :
             PixiViewApp(
                 modifier = Modifier.fillMaxSize(),
                 windowSize = windowSize.widthSizeClass,
+                onRequestReview = ::requestReview,
                 nativeViews = persistentMapOf(),
                 isAdsSdkInitialized = isAdsSdkInitialized,
             )
@@ -102,7 +101,6 @@ class MainActivity :
 
         initAdsSdk()
         startService(Intent(this, DownloadPostService::class.java))
-        collectReviewRequest()
 
         // プロセスの再生成で作り直されたときは、起動した intent を同じタップとして数え直さない
         if (savedInstanceState == null) handleNotificationTap(intent)
@@ -136,14 +134,6 @@ class MainActivity :
         super.onResume()
 
         refreshNativeAdInventory()
-    }
-
-    private fun collectReviewRequest() {
-        lifecycleScope.launch {
-            repeatOnLifecycle(Lifecycle.State.STARTED) {
-                viewModel.reviewRequest.collect { requestReview() }
-            }
-        }
     }
 
     // 表示の頻度は Play 側の割り当てに任せ、アプリ側では回数を制限しない
