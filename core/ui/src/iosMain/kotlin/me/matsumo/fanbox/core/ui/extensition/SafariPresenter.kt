@@ -15,9 +15,11 @@ import kotlin.time.Duration.Companion.milliseconds
 /** メインスレッドで表示先を解決し、ページの読み込みとは独立に表示結果を通知する。 */
 internal suspend fun presentSafari(url: NSURL, report: (Boolean) -> Unit) {
     val presenter = activePresenter() ?: return report(false)
+
     if (presenter is SFSafariViewController || presenter.viewIfLoaded?.window == null) return report(false)
 
     val safari = SFSafariViewController(url)
+
     // UIKit が表示を拒否すると completion が呼ばれないため、直後に表示関係も確認する。
     var reported = false
 
@@ -41,7 +43,9 @@ private suspend fun activePresenter(): UIViewController? {
     // モーダルの閉じるアニメーションが終わるまで、毎回 root から表示先を確認する。
     repeat(60) {
         val root = activeWindow()?.rootViewController ?: return null
+
         root.visiblePresenter()?.let { return it }
+
         delay(16.milliseconds)
     }
 

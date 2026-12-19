@@ -67,6 +67,7 @@ class NavigatorExtensionImpl : NavigatorExtension {
         success: Boolean,
     ) {
         if (!success) Napier.w { "Failed to open URL" }
+
         if (referrer == null) return
 
         openUrlLog(
@@ -91,6 +92,7 @@ private suspend fun openLink(
     report: (Boolean) -> Unit,
 ) {
     val destination = NSURL.URLWithString(url) ?: return report(false)
+
     val target = webDestination(
         scheme = destination.scheme,
         host = destination.host,
