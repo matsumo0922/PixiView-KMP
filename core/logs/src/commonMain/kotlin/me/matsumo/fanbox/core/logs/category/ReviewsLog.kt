@@ -31,13 +31,13 @@ sealed interface ReviewsLog : LogCategory {
     }
 
     companion object {
-        // Google Play のアプリ内レビューで requestReviewFlow の結果が返ったときのログ。成功したときだけ launchReviewFlow に進む
+        // Android の Google Play のアプリ内レビューで requestReviewFlow の結果が返ったときのログ。成功したときだけ launchReviewFlow に進む
         fun requestReview(isSuccess: Boolean) = RequestReview(isSuccess)
 
-        // レビュー依頼の発火条件に到達したときのログ。ダウンロード予約が空から空でない状態に変わったときに 1 回送る
+        // Android と iOS でレビュー依頼の対象を判定したときのログ。iOS では表示や完了を観測できないため、このイベントだけを送る。ダウンロード予約が空から空でない状態に変わったときに 1 回送る
         fun tryRequestReview(isEligible: Boolean) = TryRequestReview(isEligible)
 
-        // launchReviewFlow が完了したときのログ。API はレビューの有無を返さないため、ユーザーがレビューを書いたことは表さない
+        // Android で launchReviewFlow が完了したときのログ。API はレビューの有無を返さないため、ユーザーがレビューを書いたことは表さない
         fun reviewed() = Reviewed()
     }
 }

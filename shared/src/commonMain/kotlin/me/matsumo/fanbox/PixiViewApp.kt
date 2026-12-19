@@ -11,16 +11,20 @@ import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import dev.icerock.moko.biometry.compose.BindBiometryAuthenticatorEffect
 import dev.icerock.moko.biometry.compose.rememberBiometryAuthenticatorFactory
 import kotlinx.collections.immutable.ImmutableMap
@@ -58,6 +62,7 @@ import kotlin.time.Duration.Companion.milliseconds
 @Composable
 fun PixiViewApp(
     windowSize: WindowWidthSizeClass,
+    onRequestReview: suspend () -> Unit,
     nativeViews: ImmutableMap<String, () -> NativeView?>,
     modifier: Modifier = Modifier,
     isAdsSdkInitialized: Boolean = true,
@@ -78,6 +83,13 @@ fun PixiViewApp(
         WindowWidthSizeClass.Medium -> PixiViewNavigationType.NavigationRail
         WindowWidthSizeClass.Expanded -> PixiViewNavigationType.PermanentNavigationDrawer
         else -> PixiViewNavigationType.BottomNavigation
+    }
+
+    val requestReview by rememberUpdatedState(onRequestReview)
+    LaunchedEffect(viewModel, lifecycleOwner) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            viewModel.reviewRequest.collect { requestReview() }
+        }
     }
 
     LifecycleStartEffect(

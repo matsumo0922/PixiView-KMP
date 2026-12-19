@@ -30,10 +30,18 @@ val appOpenAdTestId = "ca-app-pub-3940256099942544/9257395921"
 
 kotlin {
     android {
+        withHostTest {}
         namespace = "me.matsumo.fanbox.shared"
     }
 
     sourceSets {
+        val androidHostTest by getting {
+            dependencies {
+                implementation(kotlin("test-junit"))
+                implementation(libs.kotlinx.coroutines.test)
+            }
+        }
+
         commonMain.dependencies {
             implementation(project(":core:common"))
             implementation(project(":core:model"))

@@ -21,7 +21,6 @@ import kotlinx.coroutines.launch
 import me.matsumo.fanbox.core.billing.BillingClient
 import me.matsumo.fanbox.core.common.PixiViewConfig
 import me.matsumo.fanbox.core.common.util.suspendRunCatching
-import me.matsumo.fanbox.core.datastore.LaunchLogDataStore
 import me.matsumo.fanbox.core.logs.category.AdsLog
 import me.matsumo.fanbox.core.logs.category.BillingLog
 import me.matsumo.fanbox.core.logs.logger.LogConfigurator
@@ -35,6 +34,7 @@ import me.matsumo.fanbox.core.model.fanbox.MetaData
 import me.matsumo.fanbox.core.model.updatedBy
 import me.matsumo.fanbox.core.repository.DownloadPostsRepository
 import me.matsumo.fanbox.core.repository.FanboxRepository
+import me.matsumo.fanbox.core.repository.LaunchLogRepository
 import me.matsumo.fanbox.core.repository.SettingRepository
 import me.matsumo.fanbox.core.resources.Res
 import me.matsumo.fanbox.core.resources.error_no_data
@@ -56,7 +56,7 @@ class PixiViewViewModel(
     private val settingRepository: SettingRepository,
     private val fanboxRepository: FanboxRepository,
     downloadPostsRepository: DownloadPostsRepository,
-    private val launchLogDataStore: LaunchLogDataStore,
+    launchLogRepository: LaunchLogRepository,
     private val billingClient: BillingClient,
     private val pixiViewConfig: PixiViewConfig,
 ) : ViewModel() {
@@ -112,8 +112,17 @@ class PixiViewViewModel(
     /** 起動中の読み込み画面で、guest のロードを待っていることを示すために使う。 */
     val guestSource: StateFlow<GuestSource> = fanboxRepository.guestSource
 
+    private val reviews = ReviewRequests()
+    val reviewRequest = reviews.requests
+
     init {
-        launchLogDataStore.launch()
+        launchLogRepository.launch()
+        viewModelScope.launch {
+            reviews.observe(
+                reservations = downloadPostsRepository.reservingPosts,
+                launchCount = launchLogRepository::getLaunchCount,
+            )
+        }
 
         viewModelScope.launch {
             fanboxRepository.logoutTrigger.collectLatest {
