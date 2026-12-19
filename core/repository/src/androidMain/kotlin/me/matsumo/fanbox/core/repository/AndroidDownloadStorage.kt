@@ -19,7 +19,6 @@ import me.matsumo.fanbox.core.datastore.SettingDataStore
 import me.matsumo.fanbox.core.model.FanboxDownloadItems.Item
 import me.matsumo.fanbox.core.model.FanboxDownloadItems.RequestType
 import java.io.File
-import kotlin.coroutines.cancellation.CancellationException
 import kotlin.coroutines.resume
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -117,32 +116,33 @@ internal class AndroidDownloadStorage(
             val selectedLocation = getParentFile(requestType) ?: getOldParentFile(requestType)
             val name = "${item.name}.${item.extension.ifBlank { "jpeg" }}"
 
-            when {
-                selectedLocation != null -> {
-                    saveFileToSelectedLocation(
-                        name = name,
-                        tmpFile = data,
-                        parentFile = selectedLocation,
-                        mimeType = mimeType,
-                    )
-                }
+            if (selectedLocation != null) {
+                saveFileToSelectedLocation(
+                    name = name,
+                    tmpFile = data,
+                    parentFile = selectedLocation,
+                    mimeType = mimeType,
+                )
+            } else {
+                requireMediaStoreSupport(Build.VERSION.SDK_INT)
 
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q -> {
-                    saveFileAfterSdkQ(
-                        fileName = name,
-                        tmpFile = data,
-                        mimeType = mimeType,
-                        requestType = requestType,
-                    )
-                }
+                saveFileAfterSdkQ(
+                    fileName = name,
+                    tmpFile = data,
+                    mimeType = mimeType,
+                    requestType = requestType,
+                )
             }
+        } finally {
+            discard(data)
+        }
 
-            data.delete()
-            delay(500.milliseconds)
-        } catch (exception: CancellationException) {
-            throw exception
-        } catch (exception: Throwable) {
-            Napier.e(exception) { "Failed to download item: ${item.name}" }
+        delay(500.milliseconds)
+    }
+
+    override fun discard(data: File) {
+        if (!data.delete() && data.exists()) {
+            Napier.e { "Failed to remove temporary download" }
         }
     }
 
@@ -200,20 +200,21 @@ internal class AndroidDownloadStorage(
         val collection = MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
         val itemUri = resolver.insert(collection, values)
 
-        if (itemUri != null) {
-            resolver.openOutputStream(itemUri)?.use {
-                tmpFile.inputStream().use { input ->
-                    input.copyTo(it)
-                }
+        checkNotNull(itemUri) { "Failed to create MediaStore item" }
+        checkNotNull(resolver.openOutputStream(itemUri)) { "Failed to open MediaStore item" }.use { output ->
+            tmpFile.inputStream().use { input ->
+                input.copyTo(output)
             }
-
-            values.clear()
-            values.put(MediaStore.Images.Media.IS_PENDING, 0)
-            resolver.update(itemUri, values, null, null)
-
-            return itemUri
-        } else {
-            error("Failed to save file.")
         }
+
+        values.clear()
+        values.put(MediaStore.Images.Media.IS_PENDING, 0)
+        check(resolver.update(itemUri, values, null, null) > 0) { "Failed to publish MediaStore item" }
+
+        return itemUri
     }
+}
+
+internal fun requireMediaStoreSupport(sdkInt: Int) {
+    check(sdkInt >= Build.VERSION_CODES.Q) { "No download directory or MediaStore fallback available" }
 }

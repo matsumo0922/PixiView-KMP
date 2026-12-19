@@ -5,7 +5,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
@@ -16,7 +18,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import me.matsumo.fanbox.core.common.util.recordException
-import me.matsumo.fanbox.core.common.util.suspendRunCatching
 import me.matsumo.fanbox.core.datastore.SettingDataStore
 import me.matsumo.fanbox.core.logs.category.PostsLog
 import me.matsumo.fanbox.core.logs.logger.send
@@ -59,7 +60,7 @@ internal class DownloadPostsRepositoryImpl<T : Any>(
     private val scope: CoroutineScope,
     parallelism: Int?,
     private val reportFailure: (Throwable) -> Unit = ::recordException,
-    private val logTransfer: (Item, Boolean) -> Unit = ::sendDownloadLog,
+    private val logDownload: (Item, Boolean) -> Unit = ::sendDownloadLog,
 ) : DownloadPostsRepository {
     private val semaphore = parallelism?.let { Semaphore(it) }
     private val pending = MutableStateFlow(emptyList<FanboxDownloadItems>())
@@ -86,34 +87,93 @@ internal class DownloadPostsRepositoryImpl<T : Any>(
         }
 
         try {
-            coroutineScope { process(request) }
+            process(request)
         } catch (exception: CancellationException) {
             throw exception
         } catch (exception: Throwable) {
-            reportFailure(exception)
+            reportDownloadFailure(exception)
             Napier.e(exception) { "Failed to process download request: ${request.key}" }
         }
     }
 
-    private suspend fun CoroutineScope.process(request: FanboxDownloadItems) {
+    private suspend fun process(request: FanboxDownloadItems) {
         val items = resolveItems(request)
+        val received = arrayOfNulls<Pair<Item, T>>(items.size)
+
+        try {
+            receiveAll(
+                request = request,
+                items = items,
+                received = received,
+            )
+
+            for ((index, download) in received.withIndex()) {
+                val (item, data) = download ?: continue
+
+                currentCoroutineContext().ensureActive()
+                // ここからは save が中断時も一時データを破棄する。
+                received[index] = null
+                saveItem(
+                    item = item,
+                    requestType = request.requestType,
+                    data = data,
+                )
+            }
+        } finally {
+            for ((_, data) in received.filterNotNull()) storage.discard(data)
+        }
+    }
+
+    private suspend fun receiveAll(
+        request: FanboxDownloadItems,
+        items: List<Item>,
+        received: Array<Pair<Item, T>?>,
+    ): Unit = coroutineScope {
         val progress = List(items.size) { MutableStateFlow(0f) }
         val transfers = items.mapIndexed { index, item ->
             async {
-                transfer(item) { value ->
+                received[index] = transfer(item) { value ->
                     progress[index].value = value
                     updateProgress(request, progress)
                 }
             }
         }
 
-        for ((item, data) in transfers.awaitAll().filterNotNull()) {
+        transfers.awaitAll()
+    }
+
+    private suspend fun saveItem(
+        item: Item,
+        requestType: RequestType,
+        data: T,
+    ) {
+        val result = attempt("Failed to save item: ${item.name}") {
             storage.save(
                 item = item,
-                requestType = request.requestType,
+                requestType = requestType,
                 data = data,
             )
         }
+
+        currentCoroutineContext().ensureActive()
+        logResult(item, result.isSuccess)
+    }
+
+    private fun reportDownloadFailure(exception: Throwable) {
+        attempt("Failed to report download error") { reportFailure(exception) }
+    }
+
+    private fun logResult(item: Item, success: Boolean) {
+        attempt("Failed to log download: ${item.name}") { logDownload(item, success) }
+    }
+
+    private inline fun <R> attempt(message: String, block: () -> R): Result<R> = try {
+        Result.success(block())
+    } catch (exception: CancellationException) {
+        throw exception
+    } catch (exception: Throwable) {
+        Napier.e(exception) { message }
+        Result.failure(exception)
     }
 
     private suspend fun resolveItems(request: FanboxDownloadItems): List<Item> {
@@ -140,7 +200,7 @@ internal class DownloadPostsRepositoryImpl<T : Any>(
     }
 
     private suspend fun downloadItem(item: Item, onProgress: (Float) -> Unit): Pair<Item, T>? {
-        val result = suspendRunCatching {
+        val result = attempt("Failed to download item: ${item.name}") {
             val url = item.downloadUrl(
                 fileType = fileType(),
             )
@@ -149,8 +209,11 @@ internal class DownloadPostsRepositoryImpl<T : Any>(
             data.also { onProgress(1f) }
         }
 
-        result.onFailure { Napier.e(it) { "Failed to download item: ${item.name}" } }
-        logTransfer(item, result.isSuccess)
+        result.onFailure { exception ->
+            currentCoroutineContext().ensureActive()
+            reportDownloadFailure(exception)
+            logResult(item, false)
+        }
 
         return result.getOrNull()?.let { item to it }
     }

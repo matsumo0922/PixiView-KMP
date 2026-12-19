@@ -10,11 +10,15 @@ internal interface DownloadStorage<T> {
     /** [transfer] にチャンクの書き込み先を渡す。中断時は書きかけのデータを破棄する。 */
     suspend fun receive(item: Item, transfer: ChunkTransfer): T
 
+    /** 保存失敗時は例外を伝え、結果にかかわらず一時データを破棄する。 */
     suspend fun save(
         item: Item,
         requestType: RequestType,
         data: T,
     )
+
+    /** リクエストの中断で保存に進まなかった受信済みデータを破棄する。 */
+    fun discard(data: T)
 
     suspend fun getSaveDirectory(requestType: RequestType): String
 }

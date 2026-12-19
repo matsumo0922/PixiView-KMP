@@ -116,7 +116,7 @@ class IosDownloadStorageTest {
         assertTrue(first != second)
         assertBytes(first)
         saveFile(first)
-        saveFile(second)
+        assertFailsWith<IllegalStateException> { saveFile(second) }
     }
 
     private fun verifySavedFile() {
@@ -217,7 +217,8 @@ class IosDownloadStorageTest {
     }
 
     private suspend fun saveImageThenFile(photos: IosDownloadStorage) {
-        saveImage(photos)
+        assertFailsWith<IllegalStateException> { saveImage(photos) }
+        assertTemporaryEmpty()
         photos.save(
             item = file,
             requestType = RequestType.File,

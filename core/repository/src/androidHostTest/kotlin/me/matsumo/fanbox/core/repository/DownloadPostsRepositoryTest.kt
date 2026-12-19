@@ -15,8 +15,10 @@ import me.matsumo.fanbox.core.model.fanbox.PostDetail.FileItem
 import me.matsumo.fanbox.core.model.fanbox.PostDetail.ImageItem
 import me.matsumo.fanbox.core.model.fanbox.PostId
 import me.matsumo.fanbox.core.model.fanbox.PostItemId
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
@@ -24,6 +26,47 @@ import kotlin.time.Instant
 /** 実際の待機列にリクエストを追加し、通信と保存を置き換えて検証する。 */
 class DownloadPostsRepositoryTest {
     private val postId = PostId("42")
+
+    @Test
+    fun missingDirectoryRequiresAndroidQForMediaStore() {
+        assertFailsWith<IllegalStateException> { requireMediaStoreSupport(28) }
+        requireMediaStoreSupport(29)
+    }
+
+    @Test
+    fun failedSaveLogsFalseAndContinuesThroughNextRequest() = withQueue {
+        failSave = true
+        enqueueImagesAndFile()
+        verifyResults(firstSuccess = false)
+    }
+
+    @Test
+    fun failedReceiveLogsFalseWithoutSaving() = withQueue {
+        failReceive = true
+        enqueueImagesAndFile()
+        verifyResults(firstSuccess = false)
+    }
+
+    @Test
+    fun failedReportingDuringReceiveDoesNotStopOtherDownloads() = withQueue {
+        failReceiveAndReporting()
+        enqueueImagesAndFile()
+        verifyResults(firstSuccess = false)
+    }
+
+    @Test
+    fun cancelledSaveSkipsLogAndDiscardsRemainingDownloads() = withQueue {
+        cancelSave = true
+        enqueueImages()
+        verifyCancellation()
+    }
+
+    @Test
+    fun failedLogDoesNotStopSavesOrNextRequest() = withQueue {
+        failLog = true
+        enqueueImagesAndFile()
+        verifyResults(firstSuccess = true)
+    }
 
     @Test
     fun failedPostDetailDoesNotStopNextRequest() = withQueue {
@@ -90,11 +133,18 @@ class DownloadPostsRepositoryTest {
         scope: CoroutineScope,
         parallelism: Int?,
         fileType: DownloadFileType,
-    ) : DownloadStorage<Unit> {
+    ) : DownloadStorage<Item> {
         private val failure = IllegalStateException("detail")
         private val failures = mutableListOf<Throwable>()
         private val urls = mutableListOf<String>()
         private val saved = MutableStateFlow(emptyList<Item>())
+        private val events = MutableStateFlow(emptyList<Pair<String, Boolean>>())
+        private val discarded = MutableStateFlow(emptyList<Item>())
+        var cancelSave = false
+        var failReceive = false
+        var failSave = false
+        var failLog = false
+        private var failReport = false
         private var active = 0
         private var peak = 0
 
@@ -108,8 +158,8 @@ class DownloadPostsRepositoryTest {
             fileType = { fileType },
             scope = scope,
             parallelism = parallelism,
-            reportFailure = { failures.add(it) },
-            logTransfer = { _, _ -> },
+            reportFailure = ::recordFailure,
+            logDownload = ::recordDownload,
         )
 
         private suspend fun simulateTransfer(write: suspend (ByteArray) -> Unit) {
@@ -122,19 +172,81 @@ class DownloadPostsRepositoryTest {
             active--
         }
 
-        override suspend fun receive(item: Item, transfer: ChunkTransfer) {
+        override suspend fun receive(item: Item, transfer: ChunkTransfer): Item {
+            check(!failReceive || item.name != "image-000-42-a") { "receive" }
             transfer { }
+
+            return item
         }
 
         override suspend fun save(
             item: Item,
             requestType: RequestType,
-            data: Unit,
+            data: Item,
         ) {
             saved.value += item
+            if (cancelSave) throw CancellationException("cancelled")
+
+            check(!failSave || item.name != "image-000-42-a") { "save" }
+        }
+
+        override fun discard(data: Item) {
+            discarded.value += data
+        }
+
+        suspend fun verifyCancellation() {
+            val remaining = discarded.first { it.size >= 2 }
+
+            assertEquals(
+                expected = listOf("image-001-42-b", "image-002-42-c"),
+                actual = remaining.map { it.name },
+            )
+            assertEquals(
+                expected = emptyList(),
+                actual = events.value,
+            )
         }
 
         override suspend fun getSaveDirectory(requestType: RequestType): String = "test"
+
+        fun failReceiveAndReporting() {
+            failReceive = true
+            failLog = true
+            failReport = true
+        }
+
+        private fun recordFailure(exception: Throwable) {
+            failures.add(exception)
+            check(!failReport) { "report" }
+        }
+
+        private fun recordDownload(item: Item, success: Boolean) {
+            events.value += item.name to success
+            check(!failLog || item.name != "image-000-42-a") { "log" }
+        }
+
+        fun enqueueImagesAndFile() {
+            enqueueImages()
+            enqueueFile()
+        }
+
+        suspend fun verifyResults(firstSuccess: Boolean) {
+            val results = events.first { it.size >= 4 }
+            val names = listOf("image-000-42-a", "image-001-42-b", "image-002-42-c", "file-42-d")
+
+            assertEquals(
+                expected = names.zip(listOf(firstSuccess, true, true, true)),
+                actual = results,
+            )
+            assertEquals(
+                expected = if (failReceive) names.drop(1) else names,
+                actual = saved.value.map { it.name },
+            )
+            assertEquals(
+                expected = if (failReceive) listOf("receive") else emptyList(),
+                actual = failures.map { it.message },
+            )
+        }
 
         suspend fun enqueueFailingPost() {
             repository.requestDownloadPost(
