@@ -18,7 +18,6 @@ import io.github.aakira.napier.Napier
 import me.matsumo.fanbox.core.common.util.suspendRunCatching
 import me.matsumo.fanbox.core.model.NewPostNotificationContent
 import me.matsumo.fanbox.core.model.NotificationConfigs
-import me.matsumo.fanbox.core.model.fanbox.CreatorId
 import me.matsumo.fanbox.core.model.fanbox.PostId
 import me.matsumo.fanbox.core.resources.Res
 import me.matsumo.fanbox.core.resources.notify_new_post_channel_description
@@ -49,7 +48,10 @@ internal class NewPostNotifier(private val context: Context) {
         group.createChannel(Res.string.notify_new_post_channel_name, Res.string.notify_new_post_channel_description)
 
         val contentIntent = contentIntent(
-            postUrl = postUrlOf(content.creatorId, content.postId),
+            postUrl = notificationPostUrl(
+                creatorId = content.creatorId?.value,
+                postId = content.postId.value,
+            ),
             postCount = 1,
             requestCode = content.postId.value.hashCode(),
         )
@@ -126,11 +128,6 @@ internal class NewPostNotifier(private val context: Context) {
             data = postUrl.toUri()
         }
         putExtra(EXTRA_NEW_POST_COUNT, postCount)
-    }
-
-    // 投稿詳細の URL はクリエイター ID を含むため、クリエイター ID がないときはホームを開く。
-    private fun postUrlOf(creatorId: CreatorId?, postId: PostId): String? = creatorId?.let {
-        "https://www.fanbox.cc/@${it.value}/posts/${postId.value}"
     }
 }
 

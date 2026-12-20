@@ -35,6 +35,7 @@ interface SettingRepository {
     suspend fun setPostSaveDirectory(directory: String)
     suspend fun setFirstLaunchTime(time: Long)
     suspend fun setUseDynamicColor(useDynamicColor: Boolean)
+    suspend fun loadAppLock(): Boolean
     suspend fun setUseAppLock(isAppLock: Boolean)
     suspend fun setUseGridMode(isGridMode: Boolean)
     suspend fun setUseInfinityPostDetail(isInfinityPostDetail: Boolean)
@@ -105,6 +106,8 @@ class SettingRepositoryImpl(private val settingDataStore: SettingDataStore) : Se
     override suspend fun setFirstLaunchTime(time: Long) {
         settingDataStore.setFirstLaunchTime(time)
     }
+
+    override suspend fun loadAppLock(): Boolean = settingDataStore.loadAppLock()
 
     override suspend fun setUseAppLock(isAppLock: Boolean) {
         settingDataStore.setUseAppLock(isAppLock)

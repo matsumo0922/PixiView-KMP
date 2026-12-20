@@ -42,6 +42,8 @@ import me.matsumo.fanbox.core.resources.home_app_lock_message
 import me.matsumo.fanbox.core.resources.home_app_lock_title
 import me.matsumo.fanbox.core.ui.ads.InterstitialAdShowResult
 import me.matsumo.fanbox.core.ui.ads.shouldShowPostDetailInterstitialAd
+import me.matsumo.fanbox.core.ui.extensition.Platform
+import me.matsumo.fanbox.core.ui.extensition.currentPlatform
 import me.matsumo.fanbox.core.ui.extensition.getFanboxMetadataDummy
 import org.jetbrains.compose.resources.getString
 import kotlin.time.Clock
@@ -99,7 +101,7 @@ class PixiViewViewModel(
                 fanboxMetadata = fanboxMetadata,
                 downloadState = downloadState,
                 loginState = loginState,
-                isAppLocked = if (setting.isUseAppLock) isAppLocked else false,
+                isAppLocked = isAppLocked && (currentPlatform != Platform.Android || setting.isUseAppLock),
                 isBillingSyncSucceeded = isBillingSyncSucceeded,
             ),
         )
@@ -127,13 +129,13 @@ class PixiViewViewModel(
 
         viewModelScope.launch {
             fanboxRepository.logoutTrigger.collectLatest {
-                loginStateFlow.emit(LoginState.LoggedOut)
+                markLoggedOut()
             }
         }
 
         viewModelScope.launch {
             fanboxRepository.sessionInvalidatedTrigger.collectLatest {
-                loginStateFlow.emit(LoginState.LoggedOut)
+                markLoggedOut()
             }
         }
 
@@ -216,8 +218,13 @@ class PixiViewViewModel(
                 Napier.w(failure) { "Failed to clear the session before logging in again." }
             }
 
-            loginStateFlow.emit(LoginState.LoggedOut)
+            markLoggedOut()
         }
+    }
+
+    private suspend fun markLoggedOut() {
+        onNotificationLogout()
+        loginStateFlow.emit(LoginState.LoggedOut)
     }
 
     private suspend fun applyLoginState(checkedState: LoginState) {
@@ -225,6 +232,16 @@ class PixiViewViewModel(
         val nextState = currentState?.updatedBy(checkedState) ?: checkedState
 
         Napier.d { "update home state. loginState: ${nextState::class.simpleName}" }
+
+        val previousUser = (currentState as? LoginState.LoggedIn)?.metaData?.context?.user?.userId
+        val nextUser = (nextState as? LoginState.LoggedIn)?.metaData?.context?.user?.userId
+        val switched = previousUser != null && nextUser != null && previousUser != nextUser
+
+        val loggedOut = currentState is LoginState.LoggedIn && nextState is LoginState.LoggedOut
+
+        if (switched || loggedOut) {
+            onNotificationLogout()
+        }
 
         if (nextState is LoginState.LoggedIn) metadataFlow.value = nextState.metaData
 
@@ -251,6 +268,12 @@ class PixiViewViewModel(
         if (!isImported) {
             Napier.w { "Failed to import the legacy session; keeping the old source for a later retry." }
         }
+    }
+
+    internal suspend fun usesAppLock(): Boolean = settingRepository.loadAppLock()
+
+    internal fun updateLock(locked: Boolean) {
+        isAppLockedFlow.value = locked
     }
 
     fun setAppLock(isAppLock: Boolean) {

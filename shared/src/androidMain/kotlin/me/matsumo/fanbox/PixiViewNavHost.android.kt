@@ -355,3 +355,5 @@ private fun RequestPermissionDialog(
 internal actual fun DownloadFailureDialog(navigator: PixiViewNavigator, modifier: Modifier) {
     // Android では外部フォルダの選択に伴う iOS の案内を表示しない。
 }
+
+internal actual fun onNotificationLogout() = Unit

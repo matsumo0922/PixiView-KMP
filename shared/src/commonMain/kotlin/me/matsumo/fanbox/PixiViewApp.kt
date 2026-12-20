@@ -162,12 +162,19 @@ fun PixiViewApp(
                         )
                     }
 
-                    if (uiState.isAppLocked) {
+                    // iOS は復帰ごとの認証結果で通知の遷移を制御する。Android は FragmentManager の接続を待つ。
+                    if (currentPlatform != Platform.Android) {
+                        ObserveIosAppLock(
+                            enabled = uiState.setting.isUseAppLock,
+                            usesLock = viewModel::usesAppLock,
+                            updateLock = viewModel::updateLock,
+                            authenticate = { viewModel.tryToAuthenticate(biometryAuthenticator) },
+                            onFailure = { navigatorExtension.killApp() },
+                        )
+                    } else if (uiState.isAppLocked) {
                         scope.launch {
-                            if (currentPlatform == Platform.Android) {
-                                // Wait for the bind fragment manager.
-                                delay(1000.milliseconds)
-                            }
+                            // FragmentManager が接続されるまで待つ。
+                            delay(1000.milliseconds)
 
                             if (viewModel.tryToAuthenticate(biometryAuthenticator)) {
                                 viewModel.setAppLock(false)
@@ -186,7 +193,7 @@ fun PixiViewApp(
                     }
 
                     override fun onResume(owner: LifecycleOwner) {
-                        viewModel.setAppLock(true)
+                        if (currentPlatform == Platform.Android) viewModel.setAppLock(true)
                         viewModel.billingClientUpdate()
                     }
 
@@ -224,3 +231,5 @@ private fun shouldUseDarkTheme(screenState: ScreenState<MainUiState>): Boolean {
         ThemeConfig.System -> default
     }
 }
+
+internal expect fun onNotificationLogout()
