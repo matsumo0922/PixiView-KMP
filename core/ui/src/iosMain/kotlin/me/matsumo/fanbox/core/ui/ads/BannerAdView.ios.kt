@@ -14,6 +14,7 @@ import kotlinx.cinterop.ExperimentalForeignApi
 import me.matsumo.fanbox.core.ui.theme.LocalAdsSdkInitialized
 import platform.UIKit.UIViewController
 
+/** SDK が算出した広告の高さを Compose に通知するバナーの生成元。 */
 val LocalBannerFactory = staticCompositionLocalOf<((Double) -> Unit) -> UIViewController> {
     error("Missing banner factory")
 }

@@ -18,12 +18,12 @@ final class BannerAdController: AdSlotController, BannerViewDelegate {
             reset()
         }
         super.viewDidLayoutSubviews()
-        banner?.center = CGPoint(x: size.midX, y: size.midY)
+        banner?.center = CGPoint(x: size.midX, y: view.bounds.midY)
     }
 
     override func load(_ request: Request) {
         guard width > 0 else { return }
-        let size = largeAnchoredAdaptiveBanner(width: width)
+        let size = currentOrientationAnchoredAdaptiveBanner(width: width)
         onHeight?(size.size.height)
         let banner = BannerView(adSize: size)
         self.banner = banner
