@@ -162,12 +162,17 @@ fun PixiViewApp(
                         )
                     }
 
-                    if (uiState.isAppLocked) {
+                    if (currentPlatform != Platform.Android) {
+                        ObserveNotificationAccess(
+                            usesLock = viewModel::usesAppLock,
+                            updateLock = viewModel::updateLock,
+                            authenticate = { viewModel.tryToAuthenticate(biometryAuthenticator) },
+                            onFailure = { navigatorExtension.killApp() },
+                        )
+                    } else if (uiState.isAppLocked) {
                         scope.launch {
-                            if (currentPlatform == Platform.Android) {
-                                // Wait for the bind fragment manager.
-                                delay(1000.milliseconds)
-                            }
+                            // FragmentManager が接続されるまで待つ。
+                            delay(1000.milliseconds)
 
                             if (viewModel.tryToAuthenticate(biometryAuthenticator)) {
                                 viewModel.setAppLock(false)
@@ -186,7 +191,7 @@ fun PixiViewApp(
                     }
 
                     override fun onResume(owner: LifecycleOwner) {
-                        viewModel.setAppLock(true)
+                        if (currentPlatform == Platform.Android) viewModel.setAppLock(true)
                         viewModel.billingClientUpdate()
                     }
 
@@ -224,3 +229,13 @@ private fun shouldUseDarkTheme(screenState: ScreenState<MainUiState>): Boolean {
         ThemeConfig.System -> default
     }
 }
+
+@Composable
+internal expect fun ObserveNotificationAccess(
+    usesLock: suspend () -> Boolean,
+    updateLock: (Boolean) -> Unit,
+    authenticate: suspend () -> Boolean,
+    onFailure: () -> Unit,
+)
+
+internal expect fun onNotificationLogout()

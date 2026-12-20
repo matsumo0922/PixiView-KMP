@@ -127,13 +127,13 @@ class PixiViewViewModel(
 
         viewModelScope.launch {
             fanboxRepository.logoutTrigger.collectLatest {
-                loginStateFlow.emit(LoginState.LoggedOut)
+                markLoggedOut()
             }
         }
 
         viewModelScope.launch {
             fanboxRepository.sessionInvalidatedTrigger.collectLatest {
-                loginStateFlow.emit(LoginState.LoggedOut)
+                markLoggedOut()
             }
         }
 
@@ -216,8 +216,13 @@ class PixiViewViewModel(
                 Napier.w(failure) { "Failed to clear the session before logging in again." }
             }
 
-            loginStateFlow.emit(LoginState.LoggedOut)
+            markLoggedOut()
         }
+    }
+
+    private suspend fun markLoggedOut() {
+        onNotificationLogout()
+        loginStateFlow.emit(LoginState.LoggedOut)
     }
 
     private suspend fun applyLoginState(checkedState: LoginState) {
@@ -225,6 +230,16 @@ class PixiViewViewModel(
         val nextState = currentState?.updatedBy(checkedState) ?: checkedState
 
         Napier.d { "update home state. loginState: ${nextState::class.simpleName}" }
+
+        val previousUser = (currentState as? LoginState.LoggedIn)?.metaData?.context?.user?.userId
+        val nextUser = (nextState as? LoginState.LoggedIn)?.metaData?.context?.user?.userId
+        val switched = previousUser != null && nextUser != null && previousUser != nextUser
+
+        val loggedOut = currentState is LoginState.LoggedIn && nextState is LoginState.LoggedOut
+
+        if (switched || loggedOut) {
+            onNotificationLogout()
+        }
 
         if (nextState is LoginState.LoggedIn) metadataFlow.value = nextState.metaData
 
@@ -251,6 +266,12 @@ class PixiViewViewModel(
         if (!isImported) {
             Napier.w { "Failed to import the legacy session; keeping the old source for a later retry." }
         }
+    }
+
+    internal suspend fun usesAppLock(): Boolean = settingRepository.storedSetting.first().isUseAppLock
+
+    internal fun updateLock(locked: Boolean) {
+        isAppLockedFlow.value = locked
     }
 
     fun setAppLock(isAppLock: Boolean) {

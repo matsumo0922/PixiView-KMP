@@ -1,5 +1,6 @@
 import UIKit
 import SwiftUI
+import UserNotifications
 import shared
 import GoogleMobileAds
 import FirebaseCore
@@ -53,6 +54,7 @@ class PixiViewDelegate: NSObject, UIApplicationDelegate, ObservableObject {
         }
 
         InitHelperKt.doInitKoin()
+        UNUserNotificationCenter.current().delegate = NotificationDelegate.shared
         GADMobileAds.sharedInstance().start(completionHandler: nil)
 
         return true
@@ -81,6 +83,10 @@ extension PixiViewDelegate {
     ) -> UISceneConfiguration {
         
         
+        if let response = options.notificationResponse {
+            NotificationDelegate.shared.receive(response)
+        }
+
         let configuration = UISceneConfiguration(name: nil,sessionRole: connectingSceneSession.role)
         
         if connectingSceneSession.role == .windowApplication {
@@ -88,5 +94,40 @@ extension PixiViewDelegate {
         }
         
         return configuration
+    }
+}
+
+private final class NotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
+    static let shared = NotificationDelegate()
+
+    func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        didReceive response: UNNotificationResponse,
+        withCompletionHandler completionHandler: @escaping () -> Void
+    ) {
+        DispatchQueue.main.async {
+            self.receive(response)
+            completionHandler()
+        }
+    }
+
+    @MainActor
+    func receive(_ response: UNNotificationResponse) {
+        let info = response.notification.request.content.userInfo
+        guard response.actionIdentifier == UNNotificationDefaultActionIdentifier,
+              info["pixiview"] as? String == "1",
+              let event = info["eventId"] as? String, let id = UUID(uuidString: event),
+              let kind = info["kind"] as? String, kind == "message" || kind == "post"
+        else { return }
+
+        let post = info["postId"] as? String ?? ""
+        guard kind != "post" || post.range(of: "^[0-9]{1,32}$", options: .regularExpression) != nil else { return }
+
+        PixiViewNavHost_iosKt.openNotification(
+            eventId: id.uuidString,
+            kind: kind,
+            creatorId: info["creatorId"] as? String,
+            postId: post
+        )
     }
 }
