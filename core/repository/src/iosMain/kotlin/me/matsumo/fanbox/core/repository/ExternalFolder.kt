@@ -29,7 +29,8 @@ internal fun logFolderFailure(stage: String, reason: FolderError) {
 private fun logProviderError(stage: String, error: NSError?) {
     if (error == null) return
 
-    NSLog("DownloadSession: folder stage=%@ domain=%@ code=%ld", stage, error.domain, error.code)
+    // Kotlin の String は可変長引数で Objective-C のオブジェクトとして渡らないため、書式引数を使わない
+    NSLog("DownloadSession: folder stage=$stage domain=${error.domain} code=${error.code}")
 }
 
 /** URL を文字列に変換せず、選択時または解決時に付与されたアクセス権を使う。 */
