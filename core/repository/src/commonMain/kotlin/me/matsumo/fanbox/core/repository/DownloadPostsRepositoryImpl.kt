@@ -98,6 +98,13 @@ internal class DownloadPostsRepositoryImpl<T : Any>(
 
             // 通常完了では次の取得までサービスの前景表示を維持し、未開始・中断時は古い進捗を消す。
             if (result == RunResult.Retry) requeue(request, run)
+
+            if (result == RunResult.Interrupted) {
+                // 子の開始前に停止した場合は、まだ待機列に残っている。
+                cancelDownload(request.key)
+                execution.notifyInterrupted()
+            }
+
             if (result == RunResult.Partial) execution.notifyPartial()
             if (result != RunResult.Completed) state.value = DownloadState.None
         } finally {

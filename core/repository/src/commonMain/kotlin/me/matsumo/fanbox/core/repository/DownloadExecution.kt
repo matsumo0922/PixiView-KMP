@@ -15,6 +15,7 @@ import kotlinx.coroutines.withContext
 internal interface DownloadExecution {
     suspend fun begin(run: DownloadRun, onExpired: () -> Unit): DownloadLease?
     suspend fun awaitForeground() = Unit
+    fun notifyInterrupted() = Unit
     fun notifyPartial() = Unit
 }
 
@@ -72,6 +73,7 @@ private enum class Phase {
     Receiving,
     Saving,
     Retry,
+    Interrupted,
     Partial,
     Finished,
 }
@@ -81,6 +83,7 @@ internal enum class RunResult {
     Completed,
     Stopped,
     Retry,
+    Interrupted,
     Partial,
 }
 
@@ -162,7 +165,7 @@ internal class DownloadRun(val key: String) {
 
         withContext(NonCancellable) {
             lease = execution.begin(this@DownloadRun) {
-                if (expire()) child.cancel()
+                interrupt(Phase.Retry)
             }
         }
 
@@ -180,14 +183,22 @@ internal class DownloadRun(val key: String) {
     }
 
     private fun result(): RunResult = when {
+        phase.value == Phase.Interrupted -> RunResult.Interrupted
         phase.value == Phase.Partial -> RunResult.Partial
         phase.value == Phase.Retry && !isCancelled -> RunResult.Retry
         lease == null || child.isCancelled -> RunResult.Stopped
         else -> RunResult.Completed
     }
 
-    private fun expire(): Boolean = phase.compareAndSet(Phase.Receiving, Phase.Retry) ||
-        phase.compareAndSet(Phase.Saving, Phase.Partial)
+    // システム UI の取消と OS の期限切れを識別できないため、自動再投入を避ける。
+    fun stopContinued() = interrupt(Phase.Interrupted)
+
+    private fun interrupt(beforeSaving: Phase) {
+        val shouldStop = phase.compareAndSet(Phase.Receiving, beforeSaving) ||
+            phase.compareAndSet(Phase.Saving, Phase.Partial)
+
+        if (shouldStop) child.cancel()
+    }
 
     private fun finish() {
         phase.compareAndSet(Phase.Receiving, Phase.Finished)

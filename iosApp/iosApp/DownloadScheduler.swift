@@ -1,4 +1,5 @@
 import BackgroundTasks
+import OSLog
 import UIKit
 import shared
 
@@ -8,14 +9,16 @@ final class DownloadScheduler: RepositoryContinuedDownload {
     private let scheduler = BGTaskScheduler.shared
     private var active: Session?
 
-    func submit(onStarted: @escaping () -> Void, onStopped: @escaping () -> Void) -> Bool {
-        guard active == nil, UIApplication.shared.applicationState == .active,
-              let bundle = Bundle.main.bundleIdentifier else { return false }
+    // 同じ ID の再登録を避けるため、失敗時も含めて初回の結果を保持する。
+    private lazy var registeredIdentifier: String? = {
+        guard let bundle = Bundle.main.bundleIdentifier else {
+            report("register missing bundle identifier")
+            return nil
+        }
 
-        let identifier = "\(bundle).download.\(UUID().uuidString)"
-        let session = Session(identifier: identifier, onStarted: onStarted, onStopped: onStopped)
-        let registered = scheduler.register(forTaskWithIdentifier: identifier, using: .main) { [weak session] task in
-            guard let session, let continued = task as? BGContinuedProcessingTask else {
+        let identifier = "\(bundle).download.current"
+        let registered = scheduler.register(forTaskWithIdentifier: identifier, using: .main) { [weak self] task in
+            guard let session = self?.active, let continued = task as? BGContinuedProcessingTask else {
                 task.setTaskCompleted(success: false)
                 return
             }
@@ -23,7 +26,23 @@ final class DownloadScheduler: RepositoryContinuedDownload {
             session.start(continued)
         }
 
-        guard registered else { return false }
+        guard registered else {
+            // register は Bool のみを返し、NSError は提供しない。
+            report("register=false")
+            return nil
+        }
+
+        return identifier
+    }()
+
+    private func report(_ message: String) {
+        Logger().error("DownloadScheduler \(message, privacy: .public)")
+        FirebaseCrashReporter().record(name: "DownloadScheduler", message: message, addresses: [])
+    }
+
+    func submit(onStarted: @escaping () -> Void, onStopped: @escaping () -> Void) -> Bool {
+        guard active == nil, UIApplication.shared.applicationState == .active,
+              let identifier = registeredIdentifier else { return false }
 
         let request = BGContinuedProcessingTaskRequest(
             identifier: identifier,
@@ -32,13 +51,15 @@ final class DownloadScheduler: RepositoryContinuedDownload {
         )
         // 即時に開始できない場合は既に取得済みの UIKit の猶予を使う。
         request.strategy = .fail
-        active = session
+        active = Session(onStarted: onStarted, onStopped: onStopped)
 
         do {
             try scheduler.submit(request)
             return true
         } catch {
             active = nil
+            let failure = error as NSError
+            report("submit domain=\(failure.domain) code=\(failure.code)")
             return false
         }
     }
@@ -51,15 +72,14 @@ final class DownloadScheduler: RepositoryContinuedDownload {
         guard let session = active else { return }
 
         active = nil
-        if !session.hasStarted {
-            scheduler.cancel(taskRequestWithIdentifier: session.identifier)
+        if !session.hasStarted, let identifier = registeredIdentifier {
+            scheduler.cancel(taskRequestWithIdentifier: identifier)
         }
         session.complete(success: isSuccessful)
     }
 
-    /// 古い launch handler が次のリクエストを取得しないよう、登録ごとに寿命を分離する。
+    /// 要求ごとに進捗と終了通知を管理する。
     private final class Session {
-        let identifier: String
         private let onStarted: () -> Void
         private let onStopped: () -> Void
         private var task: BGContinuedProcessingTask?
@@ -69,8 +89,7 @@ final class DownloadScheduler: RepositoryContinuedDownload {
             didSet { task?.progress.completedUnitCount = completed }
         }
 
-        init(identifier: String, onStarted: @escaping () -> Void, onStopped: @escaping () -> Void) {
-            self.identifier = identifier
+        init(onStarted: @escaping () -> Void, onStopped: @escaping () -> Void) {
             self.onStarted = onStarted
             self.onStopped = onStopped
         }

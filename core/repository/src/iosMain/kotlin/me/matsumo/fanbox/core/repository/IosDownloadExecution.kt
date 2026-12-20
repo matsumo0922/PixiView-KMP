@@ -15,10 +15,21 @@ import platform.UIKit.UIApplicationDidEnterBackgroundNotification
 import platform.UIKit.UIApplicationState
 import platform.UIKit.UIBackgroundTaskInvalid
 
-/** 前面復帰時に、重複の危険がある保存の中断を一度だけ知らせる。 */
+/** 前面復帰時に、重複の危険がある保存の中断と保存開始前の停止を一度だけ知らせる。 */
 class InterruptedDownloads {
+    private val stopped = MutableStateFlow(false)
+    val interrupted = stopped.asStateFlow()
+
     private val pending = MutableStateFlow(false)
     val partial = pending.asStateFlow()
+
+    internal fun notifyInterrupted() {
+        stopped.value = true
+    }
+
+    fun acknowledgeInterruption() {
+        stopped.value = false
+    }
 
     internal fun notifyPartial() {
         pending.value = true
@@ -31,6 +42,7 @@ class InterruptedDownloads {
 
 /** UIKit の識別子と通知の購読をリクエストごとにメインスレッドで管理する。 */
 internal class IosDownloadExecution(private val notices: InterruptedDownloads) : DownloadExecution {
+    override fun notifyInterrupted() = notices.notifyInterrupted()
     override fun notifyPartial() = notices.notifyPartial()
 
     override suspend fun begin(run: DownloadRun, onExpired: () -> Unit): DownloadLease? = withContext(Dispatchers.Main.immediate) {
@@ -83,11 +95,7 @@ internal class IosDownloadExecution(private val notices: InterruptedDownloads) :
             queue = NSOperationQueue.mainQueue,
         ) { grant.backgrounded() }
 
-        val continuation = continueDownload(
-            run = run,
-            onStarted = grant::end,
-            onExpired = onExpired,
-        )
+        val continuation = continueDownload(run, grant::end)
 
         return DownloadLease { isSuccessful ->
             withContext(Dispatchers.Main.immediate) {
@@ -114,20 +122,12 @@ fun registerContinuedDownload(bridge: ContinuedDownload) {
     scheduler = bridge
 }
 
-private fun continueDownload(
-    run: DownloadRun,
-    onStarted: () -> Unit,
-    onExpired: () -> Unit,
-): DownloadLease? {
+private fun continueDownload(run: DownloadRun, onStarted: () -> Unit): DownloadLease? {
     val bridge = scheduler
     val accepted = submitContinuation(bridge != null) {
         requireNotNull(bridge).submit(
             onStarted = onStarted,
-            onStopped = {
-                // OS の期限切れとシステム UI の取消を識別できない場合、取消を優先する。
-                run.cancelRetry()
-                onExpired()
-            },
+            onStopped = run::stopContinued,
         )
     }
 

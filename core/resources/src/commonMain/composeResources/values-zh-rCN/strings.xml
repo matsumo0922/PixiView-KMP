@@ -444,5 +444,6 @@
     <string name="download_folder_failure">部分图片或附件未能保存。请检查保存位置，然后重新下载。</string>
     <string name="download_folder_settings">保存位置设置</string>
     <string name="setting_directory_choose_failed">无法更改保存位置。</string>
+    <string name="download_interrupted">下载已中断。</string>
     <string name="download_partial">下载已中断。部分内容可能已保存。请检查保存位置后再重新下载。</string>
 </resources>
