@@ -5,6 +5,8 @@ import GoogleMobileAds
 import shared
 
 struct ComposeViewController: UIViewControllerRepresentable {
+    private static let imageLoaderSetup: Void = InitHelperKt.doInitCoil()
+
     private let topSafeArea: Float
     private let bottomSafeArea: Float
 
@@ -14,7 +16,7 @@ struct ComposeViewController: UIViewControllerRepresentable {
     }
 
     func makeUIViewController(context: Context) -> UIViewController {
-        initTools()
+        _ = Self.imageLoaderSetup
 
         let requester = ReviewRequester()
         let controller = ApplicationKt.MainViewController(
@@ -28,12 +30,6 @@ struct ComposeViewController: UIViewControllerRepresentable {
     }
 
     func updateUIViewController(_ uiViewController: UIViewController, context: Context) {}
-
-    private func initTools() {
-        InitHelperKt.doInitKoin()
-        InitHelperKt.doInitNapier()
-        InitHelperKt.doInitCoil()
-    }
 
     private func makeUIs() -> [String: @convention(block)() -> UIViewController?] {
         return [

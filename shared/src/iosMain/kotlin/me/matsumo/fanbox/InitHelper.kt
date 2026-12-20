@@ -17,6 +17,7 @@ import me.matsumo.fanbox.core.logs.logger.registerAnalyticsReporter
 import me.matsumo.fanbox.core.repository.ContinuedDownload
 import me.matsumo.fanbox.core.repository.registerContinuedDownload
 import me.matsumo.fanbox.di.applyModules
+import me.matsumo.fanbox.feature.service.di.newContentCheckModule
 import okio.Path.Companion.toPath
 import org.koin.core.context.startKoin
 import platform.Foundation.NSCachesDirectory
@@ -40,6 +41,7 @@ fun initContinuedDownload(bridge: ContinuedDownload) {
 fun initKoin() {
     startKoin {
         applyModules()
+        modules(newContentCheckModule)
     }
 }
 
