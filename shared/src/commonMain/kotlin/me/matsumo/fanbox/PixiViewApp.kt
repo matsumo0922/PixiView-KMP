@@ -165,6 +165,7 @@ fun PixiViewApp(
                     // iOS は復帰ごとの認証結果で通知の遷移を制御する。Android は FragmentManager の接続を待つ。
                     if (currentPlatform != Platform.Android) {
                         ObserveIosAppLock(
+                            enabled = uiState.setting.isUseAppLock,
                             usesLock = viewModel::usesAppLock,
                             updateLock = viewModel::updateLock,
                             authenticate = { viewModel.tryToAuthenticate(biometryAuthenticator) },

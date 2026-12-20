@@ -20,6 +20,7 @@ import kotlin.time.Duration.Companion.seconds
 /** iOS は今回の復帰の解除結果を通知の遷移にも使う。Android の認証は FragmentManager の接続後に行う。 */
 @Composable
 internal fun ObserveIosAppLock(
+    enabled: Boolean,
     usesLock: suspend () -> Boolean,
     updateLock: (Boolean) -> Unit,
     authenticate: suspend () -> Boolean,
@@ -28,6 +29,7 @@ internal fun ObserveIosAppLock(
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val scope = rememberCoroutineScope()
     val check by rememberUpdatedState(authenticate)
+    val enabledNow by rememberUpdatedState(enabled)
     val read by rememberUpdatedState(usesLock)
     val update by rememberUpdatedState(updateLock)
     val fail by rememberUpdatedState(onFailure)
@@ -35,6 +37,7 @@ internal fun ObserveIosAppLock(
     DisposableEffect(lifecycle) {
         val lock = IosAppLock(
             scope = scope,
+            enabled = { enabledNow },
             usesLock = { read() },
             updateLock = { update(it) },
             authenticate = { check() },
@@ -68,6 +71,7 @@ private fun setNotificationAccess(allowed: Boolean) {
 /** 生体認証による一時停止では認証結果を保持し、背景移行では判定を破棄する。 */
 internal class IosAppLock(
     private val scope: CoroutineScope,
+    private val enabled: () -> Boolean,
     private val usesLock: suspend () -> Boolean,
     private val updateLock: (Boolean) -> Unit,
     private val authenticate: suspend () -> Boolean,
@@ -78,6 +82,7 @@ internal class IosAppLock(
     private var active = false
     private var prompting = false
     private var verified = false
+    private var needsCover = true
 
     fun resume() {
         if (active) return
@@ -87,7 +92,7 @@ internal class IosAppLock(
         if (verified) {
             unlock()
         } else if (!prompting) {
-            updateLock(true)
+            coverIfNeeded()
             check = scope.launch { verify() }
         }
     }
@@ -104,7 +109,12 @@ internal class IosAppLock(
     fun stop() {
         prompting = false
         pause()
-        updateLock(true)
+        coverIfNeeded()
+    }
+
+    private fun coverIfNeeded() {
+        // 未判定、前回 ON、または画面で新たに ON にしたときは読込完了前から覆う。
+        if (needsCover || enabled()) updateLock(true)
     }
 
     private suspend fun verify() {
@@ -112,7 +122,10 @@ internal class IosAppLock(
 
         currentCoroutineContext().ensureActive()
 
+        needsCover = locked
+
         if (locked) {
+            updateLock(true)
             prompting = true
             val success = authenticate()
 
@@ -141,6 +154,8 @@ internal class IosAppLock(
 
         if (value != null) return value
 
+        needsCover = true
+        updateLock(true)
         delay(1.seconds)
 
         return load() ?: true

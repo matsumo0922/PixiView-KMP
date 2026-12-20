@@ -69,9 +69,66 @@ class IosAppLockTest {
         assertFalse(fixture.allowed)
     }
 
+    @Test
+    fun disabledDoesNotCoverOnSubsequentResumes() = runTest {
+        val fixture = Fixture(this)
+
+        fixture.enabled = false
+        fixture.begin()
+
+        assertTrue(fixture.covers.first())
+        assertTrue(fixture.allowed)
+
+        fixture.covers.clear()
+        fixture.lock.pause()
+        fixture.begin()
+        fixture.lock.stop()
+        fixture.begin()
+
+        assertFalse(true in fixture.covers)
+        assertEquals(0, fixture.prompts)
+    }
+
+    @Test
+    fun enablingBeforeStopCoversBeforeReading() = runTest {
+        val fixture = Fixture(this)
+
+        fixture.enabled = false
+        fixture.begin()
+        fixture.enabled = true
+        fixture.lock.stop()
+
+        assertTrue(fixture.covers.last())
+
+        fixture.begin()
+
+        assertEquals(1, fixture.prompts)
+        assertFalse(fixture.allowed)
+
+        fixture.finish()
+    }
+
+    @Test
+    fun readErrorAfterDisabledCoversWhileRetrying() = runTest {
+        val fixture = Fixture(this)
+
+        fixture.enabled = false
+        fixture.begin()
+        fixture.lock.pause()
+        fixture.unreadable = true
+        fixture.begin()
+
+        assertTrue(fixture.covers.last())
+        assertFalse(fixture.allowed)
+
+        fixture.lock.stop()
+    }
+
     /** 認証が終わるタイミングを制御する。 */
     private class Fixture(scope: CoroutineScope) {
         val answer = CompletableDeferred<Boolean>()
+        val covers = mutableListOf<Boolean>()
+        var enabled = true
         var allowed = false
         var failed = false
         var unreadable = false
@@ -79,12 +136,13 @@ class IosAppLockTest {
         var reads = 0
         val lock = IosAppLock(
             scope = scope,
+            enabled = { enabled },
             usesLock = {
                 reads++
                 check(!unreadable)
-                true
+                enabled
             },
-            updateLock = {},
+            updateLock = { covers.add(it) },
             authenticate = {
                 prompts++
                 answer.await()
