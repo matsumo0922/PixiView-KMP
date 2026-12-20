@@ -1,9 +1,11 @@
 package me.matsumo.fanbox.core.repository
 
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import platform.Foundation.NSNotificationCenter
 import platform.Foundation.NSOperationQueue
@@ -31,10 +33,10 @@ class InterruptedDownloads {
 internal class IosDownloadExecution(private val notices: InterruptedDownloads) : DownloadExecution {
     override fun notifyPartial() = notices.notifyPartial()
 
-    override suspend fun begin(onExpired: () -> Unit): DownloadLease? = withContext(Dispatchers.Main.immediate) {
+    override suspend fun begin(run: DownloadRun, onExpired: () -> Unit): DownloadLease? = withContext(Dispatchers.Main.immediate) {
         if (!isForeground()) return@withContext null
 
-        beginTask(onExpired)
+        beginTask(run, onExpired)
     }
 
     override suspend fun awaitForeground() = withContext(Dispatchers.Main.immediate) {
@@ -59,7 +61,7 @@ internal class IosDownloadExecution(private val notices: InterruptedDownloads) :
         }
     }
 
-    private fun beginTask(onExpired: () -> Unit): DownloadLease {
+    private fun beginTask(run: DownloadRun, onExpired: () -> Unit): DownloadLease {
         val app = UIApplication.sharedApplication
         val grant = BackgroundGrant(
             onExpired = onExpired,
@@ -81,13 +83,62 @@ internal class IosDownloadExecution(private val notices: InterruptedDownloads) :
             queue = NSOperationQueue.mainQueue,
         ) { grant.backgrounded() }
 
-        return DownloadLease {
+        val continuation = continueDownload(
+            run = run,
+            onStarted = grant::end,
+            onExpired = onExpired,
+        )
+
+        return DownloadLease { isSuccessful ->
             withContext(Dispatchers.Main.immediate) {
                 center.removeObserver(observer)
                 grant.end()
+                continuation?.end(isSuccessful)
             }
         }
     }
 }
 
 internal fun isForeground(): Boolean = UIApplication.sharedApplication.applicationState == UIApplicationState.UIApplicationStateActive
+
+/** Swift が担当する継続処理。単一の待機列からメインスレッドで直列に呼び出す。 */
+interface ContinuedDownload {
+    fun submit(onStarted: () -> Unit, onStopped: () -> Unit): Boolean
+    fun update(units: Int)
+    fun finish(isSuccessful: Boolean)
+}
+
+private var scheduler: ContinuedDownload? = null
+
+fun registerContinuedDownload(bridge: ContinuedDownload) {
+    scheduler = bridge
+}
+
+private fun continueDownload(
+    run: DownloadRun,
+    onStarted: () -> Unit,
+    onExpired: () -> Unit,
+): DownloadLease? {
+    val bridge = scheduler
+    val accepted = submitContinuation(bridge != null) {
+        requireNotNull(bridge).submit(
+            onStarted = onStarted,
+            onStopped = {
+                // OS の期限切れとシステム UI の取消を識別できない場合、取消を優先する。
+                run.cancelRetry()
+                onExpired()
+            },
+        )
+    }
+
+    if (!accepted || bridge == null) return null
+
+    val updates = CoroutineScope(Dispatchers.Main.immediate).launch {
+        run.progress.units.collect(bridge::update)
+    }
+
+    return DownloadLease { isSuccessful ->
+        updates.cancel()
+        bridge.finish(isSuccessful)
+    }
+}

@@ -161,11 +161,13 @@ internal class DownloadPostsRepositoryImpl<T : Any>(
 
                 // ここからは save が中断時も一時データを破棄する。
                 received[index] = null
-                saveItem(
+                val isSaved = saveItem(
                     item = item,
                     requestType = request.requestType,
                     data = data,
                 )
+
+                if (isSaved) run.progress.saved(items.size)
             }
         } finally {
             for ((_, data) in received.filterNotNull()) storage.discard(data)
@@ -194,7 +196,7 @@ internal class DownloadPostsRepositoryImpl<T : Any>(
         item: Item,
         requestType: RequestType,
         data: T,
-    ) {
+    ): Boolean {
         val result = attempt("Failed to save item: ${item.name}") {
             storage.save(
                 item = item,
@@ -205,6 +207,8 @@ internal class DownloadPostsRepositoryImpl<T : Any>(
 
         currentCoroutineContext().ensureActive()
         logResult(item, result.isSuccess)
+
+        return result.isSuccess
     }
 
     private fun reportDownloadFailure(exception: Throwable) {
@@ -235,10 +239,10 @@ internal class DownloadPostsRepositoryImpl<T : Any>(
     }
 
     private fun updateProgress(request: FanboxDownloadItems, progress: List<MutableStateFlow<Float>>) {
-        state.value = DownloadState.Downloading(
-            items = request,
-            progress = progress.sumOf { it.value.toDouble() }.toFloat() / progress.size,
-        )
+        val fraction = progress.sumOf { it.value.toDouble() }.toFloat() / progress.size
+
+        running.value?.progress?.receiving(fraction)
+        state.value = DownloadState.Downloading(request, fraction)
     }
 
     private suspend fun transfer(item: Item, onProgress: (Float) -> Unit): Pair<Item, T>? {

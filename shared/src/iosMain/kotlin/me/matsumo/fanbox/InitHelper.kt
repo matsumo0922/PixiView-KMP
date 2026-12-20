@@ -14,6 +14,8 @@ import me.matsumo.fanbox.core.common.util.CrashReporter
 import me.matsumo.fanbox.core.common.util.registerCrashReporter
 import me.matsumo.fanbox.core.logs.logger.AnalyticsReporter
 import me.matsumo.fanbox.core.logs.logger.registerAnalyticsReporter
+import me.matsumo.fanbox.core.repository.ContinuedDownload
+import me.matsumo.fanbox.core.repository.registerContinuedDownload
 import me.matsumo.fanbox.di.applyModules
 import okio.Path.Companion.toPath
 import org.koin.core.context.startKoin
@@ -29,6 +31,10 @@ fun initCrashReporter(reporter: CrashReporter) {
 
 fun initAnalyticsReporter(reporter: AnalyticsReporter) {
     registerAnalyticsReporter(reporter)
+}
+
+fun initContinuedDownload(bridge: ContinuedDownload) {
+    registerContinuedDownload(bridge)
 }
 
 fun initKoin() {

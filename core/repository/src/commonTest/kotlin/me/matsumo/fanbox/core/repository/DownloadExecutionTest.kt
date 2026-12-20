@@ -121,7 +121,7 @@ internal class FakeExecution(
     var isForeground = true
     private lateinit var handler: () -> Unit
 
-    override suspend fun begin(onExpired: () -> Unit): DownloadLease? {
+    override suspend fun begin(run: DownloadRun, onExpired: () -> Unit): DownloadLease? {
         if (!isForeground) return null
 
         handler = onExpired

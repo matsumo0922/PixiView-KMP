@@ -5,3 +5,5 @@
   Created by daichi-matsumoto on 2024/03/11.
   Copyright © 2024 orgName. All rights reserved.
 */
+"download.title" = "Downloading";
+"download.subtitle" = "Receiving and saving images and attachments";

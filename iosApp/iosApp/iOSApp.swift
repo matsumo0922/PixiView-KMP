@@ -38,6 +38,10 @@ class PixiViewDelegate: NSObject, UIApplicationDelegate, ObservableObject {
         _ application: UIApplication,
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
+        if #available(iOS 26.0, *) {
+            InitHelperKt.doInitContinuedDownload(bridge: DownloadScheduler())
+        }
+
         FirebaseApp.configure()
         InitHelperKt.doInitCrashReporter(reporter: FirebaseCrashReporter())
         InitHelperKt.doInitAnalyticsReporter(reporter: FirebaseAnalyticsReporter())
