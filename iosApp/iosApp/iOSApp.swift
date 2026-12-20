@@ -32,21 +32,29 @@ struct iOSApp: App {
     }
 }
 
+@MainActor
 class PixiViewDelegate: NSObject, UIApplicationDelegate, ObservableObject {
-    
+    private static var hasInitialized = false
+
     func application(
         _ application: UIApplication,
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
-        if #available(iOS 26.0, *) {
-            InitHelperKt.doInitContinuedDownload(bridge: DownloadScheduler())
-        }
+        guard !Self.hasInitialized else { return true }
+        Self.hasInitialized = true
 
         FirebaseApp.configure()
         InitHelperKt.doInitCrashReporter(reporter: FirebaseCrashReporter())
         InitHelperKt.doInitAnalyticsReporter(reporter: FirebaseAnalyticsReporter())
+        InitHelperKt.doInitNapier()
+
+        if #available(iOS 26.0, *) {
+            InitHelperKt.doInitContinuedDownload(bridge: DownloadScheduler())
+        }
+
+        InitHelperKt.doInitKoin()
         GADMobileAds.sharedInstance().start(completionHandler: nil)
-        
+
         return true
     }
 }
