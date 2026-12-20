@@ -1,8 +1,10 @@
 package me.matsumo.fanbox.core.repository
 
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 import me.matsumo.fanbox.core.model.FanboxDownloadItems.Item
 import me.matsumo.fanbox.core.model.FanboxDownloadItems.Item.Type
 import me.matsumo.fanbox.core.model.FanboxDownloadItems.RequestType
@@ -37,17 +39,14 @@ internal class IosDownloadStorage(
         return path
     }
 
-    override suspend fun awaitSave(item: Item) {
-        if (item.type == Type.Image) {
-            if (!hasPhotoAccess()) awaitForeground()
-
-            return
+    override suspend fun shouldAwaitForeground(item: Item): Boolean {
+        // 設定の読み取り失敗は save で添付単位の失敗として扱う。
+        val needsForeground = when (item.type) {
+            Type.Image -> !hasPhotoAccess()
+            Type.File -> folderResult { selection?.current() }.getOrNull() != null
         }
 
-        // 設定を読めない場合も、実際の保存処理で添付単位の失敗として扱う。
-        val selected = folderResult { selection?.current() }.getOrNull()
-
-        if (selected != null) awaitForeground()
+        return needsForeground && withContext(Dispatchers.Main.immediate) { !isForeground() }
     }
 
     override suspend fun save(

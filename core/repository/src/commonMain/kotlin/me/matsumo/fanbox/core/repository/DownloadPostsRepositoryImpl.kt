@@ -94,13 +94,14 @@ internal class DownloadPostsRepositoryImpl<T : Any>(
         running.value = run
 
         try {
-            run.execute(execution) { claimAndProcess(request, run) }
+            val result = run.execute(execution) { claimAndProcess(request, run) }
 
-            if (run.shouldRetry) requeue(request, run)
+            // 通常完了では次の取得までサービスの前景表示を維持し、未開始・中断時は古い進捗を消す。
+            if (result == RunResult.Retry) requeue(request, run)
+            if (result == RunResult.Partial) execution.notifyPartial()
+            if (result != RunResult.Completed) state.value = DownloadState.None
         } finally {
             running.value = null
-
-            if (execution !== ServiceExecution) state.value = DownloadState.None
         }
     }
 
@@ -109,7 +110,6 @@ internal class DownloadPostsRepositoryImpl<T : Any>(
         pending.update { queue ->
             if (run.isCancelled || queue.any { it.key == request.key }) queue else listOf(request) + queue
         }
-        state.value = DownloadState.None
 
         if (run.isCancelled) cancelDownload(request.key)
     }
@@ -145,7 +145,16 @@ internal class DownloadPostsRepositoryImpl<T : Any>(
             for ((index, download) in received.withIndex()) {
                 val (item, data) = download ?: continue
 
-                storage.awaitSave(item)
+                if (storage.shouldAwaitForeground(item)) {
+                    run.resumeInForeground { isWaiting ->
+                        // 待機中はキューで取消ボタンを表示し、保存再開後は受信完了に戻す。
+                        state.value = DownloadState.Downloading(
+                            items = request,
+                            progress = if (isWaiting) -1f else 1f,
+                        )
+                    }
+                }
+
                 currentCoroutineContext().ensureActive()
 
                 if (!run.startSaving()) return

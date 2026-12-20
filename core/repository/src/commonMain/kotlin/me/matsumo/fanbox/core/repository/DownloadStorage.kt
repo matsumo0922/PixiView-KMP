@@ -11,7 +11,7 @@ internal interface DownloadStorage<T> {
     suspend fun receive(item: Item, transfer: ChunkTransfer): T
 
     /** 前面での操作が必要な場合は、受信済みデータの所有権を移す前に待機する。 */
-    suspend fun awaitSave(item: Item) = Unit
+    suspend fun shouldAwaitForeground(item: Item): Boolean = false
 
     /** 保存失敗時は例外を伝え、結果にかかわらず一時データを破棄する。 */
     suspend fun save(

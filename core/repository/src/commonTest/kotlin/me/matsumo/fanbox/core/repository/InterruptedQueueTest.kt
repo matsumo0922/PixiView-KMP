@@ -9,13 +9,19 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
 import me.matsumo.fanbox.core.model.DownloadFileType
 import me.matsumo.fanbox.core.model.FanboxDownloadItems.Item
+import me.matsumo.fanbox.core.model.FanboxDownloadItems.Item.Type
 import me.matsumo.fanbox.core.model.FanboxDownloadItems.RequestType
+import me.matsumo.fanbox.core.model.fanbox.Post
+import me.matsumo.fanbox.core.model.fanbox.PostDetail
+import me.matsumo.fanbox.core.model.fanbox.PostDetail.Body
 import me.matsumo.fanbox.core.model.fanbox.PostDetail.FileItem
 import me.matsumo.fanbox.core.model.fanbox.PostId
 import me.matsumo.fanbox.core.model.fanbox.PostItemId
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 
 /** 実際の監視ループに二件を渡し、前面復帰後の順番と回収を検証する。 */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -75,6 +81,54 @@ class InterruptedQueueTest {
         )
     }
 
+    @Test
+    fun keepsAttachmentWhileSuspended() = runTest {
+        verifyPause(false)
+    }
+
+    @Test
+    fun keepsPostAttachmentAfterSavingPhoto() = runTest {
+        verifyPause(true)
+    }
+
+    private fun TestScope.verifyPause(isWholePost: Boolean) {
+        val queue = Queue(backgroundScope, true)
+        val count = if (isWholePost) 2 else 1
+
+        queue.pauseOnFile(isWholePost)
+        advanceTimeBy(60.seconds)
+
+        assertEquals(1, queue.execution.ends)
+        assertEquals(0, queue.discards)
+        assertEquals(count - 1, queue.saved.size)
+
+        queue.execution.resumed.complete(Unit)
+        advanceTimeBy(1.seconds)
+
+        assertEquals(2, queue.execution.ends)
+        assertEquals(count, queue.transfers)
+        assertEquals(count, queue.saved.size)
+        assertEquals(0, queue.execution.partial)
+    }
+
+    @Test
+    fun cancellationWhilePausedDiscardsAttachment() = runTest {
+        val queue = Queue(backgroundScope, true)
+
+        queue.pauseOnFile(false)
+        verifyDiscard(queue)
+    }
+
+    private fun TestScope.verifyDiscard(queue: Queue) {
+        advanceTimeBy(1.seconds)
+        queue.cancelFirst()
+        advanceTimeBy(1.seconds)
+
+        assertEquals(1, queue.execution.ends)
+        assertEquals(1, queue.discards)
+        assertEquals(0, queue.saved.size)
+    }
+
     /** 最初のリクエストの受信中または保存直前にだけ期限切れを発生させる。 */
     private class Queue(scope: CoroutineScope, private val isReceived: Boolean) : DownloadStorage<Item> {
         val execution = FakeExecution()
@@ -82,10 +136,12 @@ class InterruptedQueueTest {
         var discards = 0
         var transfers = 0
         var shouldCancel = false
+        private var shouldPause = false
+        private val postId = PostId("post")
         private lateinit var firstKey: String
         private val repository = DownloadPostsRepositoryImpl(
             storage = this,
-            getPostDetail = { error("unexpected post") },
+            getPostDetail = { detail() },
             download = { _, _, _ -> error("unexpected network") },
             fileType = { DownloadFileType.ORIGINAL },
             scope = scope,
@@ -94,6 +150,22 @@ class InterruptedQueueTest {
             reportFailure = { error("unexpected failure") },
             logDownload = { _, _ -> },
         )
+
+        fun cancelFirst() = repository.cancelDownload(firstKey)
+
+        fun pauseOnFile(isWholePost: Boolean) {
+            shouldPause = true
+
+            if (isWholePost) {
+                repository.requestDownloadPost(
+                    post = post(),
+                    isIgnoreFiles = false,
+                )
+            } else {
+                enqueueFile("first")
+                firstKey = keys().first()
+            }
+        }
 
         fun keys() = repository.reservingPosts.value.map { it.key }
 
@@ -106,7 +178,6 @@ class InterruptedQueueTest {
         }
 
         private fun enqueueFile(key: String) {
-            val postId = PostId("post")
             val item = FileItem(
                 id = PostItemId(key),
                 postId = postId,
@@ -137,8 +208,16 @@ class InterruptedQueueTest {
             return item
         }
 
-        override suspend fun awaitSave(item: Item) {
+        override suspend fun shouldAwaitForeground(item: Item): Boolean {
+            if (shouldPause) {
+                execution.isForeground = false
+
+                return item.type == Type.File
+            }
+
             if (transfers == 1 && isReceived) execution.expire()
+
+            return false
         }
 
         override suspend fun save(
@@ -154,5 +233,57 @@ class InterruptedQueueTest {
         }
 
         override suspend fun getSaveDirectory(requestType: RequestType) = "test"
+
+        private fun detail(): PostDetail {
+            val file = FileItem(
+                id = PostItemId("attachment"),
+                postId = postId,
+                name = "photo",
+                extension = "jpg",
+                size = 1,
+                url = "photo",
+            )
+
+            return PostDetail(
+                id = postId,
+                title = "post",
+                body = Body.File(
+                    text = "",
+                    files = listOf(file),
+                ),
+                coverImageUrl = null,
+                commentCount = 0,
+                excerpt = "",
+                feeRequired = 0,
+                hasAdultContent = false,
+                imageForShare = "",
+                isLiked = false,
+                isRestricted = false,
+                likeCount = 0,
+                tags = emptyList(),
+                updatedDatetime = Instant.fromEpochMilliseconds(0),
+                publishedDatetime = Instant.fromEpochMilliseconds(0),
+                nextPost = null,
+                prevPost = null,
+                user = null,
+            )
+        }
+
+        private fun post() = Post(
+            id = postId,
+            title = "post",
+            cover = null,
+            user = null,
+            excerpt = "",
+            feeRequired = 0,
+            hasAdultContent = false,
+            isLiked = false,
+            isRestricted = false,
+            likeCount = 0,
+            commentCount = 0,
+            tags = emptyList(),
+            publishedDatetime = Instant.fromEpochMilliseconds(0),
+            updatedDatetime = Instant.fromEpochMilliseconds(0),
+        )
     }
 }

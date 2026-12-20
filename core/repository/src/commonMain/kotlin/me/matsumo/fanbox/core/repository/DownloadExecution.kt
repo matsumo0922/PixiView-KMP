@@ -1,6 +1,7 @@
 package me.matsumo.fanbox.core.repository
 
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -12,6 +13,7 @@ import kotlinx.coroutines.withContext
 /** 取得直前の実行可否を判定し、前面に戻るまで開始できないときは null を返す。 */
 internal interface DownloadExecution {
     suspend fun begin(onExpired: () -> Unit): DownloadLease?
+    suspend fun awaitForeground() = Unit
     fun notifyPartial() = Unit
 }
 
@@ -73,16 +75,28 @@ private enum class Phase {
     Finished,
 }
 
+/** 待機列に戻すか、利用者に中断を通知するかを決める処理結果。 */
+internal enum class RunResult {
+    Completed,
+    Stopped,
+    Retry,
+    Partial,
+}
+
 /** 実行ごとに子 Job を分離し、古い期限切れ通知の影響をこの実行内に限定する。 */
 internal class DownloadRun(val key: String) {
+    private val waiting = MutableStateFlow<Job?>(null)
+    private var lease: DownloadLease? = null
+    private lateinit var child: Job
+    private lateinit var execution: DownloadExecution
     private val phase = MutableStateFlow(Phase.Receiving)
     private val cancelled = MutableStateFlow(false)
 
     val isCancelled: Boolean get() = cancelled.value
-    val shouldRetry: Boolean get() = phase.value == Phase.Retry && !isCancelled
 
     fun cancelRetry() {
         cancelled.value = true
+        waiting.value?.cancel()
     }
 
     fun startSaving(): Boolean {
@@ -91,33 +105,76 @@ internal class DownloadRun(val key: String) {
         return phase.value == Phase.Saving
     }
 
-    suspend fun execute(execution: DownloadExecution, process: suspend () -> Unit) = supervisorScope {
-        val child = launch(start = CoroutineStart.LAZY) {
+    suspend fun resumeInForeground(onWaiting: (Boolean) -> Unit) {
+        val job = currentCoroutineContext()[Job] ?: error("Missing download job")
+
+        waiting.value = job
+
+        try {
+            if (isCancelled) job.cancel()
+
+            release()
+            onWaiting(true)
+
+            do {
+                execution.awaitForeground()
+                acquire()
+            } while (lease == null)
+        } finally {
+            waiting.value = null
+        }
+
+        currentCoroutineContext().ensureActive()
+        onWaiting(false)
+    }
+
+    suspend fun execute(execution: DownloadExecution, process: suspend () -> Unit): RunResult = supervisorScope {
+        this@DownloadRun.execution = execution
+        child = launch(start = CoroutineStart.LAZY) {
             try {
                 process()
             } finally {
                 finish()
             }
         }
-        var lease: DownloadLease? = null
 
         try {
-            withContext(NonCancellable) {
-                lease = execution.begin {
-                    if (expire()) child.cancel()
-                }
-            }
-
-            currentCoroutineContext().ensureActive()
+            acquire()
 
             if (lease == null) child.cancel()
 
             child.join()
 
-            if (phase.value == Phase.Partial) execution.notifyPartial()
+            result()
         } finally {
-            withContext(NonCancellable) { lease?.end() }
+            release()
         }
+    }
+
+    private suspend fun acquire() {
+        currentCoroutineContext().ensureActive()
+
+        withContext(NonCancellable) {
+            lease = execution.begin {
+                if (expire()) child.cancel()
+            }
+        }
+
+        currentCoroutineContext().ensureActive()
+    }
+
+    private suspend fun release() {
+        val current = lease ?: return
+
+        lease = null
+        withContext(NonCancellable) { current.end() }
+    }
+
+    private fun result(): RunResult = when {
+        phase.value == Phase.Partial -> RunResult.Partial
+        phase.value == Phase.Retry && !isCancelled -> RunResult.Retry
+        lease == null || child.isCancelled -> RunResult.Stopped
+        else -> RunResult.Completed
     }
 
     private fun expire(): Boolean = phase.compareAndSet(Phase.Receiving, Phase.Retry) ||

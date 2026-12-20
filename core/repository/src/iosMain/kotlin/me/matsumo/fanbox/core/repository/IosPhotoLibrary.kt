@@ -47,7 +47,7 @@ private fun addPhoto(url: NSURL) {
 }
 
 private suspend fun requestPhotoAccess() = withContext(Dispatchers.Main.immediate) {
-    awaitForeground()
+    check(isForeground()) { "Photo authorization requires foreground" }
 
     val status = suspendCancellableCoroutine { continuation ->
         PHPhotoLibrary.requestAuthorizationForAccessLevel(PHAccessLevelAddOnly) {

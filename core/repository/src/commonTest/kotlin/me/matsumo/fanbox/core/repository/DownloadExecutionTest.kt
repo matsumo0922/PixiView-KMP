@@ -58,14 +58,10 @@ class DownloadExecutionTest {
     }
 
     private suspend fun verifyEarlyExpiry(run: DownloadRun, execution: FakeExecution) {
-        run.execute(execution) { error("unexpected start") }
+        val result = run.execute(execution) { error("unexpected start") }
 
-        assertTrue(run.shouldRetry)
+        assertEquals(RunResult.Retry, result)
         assertEquals(1, execution.ends)
-
-        run.cancelRetry()
-
-        assertFalse(run.shouldRetry)
     }
 
     @Test
@@ -77,15 +73,14 @@ class DownloadExecutionTest {
     }
 
     private suspend fun verifySaveExpiry(run: DownloadRun, execution: FakeExecution) {
-        run.execute(execution) {
+        val result = run.execute(execution) {
             assertTrue(
                 actual = run.startSaving(),
             )
             execution.expire()
         }
 
-        assertFalse(run.shouldRetry)
-        assertEquals(1, execution.partial)
+        assertEquals(RunResult.Partial, result)
         assertEquals(1, execution.ends)
     }
 
@@ -104,7 +99,7 @@ class DownloadExecutionTest {
     }
 
     private fun verifyCancelled(run: DownloadRun, execution: FakeExecution) {
-        assertFalse(run.shouldRetry)
+        assertFalse(run.isCancelled)
         assertEquals(1, execution.ends)
         assertEquals(0, execution.partial)
     }
@@ -120,6 +115,7 @@ internal class FakeExecution(
     private val shouldExpireImmediately: Boolean = false,
 ) : DownloadExecution {
     val started = CompletableDeferred<Unit>()
+    val resumed = CompletableDeferred<Unit>()
     var ends = 0
     var partial = 0
     var isForeground = true
@@ -134,6 +130,11 @@ internal class FakeExecution(
         if (shouldExpireImmediately) expire()
 
         return DownloadLease { ends++ }
+    }
+
+    override suspend fun awaitForeground() {
+        resumed.await()
+        isForeground = true
     }
 
     fun expire() {
