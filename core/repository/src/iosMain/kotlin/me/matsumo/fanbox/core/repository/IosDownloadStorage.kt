@@ -2,6 +2,7 @@ package me.matsumo.fanbox.core.repository
 
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.first
 import me.matsumo.fanbox.core.model.FanboxDownloadItems.Item
 import me.matsumo.fanbox.core.model.FanboxDownloadItems.Item.Type
 import me.matsumo.fanbox.core.model.FanboxDownloadItems.RequestType
@@ -11,14 +12,18 @@ import kotlin.uuid.Uuid
 
 /**
  * 受信データを一時ファイルへ逐次書き込み、画像は写真ライブラリに保存する。
- * 添付ファイルは Documents/FANBOX 配下の files または投稿者名のフォルダに移動し、同名のファイルは上書きしない。
+ * 添付ファイルは 選択先または Documents/FANBOX 配下の files または投稿者名のフォルダに移動し、同名のファイルは上書きしない。
  */
 internal class IosDownloadStorage(
+    private val selection: AttachmentDirectory? = null,
     private val documents: String = NSHomeDirectory() + "/Documents",
     private val temporaryDirectory: String = NSTemporaryDirectory(),
     private val savePhoto: suspend (String) -> Unit = ::savePhotoResource,
 ) : DownloadStorage<String> {
-    override suspend fun getSaveDirectory(requestType: RequestType): String = "Unknown"
+    override suspend fun getSaveDirectory(requestType: RequestType): String = when (requestType) {
+        RequestType.Image -> "Photos"
+        else -> selection?.displayName?.first() ?: "Documents/FANBOX"
+    }
 
     override suspend fun receive(item: Item, transfer: ChunkTransfer): String {
         val name = item.downloadFileName(
@@ -39,10 +44,24 @@ internal class IosDownloadStorage(
         try {
             currentCoroutineContext().ensureActive()
 
-            when (item.type) {
-                Type.Image -> savePhoto(data)
+            val token = if (item.type == Type.File) selection?.current() else null
+            val target = attachmentTarget(
+                type = item.type,
+                request = requestType,
+                hasSelection = token != null,
+            )
 
-                Type.File -> moveDownload(
+            when (target) {
+                AttachmentTarget.Photos -> savePhoto(data)
+
+                AttachmentTarget.Selected -> requireNotNull(selection).save(
+                    token = requireNotNull(token),
+                    source = data,
+                    directory = requestType.directoryName(),
+                    fileName = item.downloadFileName(item.name),
+                )
+
+                AttachmentTarget.Default -> moveDownload(
                     path = data,
                     documents = documents,
                     directory = requestType.directoryName(),

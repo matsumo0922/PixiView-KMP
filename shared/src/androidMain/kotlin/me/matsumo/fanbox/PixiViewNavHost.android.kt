@@ -349,3 +349,6 @@ private fun RequestPermissionDialog(
         }
     }
 }
+
+@Composable
+internal actual fun DownloadFailure(onSettings: () -> Unit) = Unit

@@ -452,4 +452,14 @@
     <string name="error_pop_required_title">FANBOX verification required</string>
     <string name="error_pop_required_description">Verification on FANBOX is required to view this post. Try reloading the post. If the problem persists, sign in again with the same account.</string>
     <string name="error_pop_required_generic">Verification on FANBOX is required. If the problem persists, sign in again with the same account.</string>
+    <string name="ios_photos">Photo Library</string>
+    <string name="ios_attachments">Attachments</string>
+    <string name="ios_default_folder">Default · Documents/FANBOX</string>
+    <string name="ios_by_creator">Attachments from batch downloads are grouped by creator.</string>
+    <string name="ios_choose_folder">Choose folder</string>
+    <string name="ios_reset_folder">Restore default</string>
+    <string name="ios_reselect_folder">Choose the folder again</string>
+    <string name="ios_folder_failure">Some attachments could not be saved. Check the folder and download them again.</string>
+    <string name="ios_folder_settings">Folder settings</string>
+    <string name="ios_choose_failed">Could not update the folder.</string>
 </resources>

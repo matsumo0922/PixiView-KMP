@@ -439,4 +439,14 @@
     <string name="error_pop_required_title">Требуется проверка FANBOX</string>
     <string name="error_pop_required_description">Для просмотра этой публикации требуется проверка на FANBOX. Загрузите публикацию заново. Если проблема повторится, войдите снова в ту же учётную запись.</string>
     <string name="error_pop_required_generic">Требуется проверка на FANBOX. Если проблема повторится, войдите снова в ту же учётную запись.</string>
+    <string name="ios_photos">Медиатека</string>
+    <string name="ios_attachments">Вложения</string>
+    <string name="ios_default_folder">По умолчанию (Documents/FANBOX)</string>
+    <string name="ios_by_creator">При загрузке публикаций вложения группируются по авторам.</string>
+    <string name="ios_choose_folder">Выбрать папку</string>
+    <string name="ios_reset_folder">По умолчанию</string>
+    <string name="ios_reselect_folder">Выберите папку заново</string>
+    <string name="ios_folder_failure">Некоторые вложения не сохранены. Проверьте папку и загрузите их снова.</string>
+    <string name="ios_folder_settings">Настройки папки</string>
+    <string name="ios_choose_failed">Не удалось изменить папку.</string>
 </resources>

@@ -1,5 +1,6 @@
 package me.matsumo.fanbox.core.repository.di
 
+import me.matsumo.fanbox.core.repository.AttachmentDirectory
 import me.matsumo.fanbox.core.repository.DownloadPostsRepository
 import me.matsumo.fanbox.core.repository.GuestCacheFactory
 import me.matsumo.fanbox.core.repository.IosDownloadStorage
@@ -11,9 +12,13 @@ import org.koin.core.module.Module
 import org.koin.dsl.module
 
 actual val repositorySubModule: Module = module {
+    single { AttachmentDirectory() }
+
     single<DownloadPostsRepository> {
         createDownloadRepository(
-            storage = IosDownloadStorage(),
+            storage = IosDownloadStorage(
+                selection = get(),
+            ),
             userDataStore = get(),
             fanboxRepository = get(),
             scope = get(),
