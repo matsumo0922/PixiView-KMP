@@ -11,6 +11,7 @@ import io.github.aakira.napier.Napier
 import kotlinx.collections.immutable.toImmutableMap
 import me.matsumo.fanbox.core.ui.ads.LocalBannerFactory
 import me.matsumo.fanbox.core.ui.ads.LocalPrivacyOptions
+import me.matsumo.fanbox.core.ui.ads.invalidateRewardAd
 import org.koin.compose.KoinContext
 import platform.UIKit.UIViewController
 
@@ -36,6 +37,8 @@ fun updateAdPermission(
     promptComplete: Boolean,
     optionsRequired: Boolean,
 ) {
+    if (!ready) invalidateRewardAd()
+
     adsReady.value = ready
     adPromptComplete.value = promptComplete
     privacyOptions.value = if (optionsRequired) adConsent?.let { it::privacyOptions } else null

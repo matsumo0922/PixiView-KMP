@@ -1,5 +1,7 @@
 package me.matsumo.fanbox.core.ui.di
 
+import me.matsumo.fanbox.core.common.PixiViewConfig
+import me.matsumo.fanbox.core.ui.ads.AndroidRewardBridge
 import me.matsumo.fanbox.core.ui.ads.NativeAdsPreLoader
 import me.matsumo.fanbox.core.ui.ads.RewardAdLoader
 import me.matsumo.fanbox.core.ui.extensition.NavigatorExtension
@@ -32,8 +34,10 @@ actual val uiSubModule: Module = module {
 
     single<RewardAdLoader> {
         RewardAdLoader(
-            context = get(),
-            pixiViewConfig = get(),
+            bridge = AndroidRewardBridge(
+                context = get(),
+            ),
+            unitId = get<PixiViewConfig>().rewardAdUnitId,
         )
     }
 }

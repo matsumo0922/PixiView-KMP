@@ -17,7 +17,9 @@ import me.matsumo.fanbox.core.logs.logger.registerAnalyticsReporter
 import me.matsumo.fanbox.core.repository.ContinuedDownload
 import me.matsumo.fanbox.core.repository.registerContinuedDownload
 import me.matsumo.fanbox.core.ui.ads.InterstitialBridge
+import me.matsumo.fanbox.core.ui.ads.RewardAdBridge
 import me.matsumo.fanbox.core.ui.ads.registerInterstitialBridge
+import me.matsumo.fanbox.core.ui.ads.registerRewardAd
 import me.matsumo.fanbox.di.applyModules
 import me.matsumo.fanbox.feature.service.di.newContentCheckModule
 import okio.Path.Companion.toPath
@@ -42,6 +44,10 @@ fun initContinuedDownload(bridge: ContinuedDownload) {
 
 fun initInterstitial(bridge: InterstitialBridge) {
     registerInterstitialBridge(bridge)
+}
+
+fun initReward(bridge: RewardAdBridge) {
+    registerRewardAd(bridge, BuildKonfig.ADMOB_IOS_REWARD_AD_UNIT_ID)
 }
 
 fun initKoin() {

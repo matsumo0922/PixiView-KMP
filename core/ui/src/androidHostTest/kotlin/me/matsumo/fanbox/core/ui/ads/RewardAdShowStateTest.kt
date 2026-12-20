@@ -55,4 +55,15 @@ class RewardAdShowStateTest {
 
         assertNull(showState.completeByDismissal())
     }
+
+    @Test
+    fun dismissalWithoutEarningCannotUnlockOnLateCallback() {
+        val state = RewardAdShowState()
+        val closed = state.completeByDismissal()
+
+        state.recordRewardEarned()
+
+        assertEquals(false, closed)
+        assertNull(state.completeByDismissal())
+    }
 }
