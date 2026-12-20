@@ -8,10 +8,20 @@ plugins {
 
 kotlin {
     android {
+        withHostTest {}
         namespace = "me.matsumo.fanbox.feature.service"
     }
 
     sourceSets {
+        commonTest.dependencies {
+            implementation(kotlin("test"))
+            implementation(libs.kotlinx.coroutines.test)
+        }
+
+        getByName("androidHostTest").dependencies {
+            implementation(kotlin("test-junit"))
+        }
+
         commonMain.dependencies {
             implementation(project(":core:common"))
             implementation(project(":core:model"))
