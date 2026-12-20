@@ -48,6 +48,8 @@ private final class ReviewRequester {
     weak var controller: UIViewController?
 
     func request() {
+        // 開発ビルドでは OS が依頼のたびに評価ダイアログを表示するため、依頼しない
+        #if !DEBUG
         guard let scene = controller?.viewIfLoaded?.window?.windowScene,
               scene.activationState == .foregroundActive else { return }
 
@@ -56,5 +58,6 @@ private final class ReviewRequester {
         } else {
             SKStoreReviewController.requestReview(in: scene)
         }
+        #endif
     }
 }
