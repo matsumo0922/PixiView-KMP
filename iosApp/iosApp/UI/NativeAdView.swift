@@ -10,29 +10,28 @@ import SwiftUI
 import GoogleMobileAds
 import shared
 
-struct NativeAdView: View {
-    
-    @EnvironmentObject
-    private var sceneDelegate: PixiViewSceneDelegate
-    
-    @StateObject
-    private var model = NativeAdModel()
-    
-    var body: some View {
-        VStack {
-            if let nativeAd = model.nativeAd {
-                NativeAdItem(nativeAd: nativeAd)
-            }
-        }
-        .background(Color.blue.opacity(0))
-        .onAppear(perform: loadAd)
+final class NativeAdController: UIHostingController<NativeAdView> {
+    init() {
+        super.init(rootView: NativeAdView())
     }
-    
-    private func loadAd() {
-        model.load(
-            windowScene: sceneDelegate.scene,
-            rootViewController: sceneDelegate.window?.rootViewController
-        )
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        guard let scene = view.window?.windowScene else { return }
+        rootView.model.load(windowScene: scene, rootViewController: self)
+    }
+}
+
+struct NativeAdView: View {
+    @ObservedObject fileprivate var model = NativeAdModel()
+
+    var body: some View {
+        if let nativeAd = model.nativeAd {
+            NativeAdItem(nativeAd: nativeAd)
+        }
     }
 }
 
@@ -81,11 +80,12 @@ private class NativeAdModel: NSObject, ObservableObject, GADNativeAdLoaderDelega
     private var adLoader: GADAdLoader?
     private let adUnitID = BuildKonfig.shared.ADMOB_IOS_NATIVE_AD_UNIT_ID
     
-    func load(windowScene: UIWindowScene?, rootViewController: UIViewController?) {
+    func load(windowScene: UIWindowScene, rootViewController: UIViewController) {
+        guard adLoader == nil else { return }
         let request = GADRequest()
         request.scene = windowScene
         
-        adLoader = GADAdLoader(adUnitID: adUnitID, rootViewController: nil, adTypes: [.native], options: nil)
+        adLoader = GADAdLoader(adUnitID: adUnitID, rootViewController: rootViewController, adTypes: [.native], options: nil)
         adLoader!.delegate = self
         adLoader!.load(request)
     }
