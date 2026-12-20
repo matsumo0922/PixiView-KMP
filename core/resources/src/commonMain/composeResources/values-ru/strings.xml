@@ -440,10 +440,7 @@
     <string name="error_pop_required_description">Для просмотра этой публикации требуется проверка на FANBOX. Загрузите публикацию заново. Если проблема повторится, войдите снова в ту же учётную запись.</string>
     <string name="error_pop_required_generic">Требуется проверка на FANBOX. Если проблема повторится, войдите снова в ту же учётную запись.</string>
     <string name="setting_directory_photos">Медиатека</string>
-    <string name="setting_directory_attachments">Вложения</string>
     <string name="setting_directory_default_folder">По умолчанию (Documents/FANBOX)</string>
-    <string name="setting_directory_by_creator">При загрузке публикаций вложения группируются по авторам.</string>
-    <string name="setting_directory_choose_folder">Выбрать папку</string>
     <string name="setting_directory_reset_folder">По умолчанию</string>
     <string name="setting_directory_reselect_folder">Выберите папку заново</string>
     <string name="download_folder_failure">Некоторые вложения не сохранены. Проверьте папку и загрузите их снова.</string>

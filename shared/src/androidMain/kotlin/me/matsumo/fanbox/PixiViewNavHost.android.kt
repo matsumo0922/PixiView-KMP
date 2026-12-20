@@ -58,6 +58,7 @@ import me.matsumo.fanbox.core.resources.notification_permission_request_button
 import me.matsumo.fanbox.core.resources.notification_permission_request_message
 import me.matsumo.fanbox.core.resources.notification_permission_request_title
 import me.matsumo.fanbox.core.ui.extensition.padding
+import me.matsumo.fanbox.core.ui.navigation.PixiViewNavigator
 import me.matsumo.fanbox.core.ui.navigation.deepLinkDestinationOf
 import me.matsumo.fanbox.core.ui.permission.NotificationPermissionState
 import me.matsumo.fanbox.core.ui.permission.rememberNotificationPermissionState
@@ -351,6 +352,6 @@ private fun RequestPermissionDialog(
 }
 
 @Composable
-internal actual fun DownloadFailureDialog(onSettings: () -> Unit, modifier: Modifier) {
+internal actual fun DownloadFailureDialog(navigator: PixiViewNavigator, modifier: Modifier) {
     // Android では外部フォルダの選択に伴う iOS の案内を表示しない。
 }

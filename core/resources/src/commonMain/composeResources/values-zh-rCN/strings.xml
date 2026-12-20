@@ -437,10 +437,7 @@
     <string name="error_pop_required_description">查看此投稿需要完成 FANBOX 验证。请重新加载投稿。如果问题仍然存在，请使用同一账号重新登录。</string>
     <string name="error_pop_required_generic">需要完成 FANBOX 验证。如果问题仍然存在，请使用同一账号重新登录。</string>
     <string name="setting_directory_photos">照片图库</string>
-    <string name="setting_directory_attachments">附件</string>
     <string name="setting_directory_default_folder">默认（Documents/FANBOX）</string>
-    <string name="setting_directory_by_creator">批量下载投稿时，附件按创作者分文件夹保存。</string>
-    <string name="setting_directory_choose_folder">选择文件夹</string>
     <string name="setting_directory_reset_folder">恢复默认</string>
     <string name="setting_directory_reselect_folder">请重新选择文件夹</string>
     <string name="download_folder_failure">部分附件未能保存。请检查保存位置，然后重新下载。</string>

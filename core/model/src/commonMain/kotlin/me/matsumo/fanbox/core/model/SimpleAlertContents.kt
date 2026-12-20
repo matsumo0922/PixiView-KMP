@@ -8,7 +8,9 @@ import me.matsumo.fanbox.core.resources.billing_plus_purchase_message
 import me.matsumo.fanbox.core.resources.billing_plus_purchase_title
 import me.matsumo.fanbox.core.resources.common_block
 import me.matsumo.fanbox.core.resources.common_cancel
+import me.matsumo.fanbox.core.resources.common_close
 import me.matsumo.fanbox.core.resources.common_delete
+import me.matsumo.fanbox.core.resources.common_download
 import me.matsumo.fanbox.core.resources.common_ok
 import me.matsumo.fanbox.core.resources.common_unblock
 import me.matsumo.fanbox.core.resources.creator_block_dialog_message
@@ -18,6 +20,8 @@ import me.matsumo.fanbox.core.resources.creator_posts_download_alert_stop
 import me.matsumo.fanbox.core.resources.creator_posts_download_alert_title
 import me.matsumo.fanbox.core.resources.creator_unblock_dialog_message
 import me.matsumo.fanbox.core.resources.creator_unblock_dialog_title
+import me.matsumo.fanbox.core.resources.download_folder_failure
+import me.matsumo.fanbox.core.resources.download_folder_settings
 import me.matsumo.fanbox.core.resources.post_detail_comment_delete_message
 import me.matsumo.fanbox.core.resources.post_detail_comment_delete_title
 import me.matsumo.fanbox.core.resources.setting_top_information_guest_reload
@@ -97,6 +101,12 @@ enum class SimpleAlertContents(
         descriptionRes = Res.string.creator_unblock_dialog_message,
         positiveTextRes = Res.string.common_unblock,
         negativeTextRes = Res.string.common_cancel,
+    ),
+    DownloadFolderFailure(
+        titleRes = Res.string.common_download,
+        descriptionRes = Res.string.download_folder_failure,
+        positiveTextRes = Res.string.download_folder_settings,
+        negativeTextRes = Res.string.common_close,
     ),
     GuestReload(
         titleRes = Res.string.setting_top_information_guest_reload_title,

@@ -439,10 +439,7 @@
     <string name="error_pop_required_description">이 게시물을 보려면 FANBOX 인증이 필요합니다. 게시물을 다시 불러오세요. 문제가 계속되면 같은 계정으로 다시 로그인해 주세요.</string>
     <string name="error_pop_required_generic">FANBOX 인증이 필요합니다. 문제가 계속되면 같은 계정으로 다시 로그인해 주세요.</string>
     <string name="setting_directory_photos">사진 보관함</string>
-    <string name="setting_directory_attachments">첨부 파일</string>
     <string name="setting_directory_default_folder">기본값(Documents/FANBOX)</string>
-    <string name="setting_directory_by_creator">게시물 일괄 다운로드 시 첨부 파일은 작성자별로 저장됩니다.</string>
-    <string name="setting_directory_choose_folder">폴더 선택</string>
     <string name="setting_directory_reset_folder">기본값으로 복원</string>
     <string name="setting_directory_reselect_folder">폴더를 다시 선택하세요</string>
     <string name="download_folder_failure">일부 첨부 파일을 저장하지 못했습니다. 저장 위치를 확인하고 다시 다운로드하세요.</string>

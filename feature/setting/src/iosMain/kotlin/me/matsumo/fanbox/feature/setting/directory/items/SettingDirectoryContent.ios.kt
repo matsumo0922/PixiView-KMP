@@ -1,16 +1,7 @@
 package me.matsumo.fanbox.feature.setting.directory.items
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -18,20 +9,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.uikit.LocalUIViewController
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import me.matsumo.fanbox.core.repository.AttachmentDirectory
 import me.matsumo.fanbox.core.resources.Res
-import me.matsumo.fanbox.core.resources.setting_directory_attachments
-import me.matsumo.fanbox.core.resources.setting_directory_by_creator
 import me.matsumo.fanbox.core.resources.setting_directory_choose_failed
-import me.matsumo.fanbox.core.resources.setting_directory_choose_folder
 import me.matsumo.fanbox.core.resources.setting_directory_default_folder
 import me.matsumo.fanbox.core.resources.setting_directory_photos
 import me.matsumo.fanbox.core.resources.setting_directory_reselect_folder
 import me.matsumo.fanbox.core.resources.setting_directory_reset_folder
+import me.matsumo.fanbox.core.resources.setting_top_file_directory_file
 import me.matsumo.fanbox.core.resources.setting_top_file_directory_image
+import me.matsumo.fanbox.core.ui.component.SettingTextItem
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
@@ -66,65 +55,40 @@ internal actual fun SettingDirectoryContent(
         onDispose { picker.clear() }
     }
 
-    Column(
-        modifier = modifier.verticalScroll(rememberScrollState()),
-    ) {
-        ListItem(
-            headlineContent = {
-                Text(
-                    text = stringResource(Res.string.setting_top_file_directory_image),
-                )
-            },
-            supportingContent = {
-                Text(
-                    text = stringResource(Res.string.setting_directory_photos),
-                )
-            },
-        )
-        HorizontalDivider()
-        ListItem(
-            headlineContent = {
-                Text(
-                    text = stringResource(Res.string.setting_directory_attachments),
-                )
-            },
-            supportingContent = {
-                Text(
-                    text = name ?: stringResource(Res.string.setting_directory_default_folder),
-                )
-            },
-        )
-        Column(
-            modifier = Modifier.padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(
-                text = stringResource(Res.string.setting_directory_by_creator),
-                style = MaterialTheme.typography.bodyMedium,
+    LazyColumn(modifier) {
+        item {
+            SettingTextItem(
+                modifier = Modifier.fillMaxWidth(),
+                title = Res.string.setting_top_file_directory_image,
+                description = Res.string.setting_directory_photos,
+                isEnabled = false,
             )
-            if (requiresSelection) {
-                Text(
-                    text = stringResource(Res.string.setting_directory_reselect_folder),
-                    color = MaterialTheme.colorScheme.error,
-                )
+        }
+
+        item {
+            val description = if (requiresSelection) {
+                stringResource(Res.string.setting_directory_reselect_folder)
+            } else {
+                name ?: stringResource(Res.string.setting_directory_default_folder)
             }
-            Button(
+
+            SettingTextItem(
+                modifier = Modifier.fillMaxWidth(),
+                title = stringResource(Res.string.setting_top_file_directory_file),
+                description = description,
                 onClick = {
                     if (!picker.show(host, ::change)) onShowSnackbar(Res.string.setting_directory_choose_failed)
                 },
-            ) {
-                Text(
-                    text = stringResource(Res.string.setting_directory_choose_folder),
-                )
-            }
-            if (name != null) {
-                TextButton(
+            )
+        }
+
+        if (name != null) {
+            item {
+                SettingTextItem(
+                    modifier = Modifier.fillMaxWidth(),
+                    title = Res.string.setting_directory_reset_folder,
                     onClick = { change(null) },
-                ) {
-                    Text(
-                        text = stringResource(Res.string.setting_directory_reset_folder),
-                    )
-                }
+                )
             }
         }
     }
