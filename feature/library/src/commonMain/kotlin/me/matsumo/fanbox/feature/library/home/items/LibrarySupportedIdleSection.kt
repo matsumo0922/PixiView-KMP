@@ -11,8 +11,6 @@ import me.matsumo.fanbox.core.model.fanbox.Post
 import me.matsumo.fanbox.core.model.fanbox.PostId
 import me.matsumo.fanbox.core.ui.extensition.LocalNavigationType
 import me.matsumo.fanbox.core.ui.extensition.PixiViewNavigationType
-import me.matsumo.fanbox.core.ui.extensition.Platform
-import me.matsumo.fanbox.core.ui.extensition.currentPlatform
 
 @Composable
 internal fun LibrarySupportedIdleSection(
@@ -27,9 +25,6 @@ internal fun LibrarySupportedIdleSection(
     modifier: Modifier = Modifier,
 ) {
     val state = rememberLazyGridState()
-
-    val adOffset: Int
-    val adInterval: Int
 
     val columns = if (setting.isUseGridMode) {
         when (LocalNavigationType.current.type) {
@@ -47,20 +42,10 @@ internal fun LibrarySupportedIdleSection(
         }
     }
 
-    if (currentPlatform == Platform.Android) {
-        adOffset = 3
-        adInterval = 4
-    } else {
-        adOffset = 1
-        adInterval = 3
-    }
-
     LibraryHomePagingItems(
         modifier = modifier,
         state = state,
         columns = columns,
-        adOffset = adOffset,
-        adInterval = adInterval,
         pagingAdapter = pagingAdapter,
         setting = setting,
         bookmarkedPostsIds = bookmarkedPostsIds,

@@ -100,9 +100,7 @@ import me.matsumo.fanbox.core.ui.appName
 import me.matsumo.fanbox.core.ui.extensition.FadePlaceHolder
 import me.matsumo.fanbox.core.ui.extensition.NavigatorExtension
 import me.matsumo.fanbox.core.ui.extensition.OverlayText
-import me.matsumo.fanbox.core.ui.extensition.Platform
 import me.matsumo.fanbox.core.ui.extensition.ToastExtension
-import me.matsumo.fanbox.core.ui.extensition.currentPlatform
 import me.matsumo.fanbox.core.ui.extensition.fanboxHeader
 import me.matsumo.fanbox.core.ui.extensition.isNullOrEmpty
 import me.matsumo.fanbox.core.ui.extensition.marquee
@@ -536,8 +534,7 @@ private fun PostDetailScreen(
                 onClickDownloadImages = onClickDownloadImages,
             )
 
-            // Android は NativeAds なので下部に置く
-            if (!setting.hasPrivilege && currentPlatform == Platform.Android) {
+            if (!setting.hasPrivilege) {
                 item {
                     NativeAdView(
                         modifier = Modifier
