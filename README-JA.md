@@ -172,7 +172,7 @@ KMP の `expect` / `actual` に関するコンパイラ解析診断が出る場�
 生成後は `./gradlew :core:logs:detekt --auto-correct` で整形を確認する。
 ログイベントとパラメータの一覧は、カテゴリごとに `scripts/daifuku/log_definitions/` の Markdown に書く。送らなくなった定義は、生成の対象外の `scripts/daifuku/log_definitions/obsoleted/` に移す。
 各イベントは `<カテゴリ>_<イベント>` の名前で Firebase Analytics に送る（例: `billing_paywall_shown`）。
-両 OS とも `navigation_open_url` の URL からクエリとフラグメントを除外し、ブラウザには元の URL を渡す。iOS は OS から通知された成否を記録する。
+両 OS とも `navigation_open_url` の URL からクエリとフラグメントを除外し、ブラウザには元の URL を渡す。iOS はアプリ内ブラウザの表示完了、または外部アプリへの遷移を OS が受理したかどうかを記録する。投稿本文の自動リンクはこのイベントを送信しない。
 iOS の `device` は iPhone などの機種種別で、利用者が設定した端末名は含めない。機種識別子は `device_abis` に記録する。
 Firebase Analytics のパラメータ上限は 1 イベントあたり 25 個で、`pop_attempted` は共通項目を含めて 25 個を使用する。
 
