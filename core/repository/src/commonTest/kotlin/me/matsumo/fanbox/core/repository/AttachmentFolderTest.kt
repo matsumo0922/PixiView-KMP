@@ -93,6 +93,16 @@ class AttachmentFolderTest {
     }
 
     @Test
+    fun collisionDoesNotPromptAnotherDownload() {
+        assertFalse(
+            actual = shouldNotifyFailure(FolderError.Collision),
+        )
+        assertTrue(
+            actual = shouldNotifyFailure(FolderError.Write),
+        )
+    }
+
+    @Test
     fun refreshesStaleBookmarkBeforeWrite() {
         val folder = Provider()
         val store = mutableListOf<String>()

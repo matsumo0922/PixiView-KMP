@@ -23,14 +23,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import me.matsumo.fanbox.core.repository.AttachmentDirectory
 import me.matsumo.fanbox.core.resources.Res
-import me.matsumo.fanbox.core.resources.ios_attachments
-import me.matsumo.fanbox.core.resources.ios_by_creator
-import me.matsumo.fanbox.core.resources.ios_choose_failed
-import me.matsumo.fanbox.core.resources.ios_choose_folder
-import me.matsumo.fanbox.core.resources.ios_default_folder
-import me.matsumo.fanbox.core.resources.ios_photos
-import me.matsumo.fanbox.core.resources.ios_reselect_folder
-import me.matsumo.fanbox.core.resources.ios_reset_folder
+import me.matsumo.fanbox.core.resources.setting_directory_attachments
+import me.matsumo.fanbox.core.resources.setting_directory_by_creator
+import me.matsumo.fanbox.core.resources.setting_directory_choose_failed
+import me.matsumo.fanbox.core.resources.setting_directory_choose_folder
+import me.matsumo.fanbox.core.resources.setting_directory_default_folder
+import me.matsumo.fanbox.core.resources.setting_directory_photos
+import me.matsumo.fanbox.core.resources.setting_directory_reselect_folder
+import me.matsumo.fanbox.core.resources.setting_directory_reset_folder
 import me.matsumo.fanbox.core.resources.setting_top_file_directory_image
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -58,7 +58,7 @@ internal actual fun SettingDirectoryContent(
 
     fun change(url: NSURL?) {
         scope.launch {
-            if (!folder.select(url)) onShowSnackbar(Res.string.ios_choose_failed)
+            if (!folder.select(url)) onShowSnackbar(Res.string.setting_directory_choose_failed)
         }
     }
 
@@ -77,7 +77,7 @@ internal actual fun SettingDirectoryContent(
             },
             supportingContent = {
                 Text(
-                    text = stringResource(Res.string.ios_photos),
+                    text = stringResource(Res.string.setting_directory_photos),
                 )
             },
         )
@@ -85,12 +85,12 @@ internal actual fun SettingDirectoryContent(
         ListItem(
             headlineContent = {
                 Text(
-                    text = stringResource(Res.string.ios_attachments),
+                    text = stringResource(Res.string.setting_directory_attachments),
                 )
             },
             supportingContent = {
                 Text(
-                    text = name ?: stringResource(Res.string.ios_default_folder),
+                    text = name ?: stringResource(Res.string.setting_directory_default_folder),
                 )
             },
         )
@@ -99,24 +99,22 @@ internal actual fun SettingDirectoryContent(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(
-                text = stringResource(Res.string.ios_by_creator),
+                text = stringResource(Res.string.setting_directory_by_creator),
                 style = MaterialTheme.typography.bodyMedium,
             )
             if (requiresSelection) {
                 Text(
-                    text = stringResource(Res.string.ios_reselect_folder),
+                    text = stringResource(Res.string.setting_directory_reselect_folder),
                     color = MaterialTheme.colorScheme.error,
                 )
             }
             Button(
                 onClick = {
-                    scope.launch {
-                        if (!picker.show(host, ::change)) onShowSnackbar(Res.string.ios_choose_failed)
-                    }
+                    if (!picker.show(host, ::change)) onShowSnackbar(Res.string.setting_directory_choose_failed)
                 },
             ) {
                 Text(
-                    text = stringResource(Res.string.ios_choose_folder),
+                    text = stringResource(Res.string.setting_directory_choose_folder),
                 )
             }
             if (name != null) {
@@ -124,7 +122,7 @@ internal actual fun SettingDirectoryContent(
                     onClick = { change(null) },
                 ) {
                     Text(
-                        text = stringResource(Res.string.ios_reset_folder),
+                        text = stringResource(Res.string.setting_directory_reset_folder),
                     )
                 }
             }

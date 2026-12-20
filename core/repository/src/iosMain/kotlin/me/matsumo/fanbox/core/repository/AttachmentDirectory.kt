@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import io.github.aakira.napier.Napier
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -103,9 +104,13 @@ class AttachmentDirectory {
         fileName: String,
     ) = withContext(Dispatchers.IO) {
         var hasStartedWriting = false
+        var currentToken = token
         val result = folderResult {
             resolveFolder(token).writeAttachment(
-                refresh = { replacement -> update(token, replacement) },
+                refresh = { replacement ->
+                    update(token, replacement)
+                    currentToken = replacement
+                },
                 write = { folder ->
                     hasStartedWriting = true
                     folder.copy(
@@ -118,12 +123,25 @@ class AttachmentDirectory {
         }
 
         result.onFailure { failure ->
-            pending.value = true
+            val reason = (failure as? FolderFailure)?.reason ?: FolderError.Storage
 
-            if (failure is FolderFailure && needsReselection(failure.reason, hasStartedWriting)) {
-                folderResult { update(token, null) }.getOrThrow()
-            }
+            if (shouldNotifyFailure(reason)) pending.value = true
+            if (needsReselection(reason, hasStartedWriting)) folderResult { update(token, null) }.getOrThrow()
         }.getOrThrow()
+
+        // コピーが完了した添付を、状態の更新失敗だけで再ダウンロードさせない。
+        folderResult { clearInvalid(currentToken) }.onFailure { Napier.w { "Cannot refresh attachment selection state" } }
+        Unit
+    }
+
+    private suspend fun clearInvalid(token: String) {
+        val snapshot = store.data.first()
+
+        if (snapshot[invalid] != true || snapshot[bookmark] != token) return
+
+        store.edit { values ->
+            if (values[bookmark] == token) values.remove(invalid)
+        }
     }
 
     private suspend fun update(token: String, replacement: String?) {
@@ -131,8 +149,11 @@ class AttachmentDirectory {
             // 遅れて完了した旧フォルダの処理で、新しい選択を上書きしない。
             if (values[bookmark] != token) return@edit
 
-            values[invalid] = replacement == null
-            if (replacement != null) values[bookmark] = replacement
+            if (replacement == null) {
+                values[invalid] = true
+            } else {
+                values[bookmark] = replacement
+            }
         }
     }
 }

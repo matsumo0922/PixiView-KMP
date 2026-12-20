@@ -12,7 +12,8 @@ import kotlin.uuid.Uuid
 
 /**
  * 受信データを一時ファイルへ逐次書き込み、画像は写真ライブラリに保存する。
- * 添付ファイルは 選択先または Documents/FANBOX 配下の files または投稿者名のフォルダに移動し、同名のファイルは上書きしない。
+ * 添付ファイルの保存先は選択したフォルダまたは Documents/FANBOX。
+ * 単体は files、投稿一括は投稿者別のフォルダに保存し、同名のファイルは上書きしない。
  */
 internal class IosDownloadStorage(
     private val selection: AttachmentDirectory? = null,

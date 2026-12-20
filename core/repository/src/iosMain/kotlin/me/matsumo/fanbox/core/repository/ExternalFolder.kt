@@ -13,6 +13,7 @@ import platform.Foundation.NSError
 import platform.Foundation.NSFileCoordinator
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSFileReadNoSuchFileError
+import platform.Foundation.NSFileWriteFileExistsError
 import platform.Foundation.NSURL
 import platform.Foundation.NSURLBookmarkCreationMinimalBookmark
 import platform.Foundation.base64EncodedStringWithOptions
@@ -45,7 +46,7 @@ internal class ExternalFolder(
         name: String,
     ) = memScoped {
         val failure = alloc<ObjCObjectVar<NSError?>>()
-        var isCopied = false
+        var result: FolderError? = FolderError.Write
 
         NSFileCoordinator(null).coordinateWritingItemAtURL(
             url = url,
@@ -53,7 +54,7 @@ internal class ExternalFolder(
             error = failure.ptr,
         ) { root ->
             if (root != null) {
-                isCopied = copyFile(
+                result = copyFile(
                     root = root,
                     source = source,
                     directory = directory,
@@ -63,18 +64,19 @@ internal class ExternalFolder(
         }
 
         if (failure.value != null) throw FolderFailure(FolderError.Coordination)
-        if (!isCopied) throw FolderFailure(FolderError.Write)
+        result?.let { throw FolderFailure(it) }
     }
 
+    @OptIn(BetaInteropApi::class)
     private fun copyFile(
         root: NSURL,
         source: String,
         directory: String,
         name: String,
-    ): Boolean {
+    ): FolderError? = memScoped {
         val manager = NSFileManager.defaultManager
-        val parent = root.URLByAppendingPathComponent(directory) ?: return false
-        val destination = parent.URLByAppendingPathComponent(name) ?: return false
+        val parent = root.URLByAppendingPathComponent(directory) ?: return FolderError.Write
+        val destination = parent.URLByAppendingPathComponent(name) ?: return FolderError.Write
 
         // 選択したルートが消えていても、その親にディレクトリを再作成しない。
         val exists = manager.fileExistsAtPath(parent.path.orEmpty())
@@ -87,14 +89,22 @@ internal class ExternalFolder(
                 error = null,
             )
 
-            if (!created) return false
+            if (!created) return FolderError.Write
         }
 
-        return manager.copyItemAtURL(
+        val failure = alloc<ObjCObjectVar<NSError?>>()
+        val copied = manager.copyItemAtURL(
             srcURL = NSURL.fileURLWithPath(source),
             toURL = destination,
-            error = null,
+            error = failure.ptr,
         )
+
+        if (copied) return null
+
+        val error = failure.value
+        val isCollision = error?.domain == NSCocoaErrorDomain && error?.code == NSFileWriteFileExistsError
+
+        if (isCollision) FolderError.Collision else FolderError.Write
     }
 }
 

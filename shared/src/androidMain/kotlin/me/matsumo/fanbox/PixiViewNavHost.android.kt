@@ -351,4 +351,6 @@ private fun RequestPermissionDialog(
 }
 
 @Composable
-internal actual fun DownloadFailure(onSettings: () -> Unit) = Unit
+internal actual fun DownloadFailureDialog(onSettings: () -> Unit, modifier: Modifier) {
+    // Android では外部フォルダの選択に伴う iOS の案内を表示しない。
+}

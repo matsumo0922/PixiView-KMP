@@ -44,11 +44,18 @@ internal enum class FolderError {
     Access,
     Bookmark,
     Coordination,
+    Collision,
     Write,
     Storage,
 }
 
-internal fun needsReselection(reason: FolderError, hasStartedWriting: Boolean): Boolean = reason == FolderError.MissingRoot && !hasStartedWriting
+internal fun needsReselection(reason: FolderError, hasStartedWriting: Boolean): Boolean {
+    val isMissing = reason == FolderError.MissingRoot
+
+    return isMissing && !hasStartedWriting
+}
+
+internal fun shouldNotifyFailure(reason: FolderError): Boolean = reason != FolderError.Collision
 
 internal inline fun <T> folderResult(block: () -> T): Result<T> = try {
     Result.success(block())
