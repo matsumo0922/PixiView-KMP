@@ -8,6 +8,8 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import io.github.aakira.napier.Napier
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
@@ -116,7 +118,10 @@ class DownloadDirectory internal constructor(private val type: Type, private val
 
     internal suspend fun current(): String? = folderResult {
         store.data.first()[bookmark]
-    }.onFailure { pending.value = true }.getOrThrow()
+    }.onFailure {
+        logFolderFailure("selection", FolderError.Storage)
+        pending.value = true
+    }.getOrThrow()
 
     internal suspend fun save(
         token: String,
@@ -127,8 +132,7 @@ class DownloadDirectory internal constructor(private val type: Type, private val
         var hasStartedWriting = false
         var currentToken = token
         val result = folderResult {
-            // 保存直前に再び背景へ移った場合はスコープを開かず、その項目を失敗にする。
-            check(withContext(Dispatchers.Main.immediate) { isForeground() })
+            currentCoroutineContext().ensureActive()
 
             resolveFolder(token).writeToFolder(
                 refresh = { replacement ->
@@ -147,15 +151,31 @@ class DownloadDirectory internal constructor(private val type: Type, private val
         }
 
         result.onFailure { failure ->
-            val reason = (failure as? FolderFailure)?.reason ?: FolderError.Storage
-
-            if (shouldNotifyFailure(reason)) pending.value = true
-            if (needsReselection(reason, hasStartedWriting)) folderResult { update(token, null) }.getOrThrow()
+            handleFailure(
+                failure = failure,
+                token = token,
+                hasStartedWriting = hasStartedWriting,
+            )
         }.getOrThrow()
 
         // コピーが完了した項目を、状態の更新失敗だけで再ダウンロードさせない。
         folderResult { clearInvalid(currentToken) }.onFailure { Napier.w { "Cannot refresh download selection state" } }
         Unit
+    }
+
+    private suspend fun handleFailure(
+        failure: Throwable,
+        token: String,
+        hasStartedWriting: Boolean,
+    ) {
+        val reason = (failure as? FolderFailure)?.reason ?: FolderError.Storage
+
+        currentCoroutineContext().ensureActive()
+        logFolderFailure("save", reason)
+
+        if (shouldNotifyFailure(reason)) pending.value = true
+
+        if (needsReselection(reason, hasStartedWriting)) folderResult { update(token, null) }.getOrThrow()
     }
 
     private suspend fun clearInvalid(token: String) {

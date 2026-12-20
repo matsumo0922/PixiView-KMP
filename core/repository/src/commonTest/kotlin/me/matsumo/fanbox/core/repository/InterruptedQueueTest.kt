@@ -15,6 +15,7 @@ import me.matsumo.fanbox.core.model.fanbox.Post
 import me.matsumo.fanbox.core.model.fanbox.PostDetail
 import me.matsumo.fanbox.core.model.fanbox.PostDetail.Body
 import me.matsumo.fanbox.core.model.fanbox.PostDetail.FileItem
+import me.matsumo.fanbox.core.model.fanbox.PostDetail.ImageItem
 import me.matsumo.fanbox.core.model.fanbox.PostId
 import me.matsumo.fanbox.core.model.fanbox.PostItemId
 import kotlin.test.Test
@@ -51,7 +52,7 @@ class InterruptedQueueTest {
             actual = queue.discards,
         )
 
-        queue.execution.isForeground = true
+        queue.execution.resumed.complete(Unit)
         advanceTimeBy(1100.milliseconds)
 
         assertEquals(
@@ -87,7 +88,7 @@ class InterruptedQueueTest {
     private fun TestScope.verifyCancellation(queue: Queue) {
         queue.enqueue()
         advanceTimeBy(900.milliseconds)
-        queue.execution.isForeground = true
+        queue.execution.resumed.complete(Unit)
         advanceTimeBy(1100.milliseconds)
 
         assertEquals(
@@ -97,12 +98,12 @@ class InterruptedQueueTest {
     }
 
     @Test
-    fun keepsAttachmentWhileSuspended() = runTest {
+    fun keepsDataWhileWaitingForPermission() = runTest {
         verifyPause(false)
     }
 
     @Test
-    fun keepsPostAttachmentAfterSavingPhoto() = runTest {
+    fun keepsRemainingDataAfterFirstSave() = runTest {
         verifyPause(true)
     }
 
@@ -110,7 +111,7 @@ class InterruptedQueueTest {
         val queue = Queue(backgroundScope, true)
         val count = if (isWholePost) 2 else 1
 
-        queue.pauseOnFile(isWholePost)
+        queue.pauseForPermission(isWholePost)
         advanceTimeBy(60.seconds)
 
         assertEquals(1, queue.execution.ends)
@@ -127,10 +128,10 @@ class InterruptedQueueTest {
     }
 
     @Test
-    fun cancellationWhilePausedDiscardsAttachment() = runTest {
+    fun cancellationWhilePausedDiscardsData() = runTest {
         val queue = Queue(backgroundScope, true)
 
-        queue.pauseOnFile(false)
+        queue.pauseForPermission(false)
         verifyDiscard(queue)
     }
 
@@ -144,6 +145,168 @@ class InterruptedQueueTest {
         assertEquals(0, queue.saved.size)
     }
 
+    @Test
+    fun drainsNewRequestsInBackgroundWithOneLease() = runTest {
+        val queue = Queue(backgroundScope, false)
+
+        queue.onFirstSave = {
+            queue.execution.isForeground = false
+            queue.enqueueFile("third")
+        }
+        verifySession(queue)
+    }
+
+    private fun TestScope.verifySession(queue: Queue) {
+        queue.shouldExpire = false
+        queue.enqueue()
+        advanceTimeBy(100.milliseconds)
+
+        assertEquals(
+            expected = listOf("first", "second", "third"),
+            actual = queue.saved,
+        )
+        assertEquals(1, queue.execution.windows.size)
+        assertEquals(
+            expected = listOf(true),
+            actual = queue.execution.results,
+        )
+    }
+
+    @Test
+    fun additionDuringLastSaveKeepsLease() = runTest {
+        val queue = Queue(backgroundScope, false)
+
+        queue.onFirstSave = { queue.enqueueFile("added") }
+        verifyAddition(queue)
+    }
+
+    private fun TestScope.verifyAddition(queue: Queue) {
+        queue.shouldExpire = false
+        queue.enqueueFile("only")
+        advanceTimeBy(1.seconds)
+
+        assertEquals(
+            expected = listOf("only", "added"),
+            actual = queue.saved,
+        )
+        assertEquals(1, queue.execution.ends)
+    }
+
+    @Test
+    fun continuedStopDuringSaveNotifiesPartialOnce() = runTest {
+        val queue = Queue(backgroundScope, false)
+
+        queue.onFirstSave = queue.execution::expire
+        verifyPartial(queue)
+    }
+
+    private fun TestScope.verifyPartial(queue: Queue) {
+        queue.shouldExpire = false
+        queue.execution.isContinued = true
+        queue.enqueue()
+        advanceTimeBy(1.seconds)
+
+        assertEquals(1, queue.execution.partial)
+        assertEquals(0, queue.execution.interruptions)
+        assertEquals(1, queue.transfers)
+
+        queue.execution.resumed.complete(Unit)
+        advanceTimeBy(1.seconds)
+
+        assertEquals(2, queue.transfers)
+        assertEquals(1, queue.execution.partial)
+        assertEquals(
+            expected = "second",
+            actual = queue.saved.last(),
+        )
+    }
+
+    @Test
+    fun progressIncludesActiveRequestAndTracksPendingChanges() = runTest {
+        val queue = Queue(backgroundScope, false)
+
+        queue.onFirstSave = { changeQueue(queue) }
+        verifyProgress(queue)
+    }
+
+    private fun changeQueue(queue: Queue) {
+        val progress = queue.execution.windows.single().progress
+
+        assertEquals(2, progress.current.total)
+        queue.enqueueFile("third")
+        assertEquals(3, progress.current.total)
+        queue.cancelNext()
+        assertEquals(2, progress.current.total)
+    }
+
+    private fun TestScope.verifyProgress(queue: Queue) {
+        queue.shouldExpire = false
+        queue.enqueue()
+        advanceTimeBy(1.seconds)
+
+        val progress = queue.execution.windows.single().progress.current
+
+        assertEquals(2, progress.total)
+        assertEquals(2, progress.processed)
+        assertEquals(
+            expected = listOf("first", "third"),
+            actual = queue.saved,
+        )
+    }
+
+    @Test
+    fun failureIsRetainedAfterNextSuccess() = runTest {
+        val queue = Queue(backgroundScope, false)
+
+        queue.onFirstSave = { error("failed") }
+        verifyFailure(queue)
+    }
+
+    private fun TestScope.verifyFailure(queue: Queue) {
+        queue.shouldExpire = false
+        queue.enqueue()
+        advanceTimeBy(100.milliseconds)
+
+        assertEquals(
+            expected = listOf("second"),
+            actual = queue.saved,
+        )
+        assertEquals(
+            expected = listOf(false),
+            actual = queue.execution.results,
+        )
+    }
+
+    @Test
+    fun stopWhileActiveDoesNotResubmitUntilActivation() = runTest {
+        val queue = Queue(backgroundScope, false)
+
+        queue.execution.isContinued = true
+        verifyStop(queue)
+    }
+
+    private fun TestScope.verifyStop(queue: Queue) {
+        val keys = queue.enqueue()
+
+        advanceTimeBy(2.seconds)
+
+        assertEquals(1, queue.execution.ends)
+        assertEquals(1, queue.transfers)
+        assertEquals(
+            expected = keys.drop(1),
+            actual = queue.keys(),
+        )
+
+        queue.execution.resumed.complete(Unit)
+        advanceTimeBy(1.seconds)
+
+        assertEquals(2, queue.execution.ends)
+        assertEquals(
+            expected = listOf("second"),
+            actual = queue.saved,
+        )
+    }
+
     /** 最初のリクエストの受信中または保存直前にだけ期限切れを発生させる。 */
     private class Queue(scope: CoroutineScope, private val isReceived: Boolean) : DownloadStorage<Item> {
         val execution = FakeExecution()
@@ -151,6 +314,9 @@ class InterruptedQueueTest {
         var discards = 0
         var transfers = 0
         var shouldCancel = false
+        var shouldExpire = true
+        private val isFirstExpiry: Boolean get() = shouldExpire && transfers == 1
+        var onFirstSave: () -> Unit = {}
         private var shouldPause = false
         private val postId = PostId("post")
         private lateinit var firstKey: String
@@ -166,9 +332,13 @@ class InterruptedQueueTest {
             logDownload = { _, _ -> },
         )
 
+        fun cancelNext() = repository.cancelDownload(
+            key = keys().first(),
+        )
+
         fun cancelFirst() = repository.cancelDownload(firstKey)
 
-        fun pauseOnFile(isWholePost: Boolean) {
+        fun pauseForPermission(isWholePost: Boolean) {
             shouldPause = true
 
             if (isWholePost) {
@@ -177,9 +347,26 @@ class InterruptedQueueTest {
                     isIgnoreFiles = false,
                 )
             } else {
-                enqueueFile("first")
+                enqueuePhoto()
                 firstKey = keys().first()
             }
+        }
+
+        private fun enqueuePhoto() {
+            val photo = ImageItem(
+                id = PostItemId("image"),
+                postId = postId,
+                extension = "jpg",
+                originalUrl = "photo",
+                thumbnailUrl = "",
+                aspectRatio = 1f,
+            )
+
+            repository.requestDownloadImages(
+                postId = postId,
+                title = "first",
+                images = listOf(photo),
+            )
         }
 
         fun keys() = repository.reservingPosts.value.map { it.key }
@@ -192,7 +379,7 @@ class InterruptedQueueTest {
             return keys()
         }
 
-        private fun enqueueFile(key: String) {
+        fun enqueueFile(key: String) {
             val item = FileItem(
                 id = PostItemId(key),
                 postId = postId,
@@ -212,7 +399,7 @@ class InterruptedQueueTest {
         override suspend fun receive(item: Item, transfer: ChunkTransfer): Item {
             transfers++
 
-            if (transfers == 1 && !isReceived) {
+            if (isFirstExpiry && !isReceived) {
                 execution.expire()
 
                 if (shouldCancel) repository.cancelDownload(firstKey)
@@ -225,12 +412,15 @@ class InterruptedQueueTest {
 
         override suspend fun shouldAwaitForeground(item: Item): Boolean {
             if (shouldPause) {
-                execution.isForeground = false
+                val needsPrompt = item.type == Type.Image && item.originalUrl == "photo"
+                val waits = needsPrompt && !execution.resumed.isCompleted
 
-                return item.type == Type.File
+                if (waits) execution.isForeground = false
+
+                return waits
             }
 
-            if (transfers == 1 && isReceived) execution.expire()
+            if (isFirstExpiry && isReceived) execution.expire()
 
             return false
         }
@@ -240,6 +430,8 @@ class InterruptedQueueTest {
             requestType: RequestType,
             data: Item,
         ) {
+            if (transfers == 1) onFirstSave()
+
             saved.add(item.originalUrl)
         }
 
@@ -250,21 +442,25 @@ class InterruptedQueueTest {
         override suspend fun getSaveDirectory(requestType: RequestType) = "test"
 
         private fun detail(): PostDetail {
-            val file = FileItem(
-                id = PostItemId("attachment"),
+            val first = ImageItem(
+                id = PostItemId("first"),
                 postId = postId,
-                name = "photo",
                 extension = "jpg",
-                size = 1,
-                url = "photo",
+                originalUrl = "first",
+                thumbnailUrl = "",
+                aspectRatio = 1f,
+            )
+            val second = first.copy(
+                id = PostItemId("second"),
+                originalUrl = "photo",
             )
 
             return PostDetail(
                 id = postId,
                 title = "post",
-                body = Body.File(
+                body = Body.Image(
                     text = "",
-                    files = listOf(file),
+                    images = listOf(first, second),
                 ),
                 coverImageUrl = null,
                 commentCount = 0,

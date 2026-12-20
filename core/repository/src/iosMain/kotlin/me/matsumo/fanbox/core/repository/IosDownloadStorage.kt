@@ -1,10 +1,8 @@
 package me.matsumo.fanbox.core.repository
 
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withContext
 import me.matsumo.fanbox.core.model.FanboxDownloadItems.Item
 import me.matsumo.fanbox.core.model.FanboxDownloadItems.RequestType
 import platform.Foundation.NSHomeDirectory
@@ -44,7 +42,7 @@ internal class IosDownloadStorage(
             hasSelection = token != null,
         )
 
-        return target.requiresForeground(::hasPhotoAccess) && withContext(Dispatchers.Main.immediate) { !isForeground() }
+        return target.needsPermissionPrompt(::isPhotoPermissionUndetermined) && !preparePhotoPermission()
     }
 
     override suspend fun save(

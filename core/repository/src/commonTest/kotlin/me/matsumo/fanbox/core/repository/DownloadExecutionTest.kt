@@ -3,6 +3,7 @@ package me.matsumo.fanbox.core.repository
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -52,28 +53,53 @@ class DownloadExecutionTest {
     @Test
     fun expiryBeforeStartDoesNotLaunchChild() = runTest {
         val execution = FakeExecution(shouldExpireImmediately = true)
-        val run = DownloadRun("first")
 
-        verifyEarlyExpiry(run, execution)
+        execution.testSession().execute { error("unexpected start") }
+
+        assertEquals(1, execution.ends)
     }
 
-    private suspend fun verifyEarlyExpiry(run: DownloadRun, execution: FakeExecution) {
-        val result = run.execute(execution) { error("unexpected start") }
+    @Test
+    fun stoppedWindowRejectsNextChildAndLateExpiration() = runTest {
+        val execution = FakeExecution()
+        val session = execution.testSession()
 
-        assertEquals(RunResult.Retry, result)
-        assertEquals(1, execution.ends)
+        session.execute { verifyBetweenRequests(session, execution) }
+    }
+
+    private suspend fun verifyBetweenRequests(session: DownloadSession, execution: FakeExecution) {
+        val first = DownloadRun("first", session)
+        val next = DownloadRun("next", session)
+        val completed = first.execute { }
+
+        execution.expire()
+
+        val result = next.execute { error("unexpected start") }
+        val window = execution.windows.single()
+
+        assertEquals(RunResult.Completed, completed)
+        assertEquals(RunResult.Stopped, result)
+        assertFalse(
+            actual = window.expire(true),
+        )
     }
 
     @Test
     fun expiryDuringSaveDoesNotRetry() = runTest {
         val execution = FakeExecution()
-        val run = DownloadRun("first")
+        val session = execution.testSession()
 
-        verifySaveExpiry(run, execution)
+        session.execute {
+            val run = DownloadRun("first", session)
+
+            verifySaveExpiry(run, execution)
+        }
+
+        assertEquals(1, execution.ends)
     }
 
     private suspend fun verifySaveExpiry(run: DownloadRun, execution: FakeExecution) {
-        val result = run.execute(execution) {
+        val result = run.execute {
             assertTrue(
                 actual = run.startSaving(),
             )
@@ -81,16 +107,16 @@ class DownloadExecutionTest {
         }
 
         assertEquals(RunResult.Partial, result)
-        assertEquals(1, execution.ends)
     }
 
     @Test
     fun parentCancellationEndsLeaseWithoutRequeue() = runTest {
         val execution = FakeExecution()
-        val run = DownloadRun("first")
+        val session = execution.testSession()
+        val run = DownloadRun("first", session)
 
         launch {
-            run.execute(execution) { awaitCancellation() }
+            session.execute { run.execute { awaitCancellation() } }
         }.also { job ->
             execution.started.await()
             job.cancelAndJoin()
@@ -110,6 +136,13 @@ class DownloadExecutionTest {
     )
 }
 
+internal fun DownloadExecution.testSession(): DownloadSession = DownloadSession(
+    execution = this,
+    progress = QueueProgress(
+        pending = MutableStateFlow(emptyList()),
+    ),
+)
+
 /** OS からの期限切れを任意の時点で発生させる。 */
 internal class FakeExecution(
     private val shouldExpireImmediately: Boolean = false,
@@ -121,27 +154,34 @@ internal class FakeExecution(
     var interruptions = 0
     var isContinued = false
     var isForeground = true
-    private lateinit var handler: () -> Unit
+    val windows = mutableListOf<DownloadWindow>()
+    val results = mutableListOf<Boolean>()
+    private val activation = DownloadActivation { resumed }
 
-    override suspend fun begin(run: DownloadRun, onExpired: () -> Unit): DownloadLease? {
+    override suspend fun begin(window: DownloadWindow): DownloadLease? {
         if (!isForeground) return null
 
-        handler = if (isContinued) run::stopContinued else onExpired
+        windows.add(window)
         started.complete(Unit)
 
         if (shouldExpireImmediately) expire()
 
-        return DownloadLease { ends++ }
+        return DownloadLease { success ->
+            ends++
+            results.add(success)
+        }
     }
 
     override suspend fun awaitForeground() {
-        resumed.await()
+        activation.awaitForeground { isForeground }
         isForeground = true
     }
 
     fun expire() {
-        isForeground = false
-        handler()
+        activation.stop(
+            window = windows.last(),
+            isContinued = isContinued,
+        )
     }
 
     override fun notifyInterrupted() {

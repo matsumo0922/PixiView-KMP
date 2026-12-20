@@ -20,9 +20,10 @@ class DownloadLeaseTest {
     }
 
     private fun TestScope.startDownload(execution: DelayedExecution): Job = launch {
-        val run = DownloadRun("test")
+        val session = execution.testSession()
+        val run = DownloadRun("test", session)
 
-        run.execute(execution) { run.resumeInForeground { } }
+        session.execute { run.execute { run.resumeInForeground { } } }
     }
 
     private suspend fun cancelDuringAcquisition(parent: Job, execution: DelayedExecution) {
@@ -44,7 +45,7 @@ class DownloadLeaseTest {
         val released = mutableListOf<Int>()
         private var count = 0
 
-        override suspend fun begin(run: DownloadRun, onExpired: () -> Unit): DownloadLease {
+        override suspend fun begin(window: DownloadWindow): DownloadLease {
             val id = ++count
 
             if (id == 2) {

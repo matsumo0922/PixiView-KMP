@@ -36,17 +36,17 @@ class DownloadFolderTest {
         val photos = Type.Image.downloadTarget(false)
         val documents = Type.File.downloadTarget(false)
 
-        assertTrue(
-            actual = selected.requiresForeground { error("unexpected photo access") },
+        assertFalse(
+            actual = selected.needsPermissionPrompt { error("unexpected photo access") },
         )
         assertFalse(
-            actual = documents.requiresForeground { error("unexpected photo access") },
+            actual = documents.needsPermissionPrompt { error("unexpected photo access") },
         )
         assertTrue(
-            actual = photos.requiresForeground { false },
+            actual = photos.needsPermissionPrompt { true },
         )
         assertFalse(
-            actual = photos.requiresForeground { true },
+            actual = photos.needsPermissionPrompt { false },
         )
     }
 

@@ -5,20 +5,24 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import platform.Foundation.NSLog
 import platform.Foundation.NSURL
 import platform.Photos.PHAccessLevelAddOnly
 import platform.Photos.PHAssetCreationRequest
 import platform.Photos.PHAssetResourceTypePhoto
 import platform.Photos.PHAuthorizationStatusAuthorized
+import platform.Photos.PHAuthorizationStatusNotDetermined
 import platform.Photos.PHPhotoLibrary
 import kotlin.coroutines.resume
 import kotlin.coroutines.suspendCoroutine
 
-internal fun hasPhotoAccess(): Boolean = PHPhotoLibrary.authorizationStatusForAccessLevel(PHAccessLevelAddOnly) == PHAuthorizationStatusAuthorized
+internal fun isPhotoPermissionUndetermined(): Boolean = PHPhotoLibrary.authorizationStatusForAccessLevel(PHAccessLevelAddOnly) == PHAuthorizationStatusNotDetermined
 
 /** 追加権限を確認し、受信した画像をデコードせずに写真ライブラリへ保存する。 */
 internal suspend fun savePhotoResource(path: String) {
-    if (!hasPhotoAccess()) requestPhotoAccess()
+    val status = PHPhotoLibrary.authorizationStatusForAccessLevel(PHAccessLevelAddOnly)
+
+    check(status == PHAuthorizationStatusAuthorized) { "Photo library add access denied: $status" }
 
     val url = NSURL.fileURLWithPath(path)
 
@@ -28,7 +32,7 @@ internal suspend fun savePhotoResource(path: String) {
             changeBlock = { addPhoto(url) },
             completionHandler = { success, error ->
                 continuation.resume(
-                    value = if (success) null else error?.localizedDescription ?: "Unknown PhotoKit error",
+                    value = if (success) null else error?.let { "${it.domain} ${it.code}" } ?: "Unknown PhotoKit error",
                 )
             },
         )
@@ -46,14 +50,17 @@ private fun addPhoto(url: NSURL) {
     )
 }
 
-private suspend fun requestPhotoAccess() = withContext(Dispatchers.Main.immediate) {
-    check(isForeground()) { "Photo authorization requires foreground" }
+/** 許可要求の直前に前面を確認し、背景へ移っていれば保存開始前に待機する。 */
+internal suspend fun preparePhotoPermission(): Boolean = withContext(Dispatchers.Main.immediate) {
+    if (!isForeground()) {
+        NSLog("DownloadSession: waiting for photo permission in foreground")
 
-    val status = suspendCancellableCoroutine { continuation ->
-        PHPhotoLibrary.requestAuthorizationForAccessLevel(PHAccessLevelAddOnly) {
-            continuation.resume(it)
-        }
+        return@withContext false
     }
 
-    check(status == PHAuthorizationStatusAuthorized) { "Photo library add access denied: $status" }
+    suspendCancellableCoroutine { continuation ->
+        PHPhotoLibrary.requestAuthorizationForAccessLevel(PHAccessLevelAddOnly) {
+            continuation.resume(true)
+        }
+    }
 }
