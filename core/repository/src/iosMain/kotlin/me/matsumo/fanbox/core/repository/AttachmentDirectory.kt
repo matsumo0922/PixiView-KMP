@@ -112,6 +112,7 @@ class AttachmentDirectory {
                     currentToken = replacement
                 },
                 write = { folder ->
+                    awaitForeground()
                     hasStartedWriting = true
                     folder.copy(
                         source = source,

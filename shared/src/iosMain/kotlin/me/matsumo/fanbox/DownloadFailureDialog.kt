@@ -11,26 +11,40 @@ import androidx.lifecycle.compose.currentStateAsState
 import me.matsumo.fanbox.core.model.Destination
 import me.matsumo.fanbox.core.model.SimpleAlertContents
 import me.matsumo.fanbox.core.repository.AttachmentDirectory
+import me.matsumo.fanbox.core.repository.InterruptedDownloads
 import me.matsumo.fanbox.core.ui.navigation.PixiViewNavigator
 import me.matsumo.fanbox.core.ui.view.navigateToSimpleAlertDialog
 import org.koin.compose.koinInject
 
 @Composable
 internal actual fun DownloadFailureDialog(navigator: PixiViewNavigator, modifier: Modifier) {
+    val interrupted = koinInject<InterruptedDownloads>()
+    val isPartial by interrupted.partial.collectAsStateWithLifecycle()
     val folder = koinInject<AttachmentDirectory>()
     val hasFailed by folder.failure.collectAsStateWithLifecycle()
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val canPresent = lifecycle == Lifecycle.State.RESUMED && navigator.currentDestination !is Destination.SimpleAlertDialog
 
-    if (canPresent && hasFailed) {
-        LaunchedEffect(navigator) {
+    val notice = when {
+        isPartial -> SimpleAlertContents.DownloadPartial to interrupted::acknowledge
+        hasFailed -> SimpleAlertContents.DownloadFolderFailure to folder::acknowledge
+        else -> null
+    }
+
+    if (canPresent && notice != null) {
+        val (alert, acknowledge) = notice
+
+        LaunchedEffect(navigator, alert) {
             navigator.navigateToSimpleAlertDialog(
-                content = SimpleAlertContents.DownloadFolderFailure,
+                content = alert,
                 onClickPositive = {
-                    if (navigator.currentDestination != Destination.SettingDirectory) navigator.navigate(Destination.SettingDirectory)
+                    val shouldOpenSettings = alert == SimpleAlertContents.DownloadFolderFailure &&
+                        navigator.currentDestination != Destination.SettingDirectory
+
+                    if (shouldOpenSettings) navigator.navigate(Destination.SettingDirectory)
                 },
             )
-            folder.acknowledge()
+            acknowledge()
         }
     }
 }

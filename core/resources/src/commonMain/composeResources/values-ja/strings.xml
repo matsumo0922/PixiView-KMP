@@ -458,4 +458,5 @@
     <string name="download_folder_failure">保存できなかった添付ファイルがあります。保存先を確認して、再ダウンロードしてください。</string>
     <string name="download_folder_settings">保存先の設定</string>
     <string name="setting_directory_choose_failed">保存先を変更できませんでした。</string>
+    <string name="download_partial">ダウンロードが中断されました。一部は保存済みの可能性があります。保存先を確認してから再ダウンロードしてください。</string>
 </resources>

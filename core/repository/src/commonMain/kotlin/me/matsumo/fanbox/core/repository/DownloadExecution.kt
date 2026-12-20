@@ -1,0 +1,130 @@
+package me.matsumo.fanbox.core.repository
+
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.supervisorScope
+import kotlinx.coroutines.withContext
+
+/** 取得直前の実行可否を判定し、前面に戻るまで開始できないときは null を返す。 */
+internal interface DownloadExecution {
+    suspend fun begin(onExpired: () -> Unit): DownloadLease?
+    fun notifyPartial() = Unit
+}
+
+/** 一つのリクエストに対応するバックグラウンド実行の終了処理。 */
+internal fun interface DownloadLease {
+    suspend fun end()
+}
+
+/** Android のバックグラウンド実行は既存のサービスが管理する。 */
+internal object ServiceExecution : DownloadExecution {
+    override suspend fun begin(onExpired: () -> Unit) = DownloadLease { }
+}
+
+/** 実行権の取得に失敗した場合も、バックグラウンドへの遷移で処理を中断する。 */
+internal class BackgroundGrant<Id : Any>(
+    private val onExpired: () -> Unit,
+    private val release: (Id) -> Unit,
+) {
+    private var isEnded = false
+    private var identifier: Id? = null
+
+    fun acquired(id: Id?) {
+        if (isEnded) {
+            id?.let(release)
+        } else {
+            identifier = id
+        }
+    }
+
+    fun backgrounded() {
+        if (identifier == null) expire()
+    }
+
+    fun expire() {
+        if (isEnded) return
+
+        try {
+            onExpired()
+        } finally {
+            end()
+        }
+    }
+
+    fun end() {
+        if (isEnded) return
+
+        isEnded = true
+        identifier?.let(release)
+        identifier = null
+    }
+}
+
+/** 保存開始と期限切れの順序を確定し、保存済みの可能性がある処理の再投入を防ぐ。 */
+private enum class Phase {
+    Receiving,
+    Saving,
+    Retry,
+    Partial,
+    Finished,
+}
+
+/** 実行ごとに子 Job を分離し、古い期限切れ通知の影響をこの実行内に限定する。 */
+internal class DownloadRun(val key: String) {
+    private val phase = MutableStateFlow(Phase.Receiving)
+    private val cancelled = MutableStateFlow(false)
+
+    val isCancelled: Boolean get() = cancelled.value
+    val shouldRetry: Boolean get() = phase.value == Phase.Retry && !isCancelled
+
+    fun cancelRetry() {
+        cancelled.value = true
+    }
+
+    fun startSaving(): Boolean {
+        phase.compareAndSet(Phase.Receiving, Phase.Saving)
+
+        return phase.value == Phase.Saving
+    }
+
+    suspend fun execute(execution: DownloadExecution, process: suspend () -> Unit) = supervisorScope {
+        val child = launch(start = CoroutineStart.LAZY) {
+            try {
+                process()
+            } finally {
+                finish()
+            }
+        }
+        var lease: DownloadLease? = null
+
+        try {
+            withContext(NonCancellable) {
+                lease = execution.begin {
+                    if (expire()) child.cancel()
+                }
+            }
+
+            currentCoroutineContext().ensureActive()
+
+            if (lease == null) child.cancel()
+
+            child.join()
+
+            if (phase.value == Phase.Partial) execution.notifyPartial()
+        } finally {
+            withContext(NonCancellable) { lease?.end() }
+        }
+    }
+
+    private fun expire(): Boolean = phase.compareAndSet(Phase.Receiving, Phase.Retry) ||
+        phase.compareAndSet(Phase.Saving, Phase.Partial)
+
+    private fun finish() {
+        phase.compareAndSet(Phase.Receiving, Phase.Finished)
+        phase.compareAndSet(Phase.Saving, Phase.Finished)
+    }
+}

@@ -22,6 +22,7 @@ import me.matsumo.fanbox.core.resources.creator_unblock_dialog_message
 import me.matsumo.fanbox.core.resources.creator_unblock_dialog_title
 import me.matsumo.fanbox.core.resources.download_folder_failure
 import me.matsumo.fanbox.core.resources.download_folder_settings
+import me.matsumo.fanbox.core.resources.download_partial
 import me.matsumo.fanbox.core.resources.post_detail_comment_delete_message
 import me.matsumo.fanbox.core.resources.post_detail_comment_delete_title
 import me.matsumo.fanbox.core.resources.setting_top_information_guest_reload
@@ -107,6 +108,11 @@ enum class SimpleAlertContents(
         descriptionRes = Res.string.download_folder_failure,
         positiveTextRes = Res.string.download_folder_settings,
         negativeTextRes = Res.string.common_close,
+    ),
+    DownloadPartial(
+        titleRes = Res.string.common_download,
+        descriptionRes = Res.string.download_partial,
+        positiveTextRes = Res.string.common_close,
     ),
     GuestReload(
         titleRes = Res.string.setting_top_information_guest_reload_title,

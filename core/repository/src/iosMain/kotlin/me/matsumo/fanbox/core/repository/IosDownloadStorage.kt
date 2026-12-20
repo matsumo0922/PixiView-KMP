@@ -7,7 +7,6 @@ import me.matsumo.fanbox.core.model.FanboxDownloadItems.Item
 import me.matsumo.fanbox.core.model.FanboxDownloadItems.Item.Type
 import me.matsumo.fanbox.core.model.FanboxDownloadItems.RequestType
 import platform.Foundation.NSHomeDirectory
-import platform.Foundation.NSTemporaryDirectory
 import kotlin.uuid.Uuid
 
 /**
@@ -18,7 +17,7 @@ import kotlin.uuid.Uuid
 internal class IosDownloadStorage(
     private val selection: AttachmentDirectory? = null,
     private val documents: String = NSHomeDirectory() + "/Documents",
-    private val temporaryDirectory: String = NSTemporaryDirectory(),
+    private val temporaryDirectory: String? = null,
     private val savePhoto: suspend (String) -> Unit = ::savePhotoResource,
 ) : DownloadStorage<String> {
     override suspend fun getSaveDirectory(requestType: RequestType): String = when (requestType) {
@@ -30,11 +29,25 @@ internal class IosDownloadStorage(
         val name = item.downloadFileName(
             baseName = Uuid.random().toHexString(),
         )
-        val path = "${temporaryDirectory.trimEnd('/')}/$name"
+        val directory = temporaryDirectory ?: DownloadTemporaryFiles.current()
+        val path = "${directory.trimEnd('/')}/$name"
 
         writeDownload(path, transfer)
 
         return path
+    }
+
+    override suspend fun awaitSave(item: Item) {
+        if (item.type == Type.Image) {
+            if (!hasPhotoAccess()) awaitForeground()
+
+            return
+        }
+
+        // 設定を読めない場合も、実際の保存処理で添付単位の失敗として扱う。
+        val selected = folderResult { selection?.current() }.getOrNull()
+
+        if (selected != null) awaitForeground()
     }
 
     override suspend fun save(

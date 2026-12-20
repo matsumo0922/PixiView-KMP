@@ -11,7 +11,6 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -42,6 +41,7 @@ internal fun <T : Any> createDownloadRepository(
     fanboxRepository: FanboxRepository,
     scope: CoroutineScope,
     parallelism: Int?,
+    execution: DownloadExecution = ServiceExecution,
 ): DownloadPostsRepository = DownloadPostsRepositoryImpl(
     storage = storage,
     getPostDetail = fanboxRepository::getPostDetail,
@@ -49,6 +49,7 @@ internal fun <T : Any> createDownloadRepository(
     fileType = { userDataStore.setting.first().downloadFileType },
     scope = scope,
     parallelism = parallelism,
+    execution = execution,
 )
 
 /** 投稿単位で待機列を処理する。[parallelism] が null の場合は投稿内の並列数を制限しない。 */
@@ -59,10 +60,12 @@ internal class DownloadPostsRepositoryImpl<T : Any>(
     private val fileType: suspend () -> DownloadFileType,
     private val scope: CoroutineScope,
     parallelism: Int?,
+    private val execution: DownloadExecution = ServiceExecution,
     private val reportFailure: (Throwable) -> Unit = ::recordException,
     private val logDownload: (Item, Boolean) -> Unit = ::sendDownloadLog,
 ) : DownloadPostsRepository {
     private val semaphore = parallelism?.let { Semaphore(it) }
+    private val running = MutableStateFlow<DownloadRun?>(null)
     private val pending = MutableStateFlow(emptyList<FanboxDownloadItems>())
     private val state = MutableStateFlow<DownloadState>(DownloadState.None)
 
@@ -79,15 +82,47 @@ internal class DownloadPostsRepositoryImpl<T : Any>(
     }
 
     private suspend fun processNext() {
-        val request = pending.getAndUpdate { it.drop(1) }.firstOrNull()
+        val request = pending.value.firstOrNull()
 
         if (request == null) {
             state.value = DownloadState.None
             return
         }
 
+        val run = DownloadRun(request.key)
+
+        running.value = run
+
         try {
-            process(request)
+            run.execute(execution) { claimAndProcess(request, run) }
+
+            if (run.shouldRetry) requeue(request, run)
+        } finally {
+            running.value = null
+
+            if (execution !== ServiceExecution) state.value = DownloadState.None
+        }
+    }
+
+    private fun requeue(request: FanboxDownloadItems, run: DownloadRun) {
+        // 開始直前の期限切れでは先頭に残っているため、同じキーを重複させない。
+        pending.update { queue ->
+            if (run.isCancelled || queue.any { it.key == request.key }) queue else listOf(request) + queue
+        }
+        state.value = DownloadState.None
+
+        if (run.isCancelled) cancelDownload(request.key)
+    }
+
+    private suspend fun claimAndProcess(request: FanboxDownloadItems, run: DownloadRun) {
+        val queue = pending.value
+
+        if (queue.firstOrNull()?.key != request.key || !pending.compareAndSet(queue, queue.drop(1))) return
+
+        state.value = DownloadState.Downloading(request, 0f)
+
+        try {
+            process(request, run)
         } catch (exception: CancellationException) {
             throw exception
         } catch (exception: Throwable) {
@@ -96,7 +131,7 @@ internal class DownloadPostsRepositoryImpl<T : Any>(
         }
     }
 
-    private suspend fun process(request: FanboxDownloadItems) {
+    private suspend fun process(request: FanboxDownloadItems, run: DownloadRun) {
         val items = resolveItems(request)
         val received = arrayOfNulls<Pair<Item, T>>(items.size)
 
@@ -110,7 +145,11 @@ internal class DownloadPostsRepositoryImpl<T : Any>(
             for ((index, download) in received.withIndex()) {
                 val (item, data) = download ?: continue
 
+                storage.awaitSave(item)
                 currentCoroutineContext().ensureActive()
+
+                if (!run.startSaving()) return
+
                 // ここからは save が中断時も一時データを破棄する。
                 received[index] = null
                 saveItem(
@@ -219,6 +258,7 @@ internal class DownloadPostsRepositoryImpl<T : Any>(
     }
 
     override fun cancelDownload(key: String) {
+        running.value?.takeIf { it.key == key }?.cancelRetry()
         pending.update { posts -> posts.filter { it.key != key } }
     }
 
