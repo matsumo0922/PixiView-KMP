@@ -3,9 +3,13 @@ package me.matsumo.fanbox.feature.setting.top.items
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import me.matsumo.fanbox.core.model.Setting
 import me.matsumo.fanbox.core.resources.Res
+import me.matsumo.fanbox.core.resources.ios_notification_explanation
+import me.matsumo.fanbox.core.resources.ios_notification_settings
+import me.matsumo.fanbox.core.resources.notification_permission_request_button
 import me.matsumo.fanbox.core.resources.setting_top_notification
 import me.matsumo.fanbox.core.resources.setting_top_notification_hide_adult_contents
 import me.matsumo.fanbox.core.resources.setting_top_notification_hide_adult_contents_description
@@ -14,6 +18,10 @@ import me.matsumo.fanbox.core.resources.setting_top_notification_new_message_des
 import me.matsumo.fanbox.core.resources.setting_top_notification_new_post
 import me.matsumo.fanbox.core.resources.setting_top_notification_new_post_description
 import me.matsumo.fanbox.core.ui.component.SettingSwitchItem
+import me.matsumo.fanbox.core.ui.component.SettingTextItem
+import me.matsumo.fanbox.core.ui.extensition.Platform
+import me.matsumo.fanbox.core.ui.extensition.currentPlatform
+import me.matsumo.fanbox.core.ui.permission.rememberNotificationPermissionState
 
 @Composable
 internal fun SettingTopNotificationSection(
@@ -28,6 +36,12 @@ internal fun SettingTopNotificationSection(
             modifier = Modifier.fillMaxWidth(),
             text = Res.string.setting_top_notification,
         )
+
+        if (currentPlatform != Platform.Android) {
+            PermissionItem(
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
 
         SettingSwitchItem(
             modifier = Modifier.fillMaxWidth(),
@@ -51,6 +65,24 @@ internal fun SettingTopNotificationSection(
             description = Res.string.setting_top_notification_hide_adult_contents_description,
             value = setting.isHideAdultContentsInNotification,
             onValueChange = onClickHideAdultContentsInNotification,
+        )
+    }
+}
+
+@Composable
+private fun PermissionItem(modifier: Modifier = Modifier) {
+    val permission = rememberNotificationPermissionState(
+        referrer = "settings",
+    )
+
+    if (permission.isResolved && !permission.isGranted) {
+        LaunchedEffect(permission) { permission.reportPromptShown() }
+
+        SettingTextItem(
+            modifier = modifier,
+            title = if (permission.opensSettings) Res.string.ios_notification_settings else Res.string.notification_permission_request_button,
+            description = Res.string.ios_notification_explanation,
+            onClick = permission::request,
         )
     }
 }

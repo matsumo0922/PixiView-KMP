@@ -9,7 +9,9 @@ import me.matsumo.fanbox.core.logs.category.NotificationsLog
 import me.matsumo.fanbox.core.logs.logger.LogConfigurator
 import me.matsumo.fanbox.core.logs.logger.send
 import me.matsumo.fanbox.core.model.NewContentType
+import me.matsumo.fanbox.core.model.Platform
 import me.matsumo.fanbox.core.model.Setting
+import me.matsumo.fanbox.core.model.currentPlatform
 import me.matsumo.fanbox.core.repository.FanboxRepository
 import me.matsumo.fanbox.core.repository.hasStoredSession
 import me.matsumo.fanbox.feature.service.NewContentCheckState
@@ -39,8 +41,14 @@ private class StoredCheckState(scope: Scope) : NewContentCheckState {
     private val cookies by scope.inject<MigratingFanboxCookieStorage>()
     private val config by scope.inject<PixiViewConfig>()
 
+    override val keepRecordsWithoutSession = currentPlatform == Platform.IOS
+
     override suspend fun generation(type: NewContentType) = records.getRecordGeneration(type)
-    override suspend fun loadSetting() = settings.loadStoredSetting()
+    override suspend fun loadSetting(): Setting = when (currentPlatform) {
+        Platform.IOS -> settings.notificationSettings.first()
+        Platform.Android -> settings.loadStoredSetting()
+    }
+
     override fun configure(setting: Setting) = LogConfigurator.configure(config, setting)
     override suspend fun hasSession() = cookies.hasStoredSession()
     override suspend fun lastSeen(type: NewContentType) = records.getLastSeenCreatedAt(type)

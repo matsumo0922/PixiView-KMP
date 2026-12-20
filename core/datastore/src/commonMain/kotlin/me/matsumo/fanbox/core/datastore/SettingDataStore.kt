@@ -40,6 +40,15 @@ class SettingDataStore(
         it.deserialize(formatter, Setting.serializer(), Setting.default())
     }
 
+    /** 設定の破損を通知 ON や成人向けの表示許可として扱わず、確認を中断できるよう例外を伝える。 */
+    val notificationSettings: Flow<Setting> = settingPreference.data.map {
+        it.deserializeStrict(
+            formatter = formatter,
+            serializer = Setting.serializer(),
+            defaultValue = Setting.default(),
+        )
+    }
+
     val setting = storedSetting.stateIn(
         scope = CoroutineScope(ioDispatcher),
         started = SharingStarted.WhileSubscribed(stopTimeout = 1.seconds),

@@ -112,25 +112,19 @@ private struct NoticeAttachment {
         config.timeoutIntervalForResource = timeout
         config.httpShouldSetCookies = false
         config.urlCache = nil
-        let session = URLSession(configuration: config)
+        let receiver = ThumbnailReceiver()
+        let session = URLSession(configuration: config, delegate: receiver, delegateQueue: nil)
         defer { session.invalidateAndCancel() }
 
-        let start = ProcessInfo.processInfo.systemUptime
-        let (bytes, response) = try await session.bytes(for: request)
-        let limit = 4 * 1024 * 1024
-        guard (response as? HTTPURLResponse)?.statusCode == 200,
-              response.expectedContentLength <= limit else { throw URLError(.badServerResponse) }
-        var data = Data()
-        for try await byte in bytes {
-            guard data.count < limit else { throw URLError(.dataLengthExceedsMaximum) }
-            if data.count % 16384 == 0 {
-                try Task.checkCancellation()
-                guard ProcessInfo.processInfo.systemUptime - start < timeout else { throw URLError(.timedOut) }
+        let task = session.dataTask(with: request)
+        let data = try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                receiver.start(task, continuation)
             }
-            data.append(byte)
+        } onCancel: {
+            receiver.cancel()
         }
         try Task.checkCancellation()
-        guard ProcessInfo.processInfo.systemUptime - start < timeout else { throw URLError(.timedOut) }
         guard let source = CGImageSourceCreateWithData(data as CFData, nil),
               let type = CGImageSourceGetType(source) as String?,
               let ext = ["public.jpeg":"jpg","public.png":"png","com.compuserve.gif":"gif"][type],
@@ -173,5 +167,57 @@ private struct NoticeAttachment {
         } catch {
             Logger().error("notice cleanup failed code=\((error as NSError).code, privacy: .public)")
         }
+    }
+}
+
+/// 受信断片ごとに上限を判定する。URLSession の直列 delegate queue でバッファを操作する。
+private final class ThumbnailReceiver: NSObject, URLSessionDataDelegate, @unchecked Sendable {
+    private let limit = 4 * 1024 * 1024
+    private var data = Data()
+    private var completion: CheckedContinuation<Data, Error>?
+    private let lock = NSLock()
+    private var transfer: URLSessionDataTask?
+    private var cancelled = false
+
+    func cancel() {
+        lock.lock()
+        defer { lock.unlock() }
+        cancelled = true
+        transfer?.cancel()
+    }
+
+    func start(_ task: URLSessionDataTask, _ callback: CheckedContinuation<Data, Error>) {
+        // 取消が先に届いた場合は delegate の完了を待たずに終了する。
+        lock.lock()
+        defer { lock.unlock() }
+        guard !cancelled else {
+            callback.resume(throwing: CancellationError())
+            return
+        }
+        completion = callback
+        transfer = task
+        task.resume()
+    }
+
+    func urlSession(
+        _ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse,
+        completionHandler: @escaping (URLSession.ResponseDisposition) -> Void
+    ) {
+        let ok = (response as? HTTPURLResponse)?.statusCode == 200 && response.expectedContentLength <= limit
+        completionHandler(ok ? .allow : .cancel)
+    }
+
+    func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive chunk: Data) {
+        guard chunk.count <= limit - data.count else {
+            dataTask.cancel()
+            return
+        }
+        data.append(chunk)
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+        if let error { completion?.resume(throwing: error) }
+        else { completion?.resume(returning: data) }
+        completion = nil
     }
 }

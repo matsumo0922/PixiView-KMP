@@ -104,6 +104,8 @@
     <string name="setting_top_notification_new_message_description">通知您支持或追蹤的創作者的新訊息</string>
     <string name="setting_top_notification_hide_adult_contents">在通知中隱藏成人內容</string>
     <string name="setting_top_notification_hide_adult_contents_description">不在通知中顯示成人投稿的標題和縮圖</string>
+    <string name="ios_notification_explanation">請允許通知，以接收您贊助或追蹤的創作者的新投稿和訊息。</string>
+    <string name="ios_notification_settings">開啟設定</string>
     <string name="notification_permission_request_title">請允許通知</string>
     <string name="notification_permission_request_message">需要允許通知，才能通知您支持或追蹤的創作者的新投稿。</string>
     <string name="notification_permission_request_button">允許</string>

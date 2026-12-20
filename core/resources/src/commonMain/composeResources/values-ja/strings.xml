@@ -116,6 +116,8 @@
     <string name="setting_top_notification_new_message_description">支援中・フォロー中のクリエイターからの新着メッセージを通知します</string>
     <string name="setting_top_notification_hide_adult_contents">成人向けコンテンツの通知を隠す</string>
     <string name="setting_top_notification_hide_adult_contents_description">成人向けの投稿のタイトルとサムネイルを通知に表示しません</string>
+    <string name="ios_notification_explanation">支援中・フォロー中のクリエイターの新着投稿やメッセージをお知らせするには、通知の許可が必要です。</string>
+    <string name="ios_notification_settings">設定を開く</string>
     <string name="notification_permission_request_title">通知を許可してください</string>
     <string name="notification_permission_request_message">支援中・フォロー中のクリエイターの新着投稿をお知らせするには、通知の許可が必要です。</string>
     <string name="notification_permission_request_button">許可する</string>

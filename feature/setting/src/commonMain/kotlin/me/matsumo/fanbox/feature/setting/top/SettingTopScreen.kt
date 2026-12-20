@@ -45,9 +45,7 @@ import me.matsumo.fanbox.core.ui.AsyncLoadContents
 import me.matsumo.fanbox.core.ui.appName
 import me.matsumo.fanbox.core.ui.extensition.LocalSnackbarHostState
 import me.matsumo.fanbox.core.ui.extensition.NavigatorExtension
-import me.matsumo.fanbox.core.ui.extensition.Platform
 import me.matsumo.fanbox.core.ui.extensition.ToastExtension
-import me.matsumo.fanbox.core.ui.extensition.currentPlatform
 import me.matsumo.fanbox.feature.setting.SettingTheme
 import me.matsumo.fanbox.feature.setting.top.items.SettingTopAccountSection
 import me.matsumo.fanbox.feature.setting.top.items.SettingTopFileSection
@@ -302,17 +300,14 @@ private fun SettingTopScreen(
                 )
             }
 
-            // 新着投稿・新着メッセージの通知は Android のみの機能のため、iOS では表示しない。
-            if (currentPlatform == Platform.Android) {
-                item {
-                    SettingTopNotificationSection(
-                        modifier = Modifier.fillMaxWidth(),
-                        setting = setting,
-                        onClickNewPostNotification = onClickNewPostNotification,
-                        onClickNewMessageNotification = onClickNewMessageNotification,
-                        onClickHideAdultContentsInNotification = onClickHideAdultContentsInNotification,
-                    )
-                }
+            item {
+                SettingTopNotificationSection(
+                    modifier = Modifier.fillMaxWidth(),
+                    setting = setting,
+                    onClickNewPostNotification = onClickNewPostNotification,
+                    onClickNewMessageNotification = onClickNewMessageNotification,
+                    onClickHideAdultContentsInNotification = onClickHideAdultContentsInNotification,
+                )
             }
 
             item {

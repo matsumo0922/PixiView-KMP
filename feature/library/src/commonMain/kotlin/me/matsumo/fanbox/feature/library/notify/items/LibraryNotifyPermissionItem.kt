@@ -12,17 +12,29 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import me.matsumo.fanbox.core.resources.Res
+import me.matsumo.fanbox.core.resources.ios_notification_explanation
+import me.matsumo.fanbox.core.resources.ios_notification_settings
 import me.matsumo.fanbox.core.resources.notification_permission_request_button
 import me.matsumo.fanbox.core.resources.notification_permission_request_message
 import me.matsumo.fanbox.core.resources.notification_permission_request_title
+import me.matsumo.fanbox.core.ui.extensition.Platform
+import me.matsumo.fanbox.core.ui.extensition.currentPlatform
 import me.matsumo.fanbox.core.ui.theme.bold
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
 internal fun LibraryNotifyPermissionItem(
     onClickRequest: () -> Unit,
+    opensSettings: Boolean,
     modifier: Modifier = Modifier,
 ) {
+    val explanation = if (currentPlatform == Platform.Android) {
+        Res.string.notification_permission_request_message
+    } else {
+        Res.string.ios_notification_explanation
+    }
+    val action = if (opensSettings) Res.string.ios_notification_settings else Res.string.notification_permission_request_button
+
     Column(
         modifier = modifier.padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -36,7 +48,7 @@ internal fun LibraryNotifyPermissionItem(
         )
 
         Text(
-            text = stringResource(Res.string.notification_permission_request_message),
+            text = stringResource(explanation),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
@@ -46,7 +58,9 @@ internal fun LibraryNotifyPermissionItem(
             modifier = Modifier.padding(top = 8.dp),
             onClick = onClickRequest,
         ) {
-            Text(text = stringResource(Res.string.notification_permission_request_button))
+            Text(
+                text = stringResource(action),
+            )
         }
     }
 }

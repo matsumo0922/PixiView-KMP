@@ -28,6 +28,9 @@ enum class CheckOutcome {
 
 /** 画面の購読に依存しない保存設定、通知の記録と計測。 */
 internal interface NewContentCheckState {
+    /** 背景起動で資格情報を確認できない場合、権限判定による記録の消去も保留する。 */
+    val keepRecordsWithoutSession: Boolean get() = false
+
     suspend fun generation(type: NewContentType): Int
     suspend fun loadSetting(): Setting
     fun configure(setting: Setting)
@@ -131,6 +134,8 @@ class NewContentChecker internal constructor(
 
     private suspend fun readyTypes(setting: Setting, notifier: NewContentNotifier): List<NewContentType> {
         val hasSession = state.hasSession()
+
+        if (!hasSession && state.keepRecordsWithoutSession) return emptyList()
 
         return NewContentType.entries.filter { type ->
             isReady(

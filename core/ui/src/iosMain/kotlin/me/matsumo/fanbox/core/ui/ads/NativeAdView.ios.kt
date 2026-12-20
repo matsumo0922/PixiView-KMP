@@ -12,22 +12,25 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.interop.UIKitViewController
 import androidx.compose.ui.unit.dp
 import kotlinx.cinterop.ExperimentalForeignApi
+import me.matsumo.fanbox.core.ui.theme.LocalAdsSdkInitialized
 import me.matsumo.fanbox.core.ui.view.LocalNativeViewsProvider
 import me.matsumo.fanbox.core.ui.view.NativeViews
 
 @OptIn(ExperimentalForeignApi::class)
 @Composable
 actual fun NativeAdView(key: String, modifier: Modifier) {
-    val nativeView = LocalNativeViewsProvider.current.provide(NativeViews.Key.NativeAdView)
+    if (LocalAdsSdkInitialized.current) {
+        val nativeView = LocalNativeViewsProvider.current.provide(NativeViews.Key.NativeAdView)
 
-    Card(
-        modifier = modifier.clip(RoundedCornerShape(8.dp)),
-        shape = RoundedCornerShape(8.dp),
-        colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceColorAtElevation(2.dp)),
-    ) {
-        UIKitViewController(
-            modifier = Modifier.height(256.dp),
-            factory = nativeView,
-        )
+        Card(
+            modifier = modifier.clip(RoundedCornerShape(8.dp)),
+            shape = RoundedCornerShape(8.dp),
+            colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceColorAtElevation(2.dp)),
+        ) {
+            UIKitViewController(
+                modifier = Modifier.height(256.dp),
+                factory = nativeView,
+            )
+        }
     }
 }

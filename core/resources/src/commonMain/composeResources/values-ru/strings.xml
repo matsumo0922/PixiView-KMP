@@ -110,6 +110,8 @@
     <string name="setting_top_notification_new_message_description">Уведомлять о новых сообщениях авторов, которых вы поддерживаете или на которых подписаны</string>
     <string name="setting_top_notification_hide_adult_contents">Скрывать контент для взрослых в уведомлениях</string>
     <string name="setting_top_notification_hide_adult_contents_description">Не показывать название и миниатюру публикаций для взрослых в уведомлениях</string>
+    <string name="ios_notification_explanation">Разрешите уведомления о новых публикациях и сообщениях авторов, которых вы поддерживаете или на которых подписаны.</string>
+    <string name="ios_notification_settings">Открыть настройки</string>
     <string name="notification_permission_request_title">Разрешите уведомления</string>
     <string name="notification_permission_request_message">Чтобы получать уведомления о новых публикациях авторов, которых вы поддерживаете или на которых подписаны, разрешите уведомления.</string>
     <string name="notification_permission_request_button">Разрешить</string>

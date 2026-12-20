@@ -25,6 +25,7 @@ internal class CheckFixture :
     val latest = base + 2.hours
     var setting = Setting.default()
     var session = true
+    override var keepRecordsWithoutSession = false
     var allowed = NewContentType.entries.toSet()
     var metadata = emptyMap<String, String>()
     var record: Instant? = base

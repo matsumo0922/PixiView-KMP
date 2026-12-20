@@ -13,6 +13,7 @@
 		0B9E61D3A9914ADD89DA24BA /* FirebaseCrashReporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 161EBBC8AEF944919E21B4B8 /* FirebaseCrashReporter.swift */; };
 		BA12F4584610486D938B8521 /* FirebaseAnalyticsReporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = DBBC87EF39BA43DFBCAB62DA /* FirebaseAnalyticsReporter.swift */; };
 		4523D6756DF04978B19361CC /* DownloadScheduler.swift in Sources */ = {isa = PBXBuildFile; fileRef = B01289B8A0934D2E91A121B7 /* DownloadScheduler.swift */; };
+		44D9E68588914A839D4A9C87 /* NewContentScheduler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75D097300BF8400991655BA7 /* NewContentScheduler.swift */; };
 		16804B83DA6843B9A96DBE22 /* RefreshPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E04C8423BDB4A10B5806E65 /* RefreshPolicy.swift */; };
 		E86EAD74F8C948F694B5CE81 /* NoticePublisher.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA317CBAD9BB410AABF4D687 /* NoticePublisher.swift */; };
 		AD14F5952B55A31600B367F8 /* StoreKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = AD14F5942B55A31600B367F8 /* StoreKit.framework */; };
@@ -38,6 +39,7 @@
 		161EBBC8AEF944919E21B4B8 /* FirebaseCrashReporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FirebaseCrashReporter.swift; sourceTree = "<group>"; };
 		DBBC87EF39BA43DFBCAB62DA /* FirebaseAnalyticsReporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FirebaseAnalyticsReporter.swift; sourceTree = "<group>"; };
 		B01289B8A0934D2E91A121B7 /* DownloadScheduler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DownloadScheduler.swift; sourceTree = "<group>"; };
+		75D097300BF8400991655BA7 /* NewContentScheduler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NewContentScheduler.swift; sourceTree = "<group>"; };
 		0E04C8423BDB4A10B5806E65 /* RefreshPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RefreshPolicy.swift; sourceTree = "<group>"; };
 		DA317CBAD9BB410AABF4D687 /* NoticePublisher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NoticePublisher.swift; sourceTree = "<group>"; };
 		7555FF7B242A565900829871 /* PixiView-KMP.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "PixiView-KMP.app"; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -119,6 +121,7 @@
 				161EBBC8AEF944919E21B4B8 /* FirebaseCrashReporter.swift */,
 				DBBC87EF39BA43DFBCAB62DA /* FirebaseAnalyticsReporter.swift */,
 				B01289B8A0934D2E91A121B7 /* DownloadScheduler.swift */,
+				75D097300BF8400991655BA7 /* NewContentScheduler.swift */,
 				0E04C8423BDB4A10B5806E65 /* RefreshPolicy.swift */,
 				DA317CBAD9BB410AABF4D687 /* NoticePublisher.swift */,
 				AD5F8B812B4D50A3004888F6 /* ComposeViewController.swift */,
@@ -292,6 +295,7 @@
 				0B9E61D3A9914ADD89DA24BA /* FirebaseCrashReporter.swift in Sources */,
 				BA12F4584610486D938B8521 /* FirebaseAnalyticsReporter.swift in Sources */,
 				4523D6756DF04978B19361CC /* DownloadScheduler.swift in Sources */,
+				44D9E68588914A839D4A9C87 /* NewContentScheduler.swift in Sources */,
 				16804B83DA6843B9A96DBE22 /* RefreshPolicy.swift in Sources */,
 				E86EAD74F8C948F694B5CE81 /* NoticePublisher.swift in Sources */,
 				AD6E4F812B88A1060000CD56 /* BannerAdView.swift in Sources */,

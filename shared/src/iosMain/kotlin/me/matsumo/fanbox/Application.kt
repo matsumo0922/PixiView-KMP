@@ -3,12 +3,19 @@ package me.matsumo.fanbox
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
 import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.window.ComposeUIViewController
 import io.github.aakira.napier.Napier
 import kotlinx.collections.immutable.toImmutableMap
 import org.koin.compose.KoinContext
 import platform.UIKit.UIViewController
+
+private val adsReady = mutableStateOf(false)
+
+fun markAdsReady() {
+    adsReady.value = true
+}
 
 @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
 // Swift 側の呼び出し変更と iOS 起動確認を伴う命名・引数の整理を別対応で追跡する: https://github.com/matsumo0922/PixiView-KMP/issues/164
@@ -26,6 +33,7 @@ fun MainViewController(
             modifier = Modifier.fillMaxSize(),
             windowSize = calculateWindowSizeClass().widthSizeClass,
             onRequestReview = { requestReview() },
+            isAdsSdkInitialized = adsReady.value,
             nativeViews = iosUis.toImmutableMap(),
         )
     }

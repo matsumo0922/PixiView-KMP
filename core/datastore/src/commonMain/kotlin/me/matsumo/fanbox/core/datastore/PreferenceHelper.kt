@@ -22,16 +22,29 @@ fun <T> Preferences.deserialize(
     serializer: KSerializer<T>,
     defaultValue: T,
 ): T = try {
+    deserializeStrict(
+        formatter = formatter,
+        serializer = serializer,
+        defaultValue = defaultValue,
+    )
+} catch (exception: Exception) {
+    Napier.e("Failed to deserialize.", exception)
+    defaultValue
+}
+
+@OptIn(ExperimentalSerializationApi::class)
+internal fun <T> Preferences.deserializeStrict(
+    formatter: Json,
+    serializer: KSerializer<T>,
+    defaultValue: T,
+): T {
     val parsedPreferences = asMap().entries.associate { (preference, value) ->
         preference.name to value.toPreferenceJson(formatter)
     }
     val defaultData = formatter.encodeToJsonElement(serializer, defaultValue).jsonObject
     val data = JsonObject(defaultData + parsedPreferences)
 
-    formatter.decodeFromJsonElement(serializer, data)
-} catch (exception: Exception) {
-    Napier.e("Failed to deserialize.", exception)
-    defaultValue
+    return formatter.decodeFromJsonElement(serializer, data)
 }
 
 private fun Any.toPreferenceJson(formatter: Json): JsonElement = when (this) {
