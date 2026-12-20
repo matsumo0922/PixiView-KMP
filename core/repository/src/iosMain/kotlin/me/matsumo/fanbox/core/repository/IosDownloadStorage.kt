@@ -6,25 +6,23 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import me.matsumo.fanbox.core.model.FanboxDownloadItems.Item
-import me.matsumo.fanbox.core.model.FanboxDownloadItems.Item.Type
 import me.matsumo.fanbox.core.model.FanboxDownloadItems.RequestType
 import platform.Foundation.NSHomeDirectory
 import kotlin.uuid.Uuid
 
 /**
- * 受信データを一時ファイルへ逐次書き込み、画像は写真ライブラリに保存する。
- * 添付ファイルの保存先は選択したフォルダまたは Documents/FANBOX。
- * 単体は files、投稿一括は投稿者別のフォルダに保存し、同名のファイルは上書きしない。
+ * 画像と添付をそれぞれの選択先に保存する。既定は写真ライブラリと Documents/FANBOX。
+ * フォルダへの保存は単体を images または files、投稿一括を投稿者別に分類し、上書きしない。
  */
 internal class IosDownloadStorage(
-    private val selection: AttachmentDirectory? = null,
+    private val selection: DownloadDirectories? = null,
     private val documents: String = NSHomeDirectory() + "/Documents",
     private val temporaryDirectory: String? = null,
     private val savePhoto: suspend (String) -> Unit = ::savePhotoResource,
 ) : DownloadStorage<String> {
     override suspend fun getSaveDirectory(requestType: RequestType): String = when (requestType) {
-        RequestType.Image -> "Photos"
-        else -> selection?.displayName?.first() ?: "Documents/FANBOX"
+        RequestType.Image -> selection?.images?.displayName?.first() ?: "Photos"
+        else -> selection?.files?.displayName?.first() ?: "Documents/FANBOX"
     }
 
     override suspend fun receive(item: Item, transfer: ChunkTransfer): String {
@@ -40,13 +38,13 @@ internal class IosDownloadStorage(
     }
 
     override suspend fun shouldAwaitForeground(item: Item): Boolean {
-        // 設定の読み取り失敗は save で添付単位の失敗として扱う。
-        val needsForeground = when (item.type) {
-            Type.Image -> !hasPhotoAccess()
-            Type.File -> folderResult { selection?.current() }.getOrNull() != null
-        }
+        // 設定を読み取れない場合は save で項目単位の失敗として扱う。
+        val token = folderResult { selection?.directory(item.type)?.current() }.getOrElse { return false }
+        val target = item.type.downloadTarget(
+            hasSelection = token != null,
+        )
 
-        return needsForeground && withContext(Dispatchers.Main.immediate) { !isForeground() }
+        return target.requiresForeground(::hasPhotoAccess) && withContext(Dispatchers.Main.immediate) { !isForeground() }
     }
 
     override suspend fun save(
@@ -57,24 +55,23 @@ internal class IosDownloadStorage(
         try {
             currentCoroutineContext().ensureActive()
 
-            val token = if (item.type == Type.File) selection?.current() else null
-            val target = attachmentTarget(
-                type = item.type,
-                request = requestType,
+            val directory = selection?.directory(item.type)
+            val token = directory?.current()
+            val target = item.type.downloadTarget(
                 hasSelection = token != null,
             )
 
             when (target) {
-                AttachmentTarget.Photos -> savePhoto(data)
+                DownloadTarget.Photos -> savePhoto(data)
 
-                AttachmentTarget.Selected -> requireNotNull(selection).save(
+                DownloadTarget.Selected -> requireNotNull(directory).save(
                     token = requireNotNull(token),
                     source = data,
                     directory = requestType.directoryName(),
                     fileName = item.downloadFileName(item.name),
                 )
 
-                AttachmentTarget.Default -> moveDownload(
+                DownloadTarget.Default -> moveDownload(
                     path = data,
                     documents = documents,
                     directory = requestType.directoryName(),

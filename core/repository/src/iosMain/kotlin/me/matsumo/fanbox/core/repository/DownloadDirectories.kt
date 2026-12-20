@@ -17,14 +17,33 @@ import kotlinx.coroutines.withContext
 import me.matsumo.fanbox.core.logs.category.SettingsLog
 import me.matsumo.fanbox.core.logs.logger.LogConfigurator
 import me.matsumo.fanbox.core.logs.logger.send
+import me.matsumo.fanbox.core.model.FanboxDownloadItems.Item.Type
 import okio.Path.Companion.toPath
 import platform.Foundation.NSApplicationSupportDirectory
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSURL
 import platform.Foundation.NSUserDomainMask
 
-/** ファイル共有の対象外に選択情報を保存する。画面には表示名と状態だけを公開する。 */
-class AttachmentDirectory {
+/** 画像と添付の選択を独立して保持し、保存失敗の案内は共通で管理する。 */
+class DownloadDirectories {
+    private val pending = MutableStateFlow(false)
+    val failure = pending.asStateFlow()
+
+    val images = DownloadDirectory(Type.Image, pending)
+    val files = DownloadDirectory(Type.File, pending)
+
+    internal fun directory(type: Type): DownloadDirectory = when (type) {
+        Type.Image -> images
+        Type.File -> files
+    }
+
+    fun acknowledge() {
+        pending.value = false
+    }
+}
+
+/** 種類ごとにファイル共有の対象外でブックマークと表示状態を管理する。 */
+class DownloadDirectory internal constructor(private val type: Type, private val pending: MutableStateFlow<Boolean>) {
     private val bookmark = stringPreferencesKey("bookmark")
     private val name = stringPreferencesKey("name")
     private val invalid = booleanPreferencesKey("invalid")
@@ -37,17 +56,16 @@ class AttachmentDirectory {
             error = null,
         )
 
-        "${requireNotNull(root?.path)}/attachments.preferences_pb".toPath()
-    })
-    private val pending = MutableStateFlow(false)
+        val fileName = when (type) {
+            Type.Image -> "images.preferences_pb"
+            Type.File -> "attachments.preferences_pb"
+        }
 
-    val failure = pending.asStateFlow()
+        "${requireNotNull(root?.path)}/$fileName".toPath()
+    })
+
     val displayName = store.data.map { it[name] }.catch { emit(null) }
     val requiresSelection = store.data.map { it[invalid] == true }.catch { emit(true) }
-
-    fun acknowledge() {
-        pending.value = false
-    }
 
     suspend fun select(url: NSURL?): Boolean = withContext(Dispatchers.IO) {
         folderResult { change(url) }.isSuccess
@@ -78,7 +96,10 @@ class AttachmentDirectory {
         if (!LogConfigurator.isConfigured.value) return
 
         SettingsLog.update(
-            propertyName = "attachmentDirectory",
+            propertyName = when (type) {
+                Type.Image -> "imageDirectory"
+                Type.File -> "attachmentDirectory"
+            },
             oldValue = change.first,
             newValue = change.second,
         ).send()
@@ -106,10 +127,10 @@ class AttachmentDirectory {
         var hasStartedWriting = false
         var currentToken = token
         val result = folderResult {
-            // 保存直前に再び背景へ移った場合はスコープを開かず、その添付を失敗にする。
+            // 保存直前に再び背景へ移った場合はスコープを開かず、その項目を失敗にする。
             check(withContext(Dispatchers.Main.immediate) { isForeground() })
 
-            resolveFolder(token).writeAttachment(
+            resolveFolder(token).writeToFolder(
                 refresh = { replacement ->
                     update(token, replacement)
                     currentToken = replacement
@@ -132,8 +153,8 @@ class AttachmentDirectory {
             if (needsReselection(reason, hasStartedWriting)) folderResult { update(token, null) }.getOrThrow()
         }.getOrThrow()
 
-        // コピーが完了した添付を、状態の更新失敗だけで再ダウンロードさせない。
-        folderResult { clearInvalid(currentToken) }.onFailure { Napier.w { "Cannot refresh attachment selection state" } }
+        // コピーが完了した項目を、状態の更新失敗だけで再ダウンロードさせない。
+        folderResult { clearInvalid(currentToken) }.onFailure { Napier.w { "Cannot refresh download selection state" } }
         Unit
     }
 

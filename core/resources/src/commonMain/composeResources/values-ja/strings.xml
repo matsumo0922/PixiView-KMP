@@ -453,9 +453,10 @@
     <string name="error_pop_required_generic">FANBOX での認証が必要です。問題が続く場合は、同じアカウントでログインし直してください。</string>
     <string name="setting_directory_photos">写真ライブラリ</string>
     <string name="setting_directory_default_folder">既定（Documents/FANBOX）</string>
-    <string name="setting_directory_reset_folder">既定に戻す</string>
+    <string name="setting_directory_reset_photos">写真ライブラリに戻す</string>
+    <string name="setting_directory_reset_folder">ファイルの保存先を既定に戻す</string>
     <string name="setting_directory_reselect_folder">フォルダを再選択してください</string>
-    <string name="download_folder_failure">保存できなかった添付ファイルがあります。保存先を確認して、再ダウンロードしてください。</string>
+    <string name="download_folder_failure">保存できなかった画像または添付ファイルがあります。保存先を確認して、再ダウンロードしてください。</string>
     <string name="download_folder_settings">保存先の設定</string>
     <string name="setting_directory_choose_failed">保存先を変更できませんでした。</string>
     <string name="download_partial">ダウンロードが中断されました。一部は保存済みの可能性があります。保存先を確認してから再ダウンロードしてください。</string>

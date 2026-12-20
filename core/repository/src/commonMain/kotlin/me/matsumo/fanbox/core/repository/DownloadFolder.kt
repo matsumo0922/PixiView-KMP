@@ -2,23 +2,24 @@ package me.matsumo.fanbox.core.repository
 
 import kotlinx.coroutines.CancellationException
 import me.matsumo.fanbox.core.model.FanboxDownloadItems.Item.Type
-import me.matsumo.fanbox.core.model.FanboxDownloadItems.RequestType
 
-/** 投稿一括でも画像は写真に保存し、添付だけを投稿者別に分類する。 */
-internal enum class AttachmentTarget {
+/** 選択先がない場合は画像を写真ライブラリ、添付をアプリ内に保存する。 */
+internal enum class DownloadTarget {
     Photos,
     Default,
     Selected,
 }
 
-internal fun attachmentTarget(
-    type: Type,
-    request: RequestType,
-    hasSelection: Boolean,
-): AttachmentTarget = when {
-    type == Type.Image || request == RequestType.Image -> AttachmentTarget.Photos
-    hasSelection -> AttachmentTarget.Selected
-    else -> AttachmentTarget.Default
+internal fun Type.downloadTarget(hasSelection: Boolean): DownloadTarget = when {
+    hasSelection -> DownloadTarget.Selected
+    this == Type.Image -> DownloadTarget.Photos
+    else -> DownloadTarget.Default
+}
+
+internal fun DownloadTarget.requiresForeground(hasPhotoAccess: () -> Boolean): Boolean = when (this) {
+    DownloadTarget.Selected -> true
+    DownloadTarget.Photos -> !hasPhotoAccess()
+    DownloadTarget.Default -> false
 }
 
 internal fun folderChange(wasSelected: Boolean, isSelected: Boolean): Pair<String, String>? = when {
@@ -77,7 +78,7 @@ internal inline fun <T : FolderAccess, R> T.withAccess(block: (T) -> R): R {
     }
 }
 
-internal inline fun <T : FolderAccess> T.writeAttachment(refresh: (String) -> Unit, write: (T) -> Unit) {
+internal inline fun <T : FolderAccess> T.writeToFolder(refresh: (String) -> Unit, write: (T) -> Unit) {
     withAccess { folder ->
         if (folder.isStale) refresh(folder.bookmark())
 
