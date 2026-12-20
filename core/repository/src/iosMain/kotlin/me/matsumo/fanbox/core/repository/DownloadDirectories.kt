@@ -173,7 +173,7 @@ class DownloadDirectory internal constructor(private val type: Type, private val
         currentCoroutineContext().ensureActive()
         logFolderFailure("save", reason)
 
-        if (shouldNotifyFailure(reason)) pending.value = true
+        pending.value = true
 
         if (needsReselection(reason, hasStartedWriting)) folderResult { update(token, null) }.getOrThrow()
     }

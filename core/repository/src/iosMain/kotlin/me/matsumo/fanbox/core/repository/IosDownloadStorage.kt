@@ -10,7 +10,7 @@ import kotlin.uuid.Uuid
 
 /**
  * 画像と添付をそれぞれの選択先に保存する。既定は写真ライブラリと Documents/FANBOX。
- * フォルダへの保存は単体を images または files、投稿一括を投稿者別に分類し、上書きしない。
+ * フォルダへの保存は単体を images または files、投稿一括を投稿者別に分類する。同名のファイルは保存済みとして扱い、上書きしない。
  */
 internal class IosDownloadStorage(
     private val selection: DownloadDirectories? = null,

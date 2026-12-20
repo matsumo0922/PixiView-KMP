@@ -41,7 +41,6 @@ internal enum class FolderError {
     Access,
     Bookmark,
     Coordination,
-    Collision,
     Write,
     Storage,
 }
@@ -51,8 +50,6 @@ internal fun needsReselection(reason: FolderError, hasStartedWriting: Boolean): 
 
     return isMissing && !hasStartedWriting
 }
-
-internal fun shouldNotifyFailure(reason: FolderError): Boolean = reason != FolderError.Collision
 
 internal inline fun <T> folderResult(block: () -> T): Result<T> = try {
     Result.success(block())
