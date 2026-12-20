@@ -46,6 +46,13 @@ class SettingDataStore(
         initialValue = Setting.default(),
     )
 
+    /** 他の設定のデコード失敗でロックを解除しないよう、このキーだけを保存先から読む。 */
+    suspend fun loadAppLock(): Boolean {
+        val key = booleanPreferencesKey(Setting::isUseAppLock.name)
+
+        return settingPreference.data.first()[key] ?: false
+    }
+
     /**
      * 保存済みの [Setting] を読む。
      *

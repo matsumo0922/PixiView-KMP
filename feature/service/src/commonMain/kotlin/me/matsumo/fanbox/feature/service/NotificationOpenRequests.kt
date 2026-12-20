@@ -17,7 +17,7 @@ sealed interface NotificationOpenRequest {
 /**
  * 新着の通知のタップで届いた、画面を開く要求。
  *
- * プロセスが終了した後のタップでは、画面を組み立てる前に要求 が届く。
+ * プロセスが終了した後のタップでは、画面を組み立てる前に要求が届く。
  * 画面が受け取れるようになるまで要求を失わないよう、プロセスで保持する。
  */
 object NotificationOpenRequests {

@@ -121,7 +121,7 @@ private final class NotificationDelegate: NSObject, UNUserNotificationCenterDele
         else { return }
 
         let post = info["postId"] as? String ?? ""
-        guard kind != "post" || post.range(of: "^[0-9]{1,32}$", options: .regularExpression) != nil else { return }
+        guard kind != "post" || !post.isEmpty else { return }
 
         PixiViewNavHost_iosKt.openNotification(
             eventId: id.uuidString,

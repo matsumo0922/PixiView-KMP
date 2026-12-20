@@ -356,13 +356,4 @@ internal actual fun DownloadFailureDialog(navigator: PixiViewNavigator, modifier
     // Android では外部フォルダの選択に伴う iOS の案内を表示しない。
 }
 
-// Android の認証は PixiViewApp が処理する。
-@Composable
-internal actual fun ObserveNotificationAccess(
-    usesLock: suspend () -> Boolean,
-    updateLock: (Boolean) -> Unit,
-    authenticate: suspend () -> Boolean,
-    onFailure: () -> Unit,
-) = Unit
-
 internal actual fun onNotificationLogout() = Unit

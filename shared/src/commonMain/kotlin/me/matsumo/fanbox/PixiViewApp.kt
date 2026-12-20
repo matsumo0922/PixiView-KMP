@@ -162,8 +162,9 @@ fun PixiViewApp(
                         )
                     }
 
+                    // iOS は復帰ごとの認証結果で通知の遷移を制御する。Android は FragmentManager の接続を待つ。
                     if (currentPlatform != Platform.Android) {
-                        ObserveNotificationAccess(
+                        ObserveIosAppLock(
                             usesLock = viewModel::usesAppLock,
                             updateLock = viewModel::updateLock,
                             authenticate = { viewModel.tryToAuthenticate(biometryAuthenticator) },
@@ -229,13 +230,5 @@ private fun shouldUseDarkTheme(screenState: ScreenState<MainUiState>): Boolean {
         ThemeConfig.System -> default
     }
 }
-
-@Composable
-internal expect fun ObserveNotificationAccess(
-    usesLock: suspend () -> Boolean,
-    updateLock: (Boolean) -> Unit,
-    authenticate: suspend () -> Boolean,
-    onFailure: () -> Unit,
-)
 
 internal expect fun onNotificationLogout()

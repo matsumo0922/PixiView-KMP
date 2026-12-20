@@ -42,6 +42,8 @@ import me.matsumo.fanbox.core.resources.home_app_lock_message
 import me.matsumo.fanbox.core.resources.home_app_lock_title
 import me.matsumo.fanbox.core.ui.ads.InterstitialAdShowResult
 import me.matsumo.fanbox.core.ui.ads.shouldShowPostDetailInterstitialAd
+import me.matsumo.fanbox.core.ui.extensition.Platform
+import me.matsumo.fanbox.core.ui.extensition.currentPlatform
 import me.matsumo.fanbox.core.ui.extensition.getFanboxMetadataDummy
 import org.jetbrains.compose.resources.getString
 import kotlin.time.Clock
@@ -99,7 +101,7 @@ class PixiViewViewModel(
                 fanboxMetadata = fanboxMetadata,
                 downloadState = downloadState,
                 loginState = loginState,
-                isAppLocked = if (setting.isUseAppLock) isAppLocked else false,
+                isAppLocked = isAppLocked && (currentPlatform != Platform.Android || setting.isUseAppLock),
                 isBillingSyncSucceeded = isBillingSyncSucceeded,
             ),
         )
@@ -268,7 +270,7 @@ class PixiViewViewModel(
         }
     }
 
-    internal suspend fun usesAppLock(): Boolean = settingRepository.storedSetting.first().isUseAppLock
+    internal suspend fun usesAppLock(): Boolean = settingRepository.loadAppLock()
 
     internal fun updateLock(locked: Boolean) {
         isAppLockedFlow.value = locked

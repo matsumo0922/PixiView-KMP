@@ -63,9 +63,10 @@ internal class NotificationAccess {
 /** 通知には URL を持たせず、検証したパス要素から投稿詳細の URL を作る。 */
 internal fun notificationPostRequest(creatorId: String?, postId: String): NotificationOpenRequest? {
     if (creatorId == null || !creatorId.matches(Regex("[A-Za-z0-9_-]{1,128}"))) return null
-    if (!postId.matches(Regex("[0-9]{1,32}"))) return null
 
     val url = notificationPostUrl(creatorId, postId) ?: return null
 
     return NotificationOpenRequest.PostDetail(url)
 }
+
+internal val iosNotificationAccess = NotificationAccess()
