@@ -5,28 +5,35 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.withContext
+import kotlin.time.Duration.Companion.milliseconds
 
 /** 取得直前の実行可否を判定し、前面に戻るまで開始できないときは null を返す。 */
 internal interface DownloadExecution {
-    suspend fun begin(run: DownloadRun, onExpired: () -> Unit): DownloadLease?
+    val drainsQueue: Boolean get() = true
+    suspend fun awaitQueue() = awaitForeground()
+    suspend fun begin(window: DownloadWindow): DownloadLease?
     suspend fun awaitForeground() = Unit
     fun notifyInterrupted() = Unit
     fun notifyPartial() = Unit
 }
 
-/** 一つのリクエストに対応するバックグラウンド実行の終了処理。 */
+/** キューを処理する間のバックグラウンド実行の終了処理。 */
 internal fun interface DownloadLease {
     suspend fun end(isSuccessful: Boolean)
 }
 
 /** Android のバックグラウンド実行は既存のサービスが管理する。 */
 internal object ServiceExecution : DownloadExecution {
-    override suspend fun begin(run: DownloadRun, onExpired: () -> Unit) = DownloadLease { }
+    override val drainsQueue = false
+    override suspend fun begin(window: DownloadWindow) = DownloadLease { }
+
+    override suspend fun awaitQueue() = delay(500.milliseconds)
 }
 
 /** 実行権の取得に失敗した場合も、バックグラウンドへの遷移で処理を中断する。 */
@@ -88,16 +95,20 @@ internal enum class RunResult {
 }
 
 /** 実行ごとに子 Job を分離し、古い期限切れ通知の影響をこの実行内に限定する。 */
-internal class DownloadRun(val key: String) {
+internal class DownloadRun(val key: String, private val session: DownloadSession) : WindowSlot {
     private val waiting = MutableStateFlow<Job?>(null)
-    private var lease: DownloadLease? = null
     private lateinit var child: Job
-    private lateinit var execution: DownloadExecution
     private val phase = MutableStateFlow(Phase.Receiving)
     private val cancelled = MutableStateFlow(false)
 
-    val progress = DownloadProgress()
+    val progress = DownloadProgress(session.progress::advance)
     val isCancelled: Boolean get() = cancelled.value
+    var isClaimed = false
+        private set
+
+    fun claim() {
+        isClaimed = true
+    }
 
     fun cancelRetry() {
         cancelled.value = true
@@ -118,13 +129,9 @@ internal class DownloadRun(val key: String) {
         try {
             if (isCancelled) job.cancel()
 
-            release()
+            session.pause(this)
             onWaiting(true)
-
-            do {
-                execution.awaitForeground()
-                acquire()
-            } while (lease == null)
+            session.resume(this)
         } finally {
             waiting.value = null
         }
@@ -133,8 +140,7 @@ internal class DownloadRun(val key: String) {
         onWaiting(false)
     }
 
-    suspend fun execute(execution: DownloadExecution, process: suspend () -> Unit): RunResult = supervisorScope {
-        this@DownloadRun.execution = execution
+    suspend fun execute(process: suspend () -> Unit): RunResult = supervisorScope {
         child = launch(start = CoroutineStart.LAZY) {
             try {
                 process()
@@ -144,54 +150,31 @@ internal class DownloadRun(val key: String) {
         }
 
         try {
-            acquire()
-
-            if (lease == null) child.cancel()
+            if (!session.attach(this@DownloadRun)) child.cancel()
 
             child.join()
 
             result()
         } finally {
-            // 子が前面復帰後の実行権を取得中でも、取得が終わってから最後の実行権を返す。
-            withContext(NonCancellable) {
-                child.cancelAndJoin()
-                release()
-            }
+            withContext(NonCancellable) { child.cancelAndJoin() }
+            session.detach(this@DownloadRun)
         }
-    }
-
-    private suspend fun acquire() {
-        currentCoroutineContext().ensureActive()
-
-        withContext(NonCancellable) {
-            lease = execution.begin(this@DownloadRun) {
-                interrupt(Phase.Retry)
-            }
-        }
-
-        currentCoroutineContext().ensureActive()
-    }
-
-    private suspend fun release() {
-        val current = lease ?: return
-
-        val isSuccessful = progress.isSuccessful && !child.isCancelled
-
-        lease = null
-
-        withContext(NonCancellable) { current.end(isSuccessful) }
     }
 
     private fun result(): RunResult = when {
-        phase.value == Phase.Interrupted -> RunResult.Interrupted
+        phase.value == Phase.Interrupted && isClaimed -> RunResult.Interrupted
         phase.value == Phase.Partial -> RunResult.Partial
         phase.value == Phase.Retry && !isCancelled -> RunResult.Retry
-        lease == null || child.isCancelled -> RunResult.Stopped
+        child.isCancelled -> RunResult.Stopped
         else -> RunResult.Completed
     }
 
     // システム UI の取消と OS の期限切れを識別できないため、自動再投入を避ける。
-    fun stopContinued() = interrupt(Phase.Interrupted)
+    fun interrupt(isContinued: Boolean) {
+        val beforeSaving = if (isContinued) Phase.Interrupted else Phase.Retry
+
+        interrupt(beforeSaving)
+    }
 
     private fun interrupt(beforeSaving: Phase) {
         val shouldStop = phase.compareAndSet(Phase.Receiving, beforeSaving) ||

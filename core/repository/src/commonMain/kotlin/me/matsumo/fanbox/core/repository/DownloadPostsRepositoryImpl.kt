@@ -6,7 +6,6 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -32,7 +31,6 @@ import me.matsumo.fanbox.core.model.fanbox.PostDetail.FileItem
 import me.matsumo.fanbox.core.model.fanbox.PostDetail.ImageItem
 import me.matsumo.fanbox.core.model.fanbox.PostId
 import kotlin.coroutines.cancellation.CancellationException
-import kotlin.time.Duration.Companion.milliseconds
 import kotlin.uuid.Uuid
 
 internal fun <T : Any> createDownloadRepository(
@@ -75,37 +73,69 @@ internal class DownloadPostsRepositoryImpl<T : Any>(
     init {
         scope.launch {
             while (isActive) {
-                delay(500.milliseconds)
-                processNext()
+                processQueue()
             }
         }
     }
 
-    private suspend fun processNext() {
-        val request = pending.value.firstOrNull()
+    private suspend fun processQueue() {
+        if (execution.drainsQueue) pending.first { it.isNotEmpty() }
 
-        if (request == null) {
+        execution.awaitQueue()
+
+        if (pending.value.isEmpty()) {
             state.value = DownloadState.None
             return
         }
 
-        val run = DownloadRun(request.key)
+        val progress = QueueProgress(pending)
+        val session = DownloadSession(execution, progress)
+
+        session.execute {
+            drain(session)
+        }
+
+        // Android のサービスは次のポーリングで空になったことを検知する。
+        if (execution.drainsQueue) state.value = DownloadState.None
+    }
+
+    private suspend fun drain(session: DownloadSession) {
+        while (session.isOpen) {
+            currentCoroutineContext().ensureActive()
+
+            val request = pending.value.firstOrNull() ?: break
+
+            processNext(session, request)
+
+            if (!execution.drainsQueue) break
+        }
+    }
+
+    private suspend fun processNext(session: DownloadSession, request: FanboxDownloadItems) {
+        val run = DownloadRun(request.key, session)
 
         running.value = run
 
         try {
-            val result = run.execute(execution) { claimAndProcess(request, run) }
+            session.progress.start(request.key)
 
-            // 通常完了では次の取得までサービスの前景表示を維持し、未開始・中断時は古い進捗を消す。
-            if (result == RunResult.Retry) requeue(request, run)
+            val result = run.execute { claimAndProcess(request, run) }
 
-            if (result == RunResult.Interrupted) {
-                // 子の開始前に停止した場合は、まだ待機列に残っている。
-                cancelDownload(request.key)
-                execution.notifyInterrupted()
+            when (result) {
+                RunResult.Retry -> requeue(request, run)
+                RunResult.Interrupted -> execution.notifyInterrupted()
+                RunResult.Partial -> execution.notifyPartial()
+                RunResult.Completed, RunResult.Stopped -> Unit
             }
 
-            if (result == RunResult.Partial) execution.notifyPartial()
+            if (!run.isClaimed) session.progress.start(null)
+
+            if (run.isClaimed && session.isOpen) {
+                session.record(
+                    isSuccessful = result == RunResult.Completed && run.progress.isSuccessful,
+                )
+            }
+
             if (result != RunResult.Completed) state.value = DownloadState.None
         } finally {
             running.value = null
@@ -122,9 +152,17 @@ internal class DownloadPostsRepositoryImpl<T : Any>(
     }
 
     private suspend fun claimAndProcess(request: FanboxDownloadItems, run: DownloadRun) {
-        val queue = pending.value
+        while (true) {
+            val queue = pending.value
 
-        if (queue.firstOrNull()?.key != request.key || !pending.compareAndSet(queue, queue.drop(1))) return
+            if (queue.firstOrNull()?.key != request.key) return
+
+            currentCoroutineContext().ensureActive()
+
+            if (pending.compareAndSet(queue, queue.drop(1))) break
+        }
+
+        run.claim()
 
         state.value = DownloadState.Downloading(request, 0f)
 
@@ -134,12 +172,19 @@ internal class DownloadPostsRepositoryImpl<T : Any>(
             throw exception
         } catch (exception: Throwable) {
             reportDownloadFailure(exception)
-            Napier.e(exception) { "Failed to process download request: ${request.key}" }
+            Napier.e(exception) { "Failed to process download request" }
         }
     }
 
     private suspend fun process(request: FanboxDownloadItems, run: DownloadRun) {
         val items = resolveItems(request)
+
+        if (items.isEmpty()) {
+            run.progress.finishEmpty()
+
+            return
+        }
+
         val received = arrayOfNulls<Pair<Item, T>>(items.size)
 
         try {
@@ -152,7 +197,7 @@ internal class DownloadPostsRepositoryImpl<T : Any>(
             for ((index, download) in received.withIndex()) {
                 val (item, data) = download ?: continue
 
-                if (storage.shouldAwaitForeground(item)) {
+                while (storage.shouldAwaitForeground(item)) {
                     run.resumeInForeground { isWaiting ->
                         // 待機中はキューで取消ボタンを表示し、保存再開後は受信完了に戻す。
                         state.value = DownloadState.Downloading(
@@ -204,7 +249,7 @@ internal class DownloadPostsRepositoryImpl<T : Any>(
         requestType: RequestType,
         data: T,
     ): Boolean {
-        val result = attempt("Failed to save item: ${item.name}") {
+        val result = attempt("Failed to save item") {
             storage.save(
                 item = item,
                 requestType = requestType,
@@ -223,7 +268,7 @@ internal class DownloadPostsRepositoryImpl<T : Any>(
     }
 
     private fun logResult(item: Item, success: Boolean) {
-        attempt("Failed to log download: ${item.name}") { logDownload(item, success) }
+        attempt("Failed to log download") { logDownload(item, success) }
     }
 
     private inline fun <R> attempt(message: String, block: () -> R): Result<R> = try {
@@ -259,7 +304,7 @@ internal class DownloadPostsRepositoryImpl<T : Any>(
     }
 
     private suspend fun downloadItem(item: Item, onProgress: (Float) -> Unit): Pair<Item, T>? {
-        val result = attempt("Failed to download item: ${item.name}") {
+        val result = attempt("Failed to download item") {
             val url = item.downloadUrl(
                 fileType = fileType(),
             )
@@ -283,14 +328,20 @@ internal class DownloadPostsRepositoryImpl<T : Any>(
     }
 
     override fun requestDownloadPost(post: Post, isIgnoreFiles: Boolean) {
-        scope.launch {
-            enqueue(
-                postId = post.id,
-                title = post.title,
-                items = emptyList(),
-                type = RequestType.WholePost(post, isIgnoreFiles),
-            )
+        if (execution.drainsQueue) {
+            enqueuePost(post, isIgnoreFiles)
+        } else {
+            scope.launch { enqueuePost(post, isIgnoreFiles) }
         }
+    }
+
+    private fun enqueuePost(post: Post, isIgnoreFiles: Boolean) {
+        enqueue(
+            postId = post.id,
+            title = post.title,
+            items = emptyList(),
+            type = RequestType.WholePost(post, isIgnoreFiles),
+        )
     }
 
     override fun requestDownloadImages(

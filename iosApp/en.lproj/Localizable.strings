@@ -7,3 +7,4 @@
 */
 "download.title" = "Downloading";
 "download.subtitle" = "Receiving and saving images and attachments";
+"download.count" = "Processed %1$d of %2$d";

@@ -16,11 +16,7 @@ internal fun Type.downloadTarget(hasSelection: Boolean): DownloadTarget = when {
     else -> DownloadTarget.Default
 }
 
-internal fun DownloadTarget.requiresForeground(hasPhotoAccess: () -> Boolean): Boolean = when (this) {
-    DownloadTarget.Selected -> true
-    DownloadTarget.Photos -> !hasPhotoAccess()
-    DownloadTarget.Default -> false
-}
+internal inline fun DownloadTarget.needsPermissionPrompt(isUndetermined: () -> Boolean): Boolean = this == DownloadTarget.Photos && isUndetermined()
 
 internal fun folderChange(wasSelected: Boolean, isSelected: Boolean): Pair<String, String>? = when {
     wasSelected == isSelected -> null

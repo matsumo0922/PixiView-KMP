@@ -8,3 +8,4 @@
 
 "download.title" = "ダウンロード中";
 "download.subtitle" = "画像と添付ファイルの受信・保存";
+"download.count" = "%1$d / %2$d 件を処理済み";
