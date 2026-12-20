@@ -14,6 +14,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.seconds
 
@@ -59,7 +60,11 @@ internal fun ObserveIosAppLock(
     }
 }
 
+internal val iosAppUnlocked = MutableStateFlow(false)
+
 private fun setNotificationAccess(allowed: Boolean) {
+    iosAppUnlocked.value = allowed
+
     if (allowed) {
         iosNotificationAccess.resume()
         iosNotificationAccess.unlock()

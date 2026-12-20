@@ -113,7 +113,7 @@ private fun LibraryNotifyScreen(
                 state = state,
             ) {
                 // 新着投稿の通知の設定によらず、権限がない間は表示する。
-                if (!notificationPermission.isGranted) {
+                if (notificationPermission.isResolved && !notificationPermission.isGranted) {
                     item(key = "notification-permission") {
                         // 一覧を表示できず案内が出ないときは数えないよう、案内の項目が表示されたときに送る。
                         LaunchedEffect(Unit) {
@@ -126,6 +126,7 @@ private fun LibraryNotifyScreen(
                         LibraryNotifyPermissionItem(
                             modifier = Modifier.fillMaxWidth(),
                             onClickRequest = notificationPermission::request,
+                            opensSettings = notificationPermission.opensSettings,
                         )
 
                         HorizontalDivider()

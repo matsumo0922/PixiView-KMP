@@ -14,6 +14,12 @@ interface NotificationPermissionState {
     /** 通知を表示できるか。Android 12 以下では、端末の設定で通知が有効かを表す。 */
     val isGranted: Boolean
 
+    /** OS の初回照会が完了しているか。 */
+    val isResolved: Boolean get() = true
+
+    /** 許可を変更するために OS の設定を開くか。 */
+    val opensSettings: Boolean get() = false
+
     /** 案内を表示したことを記録する。 */
     suspend fun reportPromptShown()
 
@@ -26,6 +32,6 @@ interface NotificationPermissionState {
     fun request()
 }
 
-/** 通知の権限の状態を保持する。[referrer] は案内の種類（dialog、notify_tab）で、ログに付ける。 */
+/** 通知の権限の状態を保持する。[referrer] は案内の種類（dialog、notify_tab、settings）で、ログに付ける。 */
 @Composable
 expect fun rememberNotificationPermissionState(referrer: String): NotificationPermissionState

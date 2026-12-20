@@ -55,7 +55,7 @@ class PixiViewDelegate: NSObject, UIApplicationDelegate, ObservableObject {
 
         InitHelperKt.doInitKoin()
         UNUserNotificationCenter.current().delegate = NotificationDelegate.shared
-        GADMobileAds.sharedInstance().start(completionHandler: nil)
+        NewContentScheduler.shared.register()
 
         return true
     }
@@ -63,6 +63,17 @@ class PixiViewDelegate: NSObject, UIApplicationDelegate, ObservableObject {
 
 class PixiViewSceneDelegate: NSObject, UIWindowSceneDelegate, ObservableObject {
     
+    private static var startedAds = false
+
+    func sceneDidBecomeActive(_ scene: UIScene) {
+        NewContentScheduler.shared.activated()
+        guard !Self.startedAds else { return }
+        Self.startedAds = true
+        GADMobileAds.sharedInstance().start { _ in
+            DispatchQueue.main.async { ApplicationKt.markAdsReady() }
+        }
+    }
+
     var scene: UIWindowScene?
     var window: UIWindow?
     

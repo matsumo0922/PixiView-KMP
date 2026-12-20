@@ -65,8 +65,10 @@ There was only a web version of FANBOX, which was a bit inconvenient for viewing
   - Search by tags.
   - Search plans.
   - Display notifications.
-  - Notify new posts from supported and followed creators (Android only).
-  - Notify new messages from supported and followed creators (Android only).
+  - Notify new posts from supported and followed creators.
+  - Notify new messages from supported and followed creators.
+    - On iOS, allow notifications to enable background checks. The first check establishes a baseline. iOS chooses when checks run, so notifications may arrive late or miss updates.
+    - Notifications can include post titles, cover images and message text. Use iOS notification preview settings to control lock screen visibility.
   - Display messages.
 - Download
   - Download in image/file/GIF format.

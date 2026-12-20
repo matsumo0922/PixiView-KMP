@@ -48,13 +48,18 @@ fun openNotification(
     }
 }
 
-internal actual fun onNotificationLogout() = iosNotificationAccess.clear()
+internal actual fun onNotificationLogout() {
+    iosNotificationAccess.clear()
+    NotificationRuntime.logout()
+}
 
 @Composable
 actual fun HandleDeepLink(
     onDeepLink: (Destination) -> Unit,
     onOpenLibraryMessage: () -> Unit,
 ) {
+    RequestIosNotificationPermission()
+
     val navigate by rememberUpdatedState(onDeepLink)
     val openMessage by rememberUpdatedState(onOpenLibraryMessage)
 
