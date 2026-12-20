@@ -14,7 +14,6 @@ import platform.Foundation.NSError
 import platform.Foundation.NSFileCoordinator
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSFileReadNoSuchFileError
-import platform.Foundation.NSFileWriteFileExistsError
 import platform.Foundation.NSLog
 import platform.Foundation.NSURL
 import platform.Foundation.NSURLBookmarkCreationMinimalBookmark
@@ -157,11 +156,13 @@ internal class ExternalFolder(
         if (copied) return null
 
         val error = failure.value
+
+        // 同名のファイルは保存済みとして扱い、上書きも失敗の記録もしない。
+        if (error.isExistingFile()) return null
+
         logProviderError("copy", error)
 
-        val isCollision = error?.domain == NSCocoaErrorDomain && error?.code == NSFileWriteFileExistsError
-
-        if (isCollision) FolderError.Collision else FolderError.Write
+        FolderError.Write
     }
 }
 

@@ -12,8 +12,10 @@ import kotlinx.cinterop.usePinned
 import kotlinx.cinterop.value
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import platform.Foundation.NSCocoaErrorDomain
 import platform.Foundation.NSError
 import platform.Foundation.NSFileManager
+import platform.Foundation.NSFileWriteFileExistsError
 import platform.posix.EINTR
 import platform.posix.ENOENT
 import platform.posix.O_CREAT
@@ -81,7 +83,8 @@ internal fun moveDownload(
         )
     }
 
-    fileOperation("move file") { failure ->
+    // 同名のファイルは保存済みとして扱い、上書きも失敗にもしない。
+    fileOperation("move file", NSError?::isExistingFile) { failure ->
         manager.moveItemAtPath(
             srcPath = path,
             toPath = "$destination/$fileName",
@@ -90,13 +93,21 @@ internal fun moveDownload(
     }
 }
 
+internal fun NSError?.isExistingFile(): Boolean = this?.domain == NSCocoaErrorDomain && this?.code == NSFileWriteFileExistsError
+
 @OptIn(BetaInteropApi::class)
-private fun fileOperation(name: String, operation: (CPointer<ObjCObjectVar<NSError?>>) -> Boolean) {
+private fun fileOperation(
+    name: String,
+    isAccepted: (NSError?) -> Boolean = { false },
+    operation: (CPointer<ObjCObjectVar<NSError?>>) -> Boolean,
+) {
     memScoped {
         val failure = alloc<ObjCObjectVar<NSError?>>()
         failure.value = null
 
-        if (!operation(failure.ptr)) error("Failed to $name: ${failure.value?.localizedDescription}")
+        val isCompleted = operation(failure.ptr) || isAccepted(failure.value)
+
+        if (!isCompleted) error("Failed to $name: ${failure.value?.localizedDescription}")
     }
 }
 
