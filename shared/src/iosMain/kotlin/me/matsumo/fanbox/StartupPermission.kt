@@ -10,6 +10,7 @@ import androidx.compose.runtime.setValue
 import kotlinx.coroutines.launch
 import me.matsumo.fanbox.core.model.Flag
 import me.matsumo.fanbox.core.repository.FlagRepository
+import me.matsumo.fanbox.core.repository.SettingRepository
 import me.matsumo.fanbox.core.resources.Res
 import me.matsumo.fanbox.core.resources.ios_notification_explanation
 import me.matsumo.fanbox.core.resources.notification_permission_request_button
@@ -43,15 +44,25 @@ internal fun RequestIosNotificationPermission() {
     )
     val flags: FlagRepository = koinInject()
     val unlocked by iosAppUnlocked.collectAsState()
+    val settings: SettingRepository = koinInject()
+    val setting by settings.setting.collectAsState()
+    val canPrompt = unlocked && adPromptComplete.value
     val scope = rememberCoroutineScope()
+
+    LaunchedEffect(unlocked, setting.hasPrivilege) {
+        adConsent?.update(
+            unlocked = unlocked,
+            privileged = setting.hasPrivilege,
+        )
+    }
 
     LaunchedEffect(Unit) { NotificationRuntime.login() }
 
-    LaunchedEffect(unlocked, permission.isResolved) {
-        if (unlocked && permission.isResolved) StartupPrompt.select(permission, flags)
+    LaunchedEffect(canPrompt, permission.isResolved) {
+        if (canPrompt && permission.isResolved) StartupPrompt.select(permission, flags)
     }
 
-    if (unlocked && StartupPrompt.visible) {
+    if (canPrompt && StartupPrompt.visible) {
         RequestPermissionDialog(
             title = Res.string.notification_permission_request_title,
             message = Res.string.ios_notification_explanation,

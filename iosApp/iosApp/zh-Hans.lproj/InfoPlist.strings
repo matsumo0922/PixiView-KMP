@@ -1,0 +1,5 @@
+NSFaceIDUsageDescription = "用于解锁应用。";
+NSPhotoLibraryAddUsageDescription = "用于保存和读取插图。";
+NSPhotoLibraryUsageDescription = "用于保存和读取插图。";
+
+NSUserTrackingUsageDescription = "我们会使用您在其他应用和网站上的活动来提供个性化广告并衡量广告效果。";

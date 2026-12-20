@@ -31,6 +31,8 @@ struct ComposeViewController: UIViewControllerRepresentable {
             iosUis: makeUIs()
         )
         requester.controller = controller
+        AdConsent.shared.controller = controller
+        ApplicationKt.registerAdConsent(bridge: AdConsent.shared)
         return controller
     }
 

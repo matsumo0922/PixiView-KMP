@@ -183,7 +183,7 @@ Firebase Analytics のパラメータ上限は 1 イベントあたり 25 個で
 ## iOS のビルドと計測
 
 Xcode の Debug・Release ビルドでは、クラッシュ時のスタックトレースを解読できるように、Crashlytics のスクリプトが dSYM をバックグラウンドでアップロードします。
-アプリは起動時に Firebase と AdMob を初期化します。Debug でも Firebase Analytics と Crashlytics の自動収集は有効です。
+Firebase は起動時に初期化します。Android は起動時に AdMob を初期化します。iOS はログインとアプリロック解除後に UMP で同意状態を確認し、広告を要求できる場合に AdMob を初期化します。AdMob の管理画面で IDFA メッセージを公開すると、UMP が説明と ATT の許可画面を順に表示します。再設定が必要な地域では設定の「プライバシーポリシー」の隣から広告の選択を変更できます。Debug でも Firebase Analytics と Crashlytics の自動収集は有効です。
 iOS では Kotlin の non-fatal の記録に、渡された例外のクラス名とスタックのアドレスを使用します。`recordDiagnostic` で記録するアプリの診断は、全文を送信します。HTTP 403 の診断には識別子を伏せた遷移先 URL が含まれます。`recordException` で記録する例外の本文は送信しません。custom key の値はそのまま送信するため、呼び出し側で機密情報を除外してください。
 
 ## Contribute
