@@ -15,6 +15,7 @@ final class AdConsent: @preconcurrency AdConsentBridge {
     private var started = false
     private var initialized = false
     private var phase = Phase.idle
+    private var generation = 0
     private var timeout: Task<Void, Never>?
     private var retry: Task<Void, Never>?
 
@@ -29,12 +30,19 @@ final class AdConsent: @preconcurrency AdConsentBridge {
     func update(unlocked: Bool, privileged: Bool) {
         self.unlocked = unlocked
         self.privileged = privileged
-        guard unlocked else { return }
-        if phase == .idle && privileged {
+        if privileged {
+            // 購入前に開始した更新と提示待ちを無効にし、遅着した結果を次の更新と区別する。
+            if phase == .updating || phase == .waiting {
+                generation += 1
+                timeout?.cancel()
+                retry?.cancel()
+                phase = .idle
+            }
             publish()
             return
         }
-        if phase == .idle && !privileged {
+        guard unlocked else { return }
+        if phase == .idle {
             begin()
         } else {
             proceed()
@@ -43,6 +51,8 @@ final class AdConsent: @preconcurrency AdConsentBridge {
 
     private func begin() {
         phase = .updating
+        let request = generation
+        publish()
         // 通信障害で通知の案内まで保留し続けない。表示済みの form は閉じるまで待つ。
         timeout = Task { [weak self] in
             try? await Task.sleep(nanoseconds: 15_000_000_000)
@@ -51,7 +61,7 @@ final class AdConsent: @preconcurrency AdConsentBridge {
         }
         info.requestConsentInfoUpdate(with: RequestParameters()) { [weak self] error in
             Task { @MainActor in
-                guard let self, self.phase == .updating else { return }
+                guard let self, self.phase == .updating, self.generation == request else { return }
                 if let error {
                     print("Consent update failed (code=\((error as NSError).code))")
                     self.finish()
