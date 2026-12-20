@@ -19,6 +19,13 @@ import me.matsumo.fanbox.core.repository.paging.filterHomePosts
 import kotlin.time.Clock
 import kotlin.time.Instant
 
+/** 設定や権限による見送りと、種別ごとに捕捉した処理失敗を区別する。 */
+enum class CheckOutcome {
+    COMPLETED,
+    SKIPPED,
+    FAILED,
+}
+
 /** 画面の購読に依存しない保存設定、通知の記録と計測。 */
 internal interface NewContentCheckState {
     suspend fun generation(type: NewContentType): Int
@@ -62,7 +69,7 @@ class NewContentChecker internal constructor(
     // Repository の生成で guest のロードが始まるため、通信前の判定では解決しない。
     private val source by lazy(sourceProvider)
 
-    suspend fun check(notifier: NewContentNotifier, updateInterval: suspend (Int) -> Unit) {
+    suspend fun check(notifier: NewContentNotifier, updateInterval: suspend (Int) -> Unit): CheckOutcome {
         // 確認中に設定が無効化されたときに記録を書き戻さないよう、最初に世代を控える。
         val generations = NewContentType.entries.associateWith { state.generation(it) }
 
@@ -74,7 +81,7 @@ class NewContentChecker internal constructor(
 
         val ready = readyTypes(setting, notifier)
 
-        if (ready.isEmpty()) return
+        if (ready.isEmpty()) return CheckOutcome.SKIPPED
 
         val config = resolveNewContentCheckConfig(
             metadata = source.metadata(),
@@ -86,29 +93,41 @@ class NewContentChecker internal constructor(
             }
         }
 
-        if (enabled.isEmpty()) return
+        if (enabled.isEmpty()) return CheckOutcome.SKIPPED
 
         updateInterval(config.intervalHours)
 
         // 一方の失敗で他方の確認を止めないよう、種別ごとに例外を処理する。
-        for (type in enabled) {
-            val generation = generations.getValue(type)
-
-            suspendRunCatching(reportFailure) {
-                when (type) {
-                    NewContentType.POST -> checkPosts(
-                        setting = setting,
-                        generation = generation,
-                        notifier = notifier,
-                    )
-
-                    NewContentType.MESSAGE -> checkMessages(generation, notifier)
-                }
-            }.onFailure { failure ->
-                Napier.w(failure) { "Failed to check new contents. type=$type" }
-            }
+        val results = enabled.map { type ->
+            checkType(
+                type = type,
+                setting = setting,
+                generation = generations.getValue(type),
+                notifier = notifier,
+            )
         }
+
+        return if (results.all { it }) CheckOutcome.COMPLETED else CheckOutcome.FAILED
     }
+
+    private suspend fun checkType(
+        type: NewContentType,
+        setting: Setting,
+        generation: Int,
+        notifier: NewContentNotifier,
+    ): Boolean = suspendRunCatching(reportFailure) {
+        when (type) {
+            NewContentType.POST -> checkPosts(
+                setting = setting,
+                generation = generation,
+                notifier = notifier,
+            )
+
+            NewContentType.MESSAGE -> checkMessages(generation, notifier)
+        }
+    }.onFailure { failure ->
+        Napier.w(failure) { "Failed to check new contents. type=$type" }
+    }.getOrDefault(false)
 
     private suspend fun readyTypes(setting: Setting, notifier: NewContentNotifier): List<NewContentType> {
         val hasSession = state.hasSession()
@@ -149,12 +168,12 @@ class NewContentChecker internal constructor(
         setting: Setting,
         generation: Int,
         notifier: NewContentNotifier,
-    ) {
+    ): Boolean {
         // 401 を含む取得失敗時は投稿を通知せず、画面にも認証切れを伝えない。
         val posts = suspendRunCatching(reportFailure) { source.posts() }.getOrElse { failure ->
             Napier.w(failure) { "Failed to fetch home posts for the new post check." }
 
-            return
+            return false
         }
         val filtered = filterHomePosts(
             posts = posts,
@@ -177,9 +196,11 @@ class NewContentChecker internal constructor(
             },
             summary = notifier::showPostSummary,
         )
+
+        return true
     }
 
-    private suspend fun checkMessages(generation: Int, notifier: NewContentNotifier) {
+    private suspend fun checkMessages(generation: Int, notifier: NewContentNotifier): Boolean {
         // メッセージがない初回も、取得中に届く分を次回検出できるよう取得前の時刻を記録する。
         val checkedAt = clock.now()
 
@@ -187,7 +208,7 @@ class NewContentChecker internal constructor(
         val messages = suspendRunCatching(reportFailure) { source.messages() }.getOrElse { failure ->
             Napier.w(failure) { "Failed to fetch messages for the new message check." }
 
-            return
+            return false
         }
         val detection = detectNewMessages(
             messages = messages,
@@ -203,6 +224,8 @@ class NewContentChecker internal constructor(
             show = { message, silent -> message.id.takeIf { notifier.showMessage(message, silent) } },
             summary = notifier::showMessageSummary,
         )
+
+        return true
     }
 
     private suspend fun <T, Id : Any> deliver(

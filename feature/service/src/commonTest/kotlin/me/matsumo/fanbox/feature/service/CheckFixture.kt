@@ -50,7 +50,7 @@ internal class CheckFixture :
     val saved = mutableMapOf<NewContentType, Instant>()
     val contents = mutableListOf<NewPostNotificationContent>()
 
-    suspend fun run() {
+    suspend fun run(): CheckOutcome {
         val checker = NewContentChecker(
             state = this,
             sourceProvider = {
@@ -67,7 +67,7 @@ internal class CheckFixture :
             },
         )
 
-        checker.check(this) { event("interval $it") }
+        return checker.check(this) { event("interval $it") }
     }
 
     private fun event(name: String) {
