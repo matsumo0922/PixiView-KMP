@@ -60,7 +60,6 @@
     <string name="error_adult_content">Материал для взрослых</string>
     <string name="error_adult_content_test_user">Этот контент временно ограничен</string>
     <string name="error_adult_content_description">Показать</string>
-    <string name="error_ios_gif_support">Предпросмотр GIF на iOS в разработке</string>
     <string name="error_service_status">Состояние работы сервиса</string>
     <string name="error_challenged">Проверка безопасности FANBOX остановила соединение. Подождите немного и повторите попытку или попробуйте другую сеть.</string>
     <string name="error_region_blocked">FANBOX недоступен в вашей стране или регионе.</string>

@@ -64,7 +64,6 @@
     <string name="error_adult_content">Adult content</string>
     <string name="error_adult_content_test_user">This content has been temporarily restricted</string>
     <string name="error_adult_content_description">Show</string>
-    <string name="error_ios_gif_support">GIF preview on iOS is currently in development</string>
     <string name="error_service_status">Service operation status</string>
     <string name="error_challenged">FANBOX's security check stopped the connection. Please wait a while and try again, or try another network.</string>
     <string name="error_region_blocked">FANBOX cannot be used from your current country or region.</string>
