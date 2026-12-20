@@ -6,3 +6,5 @@
   Copyright © 2024 orgName. All rights reserved.
 */
 
+"download.title" = "ダウンロード中";
+"download.subtitle" = "画像と添付ファイルの受信・保存";

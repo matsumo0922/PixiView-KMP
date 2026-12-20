@@ -118,13 +118,15 @@ internal class FakeExecution(
     val resumed = CompletableDeferred<Unit>()
     var ends = 0
     var partial = 0
+    var interruptions = 0
+    var isContinued = false
     var isForeground = true
     private lateinit var handler: () -> Unit
 
-    override suspend fun begin(onExpired: () -> Unit): DownloadLease? {
+    override suspend fun begin(run: DownloadRun, onExpired: () -> Unit): DownloadLease? {
         if (!isForeground) return null
 
-        handler = onExpired
+        handler = if (isContinued) run::stopContinued else onExpired
         started.complete(Unit)
 
         if (shouldExpireImmediately) expire()
@@ -140,6 +142,10 @@ internal class FakeExecution(
     fun expire() {
         isForeground = false
         handler()
+    }
+
+    override fun notifyInterrupted() {
+        interruptions++
     }
 
     override fun notifyPartial() {

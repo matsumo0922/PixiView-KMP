@@ -420,5 +420,6 @@
     <string name="download_folder_failure">無法儲存部分圖片或附件。請確認儲存位置，然後重新下載。</string>
     <string name="download_folder_settings">儲存位置設定</string>
     <string name="setting_directory_choose_failed">無法變更儲存位置。</string>
+    <string name="download_interrupted">下載已中斷。</string>
     <string name="download_partial">下載已中斷。部分內容可能已儲存。請確認儲存位置後再重新下載。</string>
 </resources>

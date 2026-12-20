@@ -3,6 +3,7 @@ package me.matsumo.fanbox.core.repository
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -12,19 +13,20 @@ import kotlinx.coroutines.withContext
 
 /** 取得直前の実行可否を判定し、前面に戻るまで開始できないときは null を返す。 */
 internal interface DownloadExecution {
-    suspend fun begin(onExpired: () -> Unit): DownloadLease?
+    suspend fun begin(run: DownloadRun, onExpired: () -> Unit): DownloadLease?
     suspend fun awaitForeground() = Unit
+    fun notifyInterrupted() = Unit
     fun notifyPartial() = Unit
 }
 
 /** 一つのリクエストに対応するバックグラウンド実行の終了処理。 */
 internal fun interface DownloadLease {
-    suspend fun end()
+    suspend fun end(isSuccessful: Boolean)
 }
 
 /** Android のバックグラウンド実行は既存のサービスが管理する。 */
 internal object ServiceExecution : DownloadExecution {
-    override suspend fun begin(onExpired: () -> Unit) = DownloadLease { }
+    override suspend fun begin(run: DownloadRun, onExpired: () -> Unit) = DownloadLease { }
 }
 
 /** 実行権の取得に失敗した場合も、バックグラウンドへの遷移で処理を中断する。 */
@@ -71,6 +73,7 @@ private enum class Phase {
     Receiving,
     Saving,
     Retry,
+    Interrupted,
     Partial,
     Finished,
 }
@@ -80,6 +83,7 @@ internal enum class RunResult {
     Completed,
     Stopped,
     Retry,
+    Interrupted,
     Partial,
 }
 
@@ -92,6 +96,7 @@ internal class DownloadRun(val key: String) {
     private val phase = MutableStateFlow(Phase.Receiving)
     private val cancelled = MutableStateFlow(false)
 
+    val progress = DownloadProgress()
     val isCancelled: Boolean get() = cancelled.value
 
     fun cancelRetry() {
@@ -147,7 +152,11 @@ internal class DownloadRun(val key: String) {
 
             result()
         } finally {
-            release()
+            // 子が前面復帰後の実行権を取得中でも、取得が終わってから最後の実行権を返す。
+            withContext(NonCancellable) {
+                child.cancelAndJoin()
+                release()
+            }
         }
     }
 
@@ -155,8 +164,8 @@ internal class DownloadRun(val key: String) {
         currentCoroutineContext().ensureActive()
 
         withContext(NonCancellable) {
-            lease = execution.begin {
-                if (expire()) child.cancel()
+            lease = execution.begin(this@DownloadRun) {
+                interrupt(Phase.Retry)
             }
         }
 
@@ -166,19 +175,30 @@ internal class DownloadRun(val key: String) {
     private suspend fun release() {
         val current = lease ?: return
 
+        val isSuccessful = progress.isSuccessful && !child.isCancelled
+
         lease = null
-        withContext(NonCancellable) { current.end() }
+
+        withContext(NonCancellable) { current.end(isSuccessful) }
     }
 
     private fun result(): RunResult = when {
+        phase.value == Phase.Interrupted -> RunResult.Interrupted
         phase.value == Phase.Partial -> RunResult.Partial
         phase.value == Phase.Retry && !isCancelled -> RunResult.Retry
         lease == null || child.isCancelled -> RunResult.Stopped
         else -> RunResult.Completed
     }
 
-    private fun expire(): Boolean = phase.compareAndSet(Phase.Receiving, Phase.Retry) ||
-        phase.compareAndSet(Phase.Saving, Phase.Partial)
+    // システム UI の取消と OS の期限切れを識別できないため、自動再投入を避ける。
+    fun stopContinued() = interrupt(Phase.Interrupted)
+
+    private fun interrupt(beforeSaving: Phase) {
+        val shouldStop = phase.compareAndSet(Phase.Receiving, beforeSaving) ||
+            phase.compareAndSet(Phase.Saving, Phase.Partial)
+
+        if (shouldStop) child.cancel()
+    }
 
     private fun finish() {
         phase.compareAndSet(Phase.Receiving, Phase.Finished)

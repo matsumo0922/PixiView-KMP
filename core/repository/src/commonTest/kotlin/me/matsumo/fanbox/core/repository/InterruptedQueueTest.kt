@@ -69,6 +69,21 @@ class InterruptedQueueTest {
         verifyCancellation(queue)
     }
 
+    @Test
+    fun continuedStopNotifiesOnceWithoutRetry() = runTest {
+        val queue = Queue(backgroundScope, false)
+
+        queue.execution.isContinued = true
+        verifyInterruption(queue)
+    }
+
+    private fun TestScope.verifyInterruption(queue: Queue) {
+        verifyCancellation(queue)
+
+        assertEquals(1, queue.execution.interruptions)
+        assertEquals(0, queue.execution.partial)
+    }
+
     private fun TestScope.verifyCancellation(queue: Queue) {
         queue.enqueue()
         advanceTimeBy(900.milliseconds)

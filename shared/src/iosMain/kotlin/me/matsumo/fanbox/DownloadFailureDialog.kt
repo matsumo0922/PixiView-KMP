@@ -20,6 +20,7 @@ import org.koin.compose.koinInject
 internal actual fun DownloadFailureDialog(navigator: PixiViewNavigator, modifier: Modifier) {
     val interrupted = koinInject<InterruptedDownloads>()
     val isPartial by interrupted.partial.collectAsStateWithLifecycle()
+    val isInterrupted by interrupted.interrupted.collectAsStateWithLifecycle()
     val folder = koinInject<DownloadDirectories>()
     val hasFailed by folder.failure.collectAsStateWithLifecycle()
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
@@ -27,6 +28,7 @@ internal actual fun DownloadFailureDialog(navigator: PixiViewNavigator, modifier
 
     val notice = when {
         isPartial -> SimpleAlertContents.DownloadPartial to interrupted::acknowledge
+        isInterrupted -> SimpleAlertContents.DownloadInterrupted to interrupted::acknowledgeInterruption
         hasFailed -> SimpleAlertContents.DownloadFolderFailure to folder::acknowledge
         else -> null
     }
