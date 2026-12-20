@@ -588,8 +588,8 @@
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/googleads/swift-package-manager-google-mobile-ads.git";
 			requirement = {
-				kind = upToNextMajorVersion;
-				minimumVersion = 11.0.1;
+				kind = exactVersion;
+				version = 13.13.0;
 			};
 		};
 		AD6E4F842B8A47C40000CD56 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */ = {

@@ -1,100 +1,136 @@
-//
-//  NativeAdView.swift
-//  iosApp
-//
-//  Created by daichi-matsumoto on 2024/02/21.
-//  Copyright © 2024 orgName. All rights reserved.
-//
-
-import SwiftUI
 import GoogleMobileAds
+import UIKit
 import shared
 
-final class NativeAdController: UIHostingController<NativeAdView> {
-    init() {
-        super.init(rootView: NativeAdView())
-    }
+/// 表示中の枠に限って再試行し、画面から外れた枠の結果は受け取らない。
+@MainActor
+class AdSlotController: UIViewController {
+    private var timer: Task<Void, Never>?
+    private var failures = 0
+    private var visible = false
+    private var requested = false
 
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError() }
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(refresh), name: UIScene.didActivateNotification, object: nil
+        )
+    }
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
-        guard let scene = view.window?.windowScene else { return }
-        rootView.model.load(windowScene: scene, rootViewController: self)
+        visible = true
+        refresh()
     }
-}
 
-struct NativeAdView: View {
-    @ObservedObject fileprivate var model = NativeAdModel()
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        refresh()
+    }
 
-    var body: some View {
-        if let nativeAd = model.nativeAd {
-            NativeAdItem(nativeAd: nativeAd)
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        visible = false
+        reset()
+    }
+
+    func reset() {
+        timer?.cancel()
+        timer = nil
+        requested = false
+        failures = 0
+        clear()
+    }
+
+    func clear() {}
+    func load(_ request: Request) {}
+
+    @objc private func refresh() {
+        guard visible, !requested, view.bounds.width > 0,
+              let scene = view.window?.windowScene, scene.activationState == .foregroundActive else { return }
+        requested = true
+        let request = Request()
+        request.scene = scene
+        load(request)
+    }
+
+    func received() {
+        failures = 0
+        schedule(after: 50 * 60)
+    }
+
+    func failed(_ error: Error) {
+        let code = (error as NSError).code
+        print("Ad slot load failed (code=\(code))")
+        guard code != 0, failures < 3 else { return }
+        failures += 1
+        schedule(after: 30 << (failures - 1))
+    }
+
+    private func schedule(after seconds: Int) {
+        timer?.cancel()
+        timer = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(seconds) * 1_000_000_000)
+            guard !Task.isCancelled, let self else { return }
+            self.clear()
+            self.requested = false
+            self.refresh()
         }
     }
 }
 
-private struct NativeAdItem: UIViewRepresentable {
-    
-    let nativeAd: GADNativeAd
-    
-    func makeUIView(context: Context) -> GADNativeAdView {
-        let nativeAdView: GADNativeAdView = Bundle.main.loadNibNamed("NativeAdView", owner: nil, options: nil)?.first as! GADNativeAdView
-        
-        (nativeAdView.bodyView as? UILabel)?.text = nativeAd.body
-        nativeAdView.bodyView?.isHidden = nativeAd.body == nil
-        
-        (nativeAdView.callToActionView as? UIButton)?.setTitle(nativeAd.callToAction, for: .normal)
-        nativeAdView.callToActionView?.isHidden = nativeAd.callToAction == nil
-        
-        (nativeAdView.iconView as? UIImageView)?.image = nativeAd.icon?.image
-        nativeAdView.iconView?.isHidden = nativeAd.icon == nil
-        
-        (nativeAdView.storeView as? UILabel)?.text = nativeAd.store
-        nativeAdView.storeView?.isHidden = nativeAd.store == nil
-        
-        (nativeAdView.priceView as? UILabel)?.text = nativeAd.price
-        nativeAdView.priceView?.isHidden = nativeAd.price == nil
-        
-        (nativeAdView.advertiserView as? UILabel)?.text = nativeAd.advertiser
-        nativeAdView.advertiserView?.isHidden = nativeAd.advertiser == nil
-        
-        nativeAdView.callToActionView?.isUserInteractionEnabled = false
-        
-        nativeAdView.nativeAd = nativeAd
-        
-        return nativeAdView
-    }
-    
-    func updateUIView(_ uiView: GADNativeAdView, context: Context) {
-        // do nothing
-    }
-}
+final class NativeAdController: AdSlotController, NativeAdLoaderDelegate {
+    private var loader: AdLoader?
+    private var adView: NativeAdView?
 
-private class NativeAdModel: NSObject, ObservableObject, GADNativeAdLoaderDelegate {
-    
-    @Published 
-    var nativeAd: GADNativeAd?
-    
-    private var adLoader: GADAdLoader?
-    private let adUnitID = BuildKonfig.shared.ADMOB_IOS_NATIVE_AD_UNIT_ID
-    
-    func load(windowScene: UIWindowScene, rootViewController: UIViewController) {
-        guard adLoader == nil else { return }
-        let request = GADRequest()
-        request.scene = windowScene
-        
-        adLoader = GADAdLoader(adUnitID: adUnitID, rootViewController: rootViewController, adTypes: [.native], options: nil)
-        adLoader!.delegate = self
-        adLoader!.load(request)
+    override func load(_ request: Request) {
+        let loader = AdLoader(
+            adUnitID: BuildKonfig.shared.ADMOB_IOS_NATIVE_AD_UNIT_ID,
+            rootViewController: self, adTypes: [.native], options: nil
+        )
+        self.loader = loader
+        loader.delegate = self
+        loader.load(request)
     }
-    
-    func adLoader(_ adLoader: GADAdLoader, didReceive nativeAd: GADNativeAd) {
-        self.nativeAd = nativeAd
+
+    override func clear() {
+        loader?.delegate = nil
+        loader = nil
+        adView?.nativeAd = nil
+        adView?.removeFromSuperview()
+        adView = nil
     }
-    
-    func adLoader(_ adLoader: GADAdLoader, didFailToReceiveAdWithError error: Error) {
-        // do nothing
+
+    func adLoader(_ adLoader: AdLoader, didFailToReceiveAdWithError error: Error) {
+        guard loader === adLoader else { return }
+        failed(error)
+    }
+
+    func adLoader(_ adLoader: AdLoader, didReceive nativeAd: NativeAd) {
+        guard loader === adLoader else { return }
+        guard let card = Bundle.main.loadNibNamed("NativeAdView", owner: nil)?.first as? NativeAdView,
+              let headline = card.headlineView as? UILabel, let media = card.mediaView else {
+            print("Native ad outlets unavailable")
+            return
+        }
+        nativeAd.rootViewController = self
+        headline.text = nativeAd.headline
+        media.mediaContent = nativeAd.mediaContent
+        (card.bodyView as? UILabel)?.text = nativeAd.body
+        card.bodyView?.isHidden = nativeAd.body == nil
+        (card.advertiserView as? UILabel)?.text = nativeAd.advertiser
+        card.advertiserView?.isHidden = nativeAd.advertiser == nil
+        (card.iconView as? UIImageView)?.image = nativeAd.icon?.image
+        card.iconView?.isHidden = nativeAd.icon == nil
+        (card.callToActionView as? UIButton)?.setTitle(nativeAd.callToAction, for: .normal)
+        card.callToActionView?.isHidden = nativeAd.callToAction == nil
+        card.callToActionView?.isUserInteractionEnabled = false
+        card.frame = view.bounds
+        card.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        view.addSubview(card)
+        adView = card
+        card.layoutIfNeeded()
+        card.nativeAd = nativeAd
+        received()
     }
 }
