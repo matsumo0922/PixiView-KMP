@@ -441,9 +441,10 @@
     <string name="error_pop_required_generic">Требуется проверка на FANBOX. Если проблема повторится, войдите снова в ту же учётную запись.</string>
     <string name="setting_directory_photos">Медиатека</string>
     <string name="setting_directory_default_folder">По умолчанию (Documents/FANBOX)</string>
-    <string name="setting_directory_reset_folder">По умолчанию</string>
+    <string name="setting_directory_reset_photos">Вернуть сохранение в медиатеку</string>
+    <string name="setting_directory_reset_folder">Вернуть папку для файлов по умолчанию</string>
     <string name="setting_directory_reselect_folder">Выберите папку заново</string>
-    <string name="download_folder_failure">Некоторые вложения не сохранены. Проверьте папку и загрузите их снова.</string>
+    <string name="download_folder_failure">Некоторые изображения или вложения не сохранены. Проверьте папку и загрузите их снова.</string>
     <string name="download_folder_settings">Настройки папки</string>
     <string name="setting_directory_choose_failed">Не удалось изменить папку.</string>
     <string name="download_partial">Загрузка прервана. Некоторые файлы могут быть сохранены. Проверьте папку перед повторной загрузкой.</string>

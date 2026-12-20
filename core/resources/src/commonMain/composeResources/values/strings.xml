@@ -454,9 +454,10 @@
     <string name="error_pop_required_generic">Verification on FANBOX is required. If the problem persists, sign in again with the same account.</string>
     <string name="setting_directory_photos">Photo Library</string>
     <string name="setting_directory_default_folder">Default · Documents/FANBOX</string>
-    <string name="setting_directory_reset_folder">Restore default</string>
+    <string name="setting_directory_reset_photos">Restore photo library</string>
+    <string name="setting_directory_reset_folder">Restore default file folder</string>
     <string name="setting_directory_reselect_folder">Choose the folder again</string>
-    <string name="download_folder_failure">Some attachments could not be saved. Check the folder and download them again.</string>
+    <string name="download_folder_failure">Some images or attachments could not be saved. Check the destination and download them again.</string>
     <string name="download_folder_settings">Folder settings</string>
     <string name="setting_directory_choose_failed">Could not update the folder.</string>
     <string name="download_partial">Download interrupted. Some items may have been saved. Check before downloading again.</string>

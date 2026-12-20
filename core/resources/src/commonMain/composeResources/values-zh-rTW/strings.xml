@@ -414,9 +414,10 @@
     <string name="error_pop_required_generic">需要完成 FANBOX 驗證。如果問題持續，請使用同一帳號重新登入。</string>
     <string name="setting_directory_photos">照片圖庫</string>
     <string name="setting_directory_default_folder">預設（Documents/FANBOX）</string>
-    <string name="setting_directory_reset_folder">還原預設</string>
+    <string name="setting_directory_reset_photos">改回照片圖庫</string>
+    <string name="setting_directory_reset_folder">還原檔案的預設儲存位置</string>
     <string name="setting_directory_reselect_folder">請重新選擇資料夾</string>
-    <string name="download_folder_failure">無法儲存部分附件。請檢查儲存位置，然後重新下載。</string>
+    <string name="download_folder_failure">無法儲存部分圖片或附件。請確認儲存位置，然後重新下載。</string>
     <string name="download_folder_settings">儲存位置設定</string>
     <string name="setting_directory_choose_failed">無法變更儲存位置。</string>
     <string name="download_partial">下載已中斷。部分內容可能已儲存。請確認儲存位置後再重新下載。</string>

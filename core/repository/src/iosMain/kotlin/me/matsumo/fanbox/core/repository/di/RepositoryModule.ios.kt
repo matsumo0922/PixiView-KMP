@@ -1,6 +1,6 @@
 package me.matsumo.fanbox.core.repository.di
 
-import me.matsumo.fanbox.core.repository.AttachmentDirectory
+import me.matsumo.fanbox.core.repository.DownloadDirectories
 import me.matsumo.fanbox.core.repository.DownloadPostsRepository
 import me.matsumo.fanbox.core.repository.DownloadTemporaryFiles
 import me.matsumo.fanbox.core.repository.GuestCacheFactory
@@ -15,7 +15,7 @@ import org.koin.core.module.Module
 import org.koin.dsl.module
 
 actual val repositorySubModule: Module = module {
-    single { AttachmentDirectory() }
+    single { DownloadDirectories() }
     single { InterruptedDownloads() }
 
     single<DownloadPostsRepository> {
