@@ -44,7 +44,15 @@ internal interface NewContentSource {
     suspend fun blockedCreators(): Set<CreatorId>
 }
 
-/** 保存済みの設定とセッションを確認し、投稿とメッセージの新着を種別ごとに通知する。 */
+/**
+ * 画面を一度も開いていないプロセスでも、保存済みの設定とセッションを使って新着を確認する。
+ *
+ * 投稿とメッセージは、利用者の設定、通知の可否、遠隔設定、取得の失敗を独立に扱う。
+ * 一方の取得や通知に失敗しても他方の確認を続け、失敗した処理は再試行しない。
+ *
+ * どちらも通知できない場合や保存済みのセッションがない場合は、guest のロードを含めて通信しない。
+ * FANBOX から取得するのはホームの先頭 1 ページ、通知側が取得する投稿のサムネイル、メッセージ一覧に限る。
+ */
 class NewContentChecker internal constructor(
     private val state: NewContentCheckState,
     sourceProvider: () -> NewContentSource,
@@ -57,6 +65,8 @@ class NewContentChecker internal constructor(
     suspend fun check(notifier: NewContentNotifier, updateInterval: suspend (Int) -> Unit) {
         // 確認中に設定が無効化されたときに記録を書き戻さないよう、最初に世代を控える。
         val generations = NewContentType.entries.associateWith { state.generation(it) }
+
+        // 購読のない SettingRepository.setting は既定値を返すため、保存済みの設定を直接読む。
         val setting = state.loadSetting()
 
         // Cookie の移行処理もログを送信する。
@@ -80,6 +90,7 @@ class NewContentChecker internal constructor(
 
         updateInterval(config.intervalHours)
 
+        // 一方の失敗で他方の確認を止めないよう、種別ごとに例外を処理する。
         for (type in enabled) {
             val generation = generations.getValue(type)
 
@@ -139,6 +150,7 @@ class NewContentChecker internal constructor(
         generation: Int,
         notifier: NewContentNotifier,
     ) {
+        // 401 を含む取得失敗時は投稿を通知せず、画面にも認証切れを伝えない。
         val posts = suspendRunCatching(reportFailure) { source.posts() }.getOrElse { failure ->
             Napier.w(failure) { "Failed to fetch home posts for the new post check." }
 
@@ -170,6 +182,8 @@ class NewContentChecker internal constructor(
     private suspend fun checkMessages(generation: Int, notifier: NewContentNotifier) {
         // メッセージがない初回も、取得中に届く分を次回検出できるよう取得前の時刻を記録する。
         val checkedAt = clock.now()
+
+        // 401 を含む取得失敗時はメッセージを通知せず、画面にも認証切れを伝えない。
         val messages = suspendRunCatching(reportFailure) { source.messages() }.getOrElse { failure ->
             Napier.w(failure) { "Failed to fetch messages for the new message check." }
 
@@ -204,13 +218,17 @@ class NewContentChecker internal constructor(
             is NewContentDetection.Found -> detection.latestCreatedAt
         }
         val contents = (detection as? NewContentDetection.Found)?.newContents.orEmpty()
+
+        // 新着の件数だけ音や振動が発生しないよう、新しい順に表示して種別ごとの先頭 1 件だけ鳴らす。
         val shown = contents.mapIndexedNotNull { index, item ->
             val isSilent = index > 0
 
             show(item, isSilent)
         }
 
-        // 表示途中で中断したときは次回も対象にする。既読などで対象が空でも記録は進める。
+        // 全件の表示後に記録する。中断時は次回に全件を表示し直し、同じ ID の通知を置き換えて重複を防ぐ。
+        // 既読などで対象が空でも記録は進める。設定 OFF で記録が消えると世代が変わるため、
+        // 再び ON にした際に初回として扱えるよう、世代が一致するときだけ保存する。
         state.save(
             type = type,
             timestamp = timestamp,
