@@ -6,6 +6,7 @@ import me.matsumo.fanbox.core.model.fanbox.PostItemId
 import me.matsumo.fanbox.core.ui.extensition.Platform
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 /** 投稿詳細と画像ビューアの URL 選択と再生条件を検証する。 */
 class GifPlaybackTest {
@@ -22,11 +23,19 @@ class GifPlaybackTest {
     fun onlyIosUsesOriginalGifInViewer() {
         assertEquals(
             expected = "original",
-            actual = gif.previewUrl(Platform.IOS, true),
+            actual = gif.previewUrl(
+                platform = Platform.IOS,
+                isViewer = true,
+                isSettledPage = true,
+            ),
         )
         assertEquals(
             expected = "thumbnail",
-            actual = gif.previewUrl(Platform.Android, true),
+            actual = gif.previewUrl(
+                platform = Platform.Android,
+                isViewer = true,
+                isSettledPage = true,
+            ),
         )
     }
 
@@ -37,17 +46,58 @@ class GifPlaybackTest {
         for (platform in listOf(Platform.IOS, Platform.Android)) {
             assertEquals(
                 expected = "original",
-                actual = gif.previewUrl(platform, false),
+                actual = gif.previewUrl(
+                    platform = platform,
+                    isViewer = false,
+                    isSettledPage = true,
+                ),
             )
             assertEquals(
                 expected = "thumbnail",
-                actual = photo.previewUrl(platform, false),
+                actual = photo.previewUrl(
+                    platform = platform,
+                    isViewer = false,
+                    isSettledPage = true,
+                ),
             )
             assertEquals(
                 expected = "thumbnail",
-                actual = photo.previewUrl(platform, true),
+                actual = photo.previewUrl(
+                    platform = platform,
+                    isViewer = true,
+                    isSettledPage = true,
+                ),
             )
         }
+    }
+
+    @Test
+    fun adjacentPageAvoidsOriginalGifOnIos() {
+        val attachment = gif.copy(thumbnailUrl = gif.originalUrl)
+
+        assertEquals(
+            expected = "thumbnail",
+            actual = gif.previewUrl(
+                platform = Platform.IOS,
+                isViewer = true,
+                isSettledPage = false,
+            ),
+        )
+        assertNull(
+            actual = attachment.previewUrl(
+                platform = Platform.IOS,
+                isViewer = true,
+                isSettledPage = false,
+            ),
+        )
+        assertEquals(
+            expected = "original",
+            actual = attachment.previewUrl(
+                platform = Platform.Android,
+                isViewer = true,
+                isSettledPage = false,
+            ),
+        )
     }
 
     @Test

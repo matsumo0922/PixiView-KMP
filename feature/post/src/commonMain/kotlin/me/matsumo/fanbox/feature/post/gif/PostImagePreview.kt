@@ -61,6 +61,15 @@ internal fun PostImagePreview(
     var hasFailed by rememberSaveable(item.id.value, item.originalUrl) { mutableStateOf(false) }
     var isVisible by remember(item.id) { mutableStateOf(false) }
     val hasNoThumbnail = hasFailed && item.originalUrl == item.thumbnailUrl
+    val url = if (hasFailed) {
+        item.thumbnailUrl
+    } else {
+        item.previewUrl(
+            platform = currentPlatform,
+            isViewer = isViewer,
+            isSettledPage = page.isSettledPage,
+        )
+    }
 
     val position = if (isAnimated) {
         rememberSaveable(
@@ -83,14 +92,13 @@ internal fun PostImagePreview(
                 contentDescription = null,
             )
         }
-    } else if (isAnimated && !page.isSettledPage) {
+    } else if (url == null) {
         // 同じ URL がサムネイルにも使われる添付ファイルを含め、隣のページは原寸を取得しない。
         Box(
             modifier = modifier.aspectRatio(item.aspectRatio),
         )
     } else {
-        val shouldAnimate = isAnimated && !hasFailed
-        val url = if (hasFailed) item.thumbnailUrl else item.previewUrl(currentPlatform, isViewer)
+        val shouldAnimate = isAnimated && page.isSettledPage && !hasFailed
         val request = previewRequest(
             url = url,
             isViewer = isViewer,

@@ -10,6 +10,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import org.jetbrains.skia.AnimationDisposalMode
 import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.Codec
 import org.jetbrains.skia.Data
@@ -27,34 +28,40 @@ internal class GifImage(
     GifPlayback {
     override val shareable = false
 
-    // 表示中のスナップショットとデコード用 Bitmap を 4 バイトずつ見積もる。
-    override val size = bytes.size + 8L * width * height
-    private var displayed by mutableStateOf<SkiaImage?>(null)
+    // 圧縮データと Skia 側のコピーに加え、公開時の新旧画像と作業用 Bitmap を各 4 バイト/画素で見積もる。
+    override val size = 2L * bytes.size + 12L * width * height
+
+    // 再生開始前のスクロール中も表示できるように、Coil のデコード時に先頭画像だけを作る。
+    private var displayed by mutableStateOf<SkiaImage?>(firstFrame())
 
     override fun draw(canvas: Canvas) {
         displayed?.let { frame -> canvas.drawImage(frame, 0f, 0f) }
     }
 
-    override suspend fun play(elapsed: Duration) = withContext(Dispatchers.Default) {
-        Data.makeFromBytes(bytes).use { data ->
-            Codec.makeFromData(data).use { codec -> decode(codec, elapsed) }
-        }
+    private fun firstFrame(): SkiaImage = withBitmap { codec, bitmap ->
+        codec.readPixels(bitmap, 0)
+
+        SkiaImage.makeFromBitmap(bitmap)
     }
 
-    private suspend fun decode(codec: Codec, elapsed: Duration) {
-        require(codec.width == width && codec.height == height) { "Inconsistent GIF dimensions" }
-
-        val timeline = codec.timeline()
-
-        Bitmap().use { bitmap ->
-            check(bitmap.allocPixels(codec.imageInfo)) { "Cannot allocate GIF pixels" }
-
+    override suspend fun play(elapsed: Duration) = withContext(Dispatchers.Default) {
+        withBitmap { codec, bitmap ->
             render(
                 codec = codec,
                 bitmap = bitmap,
-                timeline = timeline,
+                timeline = codec.timeline(),
                 elapsed = elapsed,
             )
+        }
+    }
+
+    private inline fun <T> withBitmap(block: (Codec, Bitmap) -> T): T {
+        Data.makeFromBytes(bytes).use { data ->
+            Codec.makeFromData(data).use { codec ->
+                require(codec.width == width && codec.height == height) { "Inconsistent GIF dimensions" }
+
+                return codec.withPixels(block)
+            }
         }
     }
 
@@ -65,7 +72,7 @@ internal class GifImage(
         elapsed: Duration,
     ) {
         val start = TimeSource.Monotonic.markNow()
-        var previous = -1
+        var previous: GifFrame? = null
 
         while (true) {
             currentCoroutineContext().ensureActive()
@@ -73,11 +80,16 @@ internal class GifImage(
             val now = start.elapsedNow()
             val frame = timeline.frameAt(elapsed + now)
 
-            if (previous != frame.index) {
-                // priorFrame を指定せず、部分更新や背景消去の復元を Skia に任せる。
-                codec.readPixels(bitmap, frame.index)
+            if (previous?.index != frame.index) {
+                val prior = codec.priorFrameFor(frame, previous)
+
+                codec.readPixels(
+                    bitmap = bitmap,
+                    frame = frame.index,
+                    priorFrame = prior,
+                )
                 publish(bitmap)
-                previous = frame.index
+                previous = frame
             }
 
             val remaining = frame.remaining ?: return
@@ -108,6 +120,22 @@ internal class GifImage(
         displayed = next
         old?.close()
     }
+}
+
+private inline fun <T> Codec.withPixels(block: (Codec, Bitmap) -> T): T = Bitmap().use { bitmap ->
+    check(bitmap.allocPixels(imageInfo)) { "Cannot allocate GIF pixels" }
+
+    block(this, bitmap)
+}
+
+private fun Codec.priorFrameFor(frame: GifFrame, previous: GifFrame?): Int {
+    if (previous == null || frame.index == 0) return -1
+
+    return frame.priorFrame(
+        previous = previous,
+        requiredFrame = getFrameInfo(frame.index).requiredFrame,
+        isRestorePrevious = getFrameInfo(previous.index).disposalMethod == AnimationDisposalMode.RESTORE_PREVIOUS,
+    )
 }
 
 private fun Codec.timeline(): GifTimeline {

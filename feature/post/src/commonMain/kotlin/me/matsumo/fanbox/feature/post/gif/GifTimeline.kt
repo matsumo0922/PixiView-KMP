@@ -4,7 +4,25 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 
 /** 再生位置と、次に画像を更新するまでの時間。終了後は最終画像を保持する。 */
-internal data class GifFrame(val index: Int, val remaining: Duration?)
+internal data class GifFrame(
+    val index: Int,
+    val iteration: Long,
+    val remaining: Duration?,
+) {
+    /** 同じ周回で直前の画素をそのまま使えるときだけ、そのフレーム番号を返す。 */
+    fun priorFrame(
+        previous: GifFrame?,
+        requiredFrame: Int,
+        isRestorePrevious: Boolean,
+    ): Int {
+        if (previous == null || previous.iteration != iteration) return -1
+
+        val isContinuous = previous.index + 1 == index && previous.index >= requiredFrame
+        val shouldReuse = isContinuous && requiredFrame >= 0 && !isRestorePrevious
+
+        return if (shouldReuse) previous.index else -1
+    }
+}
 
 /** 各フレームの終了時刻を累積し、デコードに費やした時間も含めて表示位置を決める。 */
 internal class GifTimeline(durations: IntArray, repetitions: Int) {
@@ -27,9 +45,16 @@ internal class GifTimeline(durations: IntArray, repetitions: Int) {
 
     fun frameAt(elapsed: Duration): GifFrame {
         val millis = elapsed.inWholeMilliseconds
-        val isFinished = plays != null && millis / cycle >= plays
+        val iteration = millis / cycle
+        val isFinished = plays != null && iteration >= plays
 
-        if (ends.size == 1 || isFinished) return GifFrame(ends.lastIndex, null)
+        if (ends.size == 1 || isFinished) {
+            return GifFrame(
+                index = ends.lastIndex,
+                iteration = if (ends.size == 1) 0L else requireNotNull(plays) - 1,
+                remaining = null,
+            )
+        }
 
         val position = millis % cycle
         val match = ends.asList().binarySearch(position)
@@ -37,6 +62,7 @@ internal class GifTimeline(durations: IntArray, repetitions: Int) {
 
         return GifFrame(
             index = index,
+            iteration = iteration,
             remaining = (ends[index] - position).milliseconds,
         )
     }

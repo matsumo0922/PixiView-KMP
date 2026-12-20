@@ -27,8 +27,9 @@ private fun BufferedSource.decodeGif(): DecodeResult {
     val width = header.readShortLe().toInt() and 0xffff
     val height = header.readShortLe().toInt() and 0xffff
 
-    // 4 バイトの表示用と作業用の 2 枚で合計 64 MiB を上限にする。
     require(width > 0 && height > 0) { "Empty GIF" }
+
+    // 4 バイト/画素で 1 枚 32 MiB、公開時の新旧画像と作業用 Bitmap の 3 枚で最大 96 MiB を見込む。
     require(width.toLong() * height <= 8L * 1024 * 1024) { "GIF dimensions too large" }
 
     // 圧縮データは Skia に渡すときにもコピーされるため、読み込み前に 32 MiB で制限する。

@@ -18,7 +18,16 @@ private val ImageItem.isGif: Boolean get() = extension.equals("gif", ignoreCase 
 
 internal fun ImageItem.shouldAnimateGif(platform: Platform): Boolean = platform == Platform.IOS && isGif
 
-internal fun ImageItem.previewUrl(platform: Platform, isViewer: Boolean): String {
+/** iOS の GIF の隣接ページにはサムネイルだけを使い、原寸と同一なら読み込みを保留する。 */
+internal fun ImageItem.previewUrl(
+    platform: Platform,
+    isViewer: Boolean,
+    isSettledPage: Boolean,
+): String? {
+    if (!isSettledPage && shouldAnimateGif(platform)) {
+        return thumbnailUrl.takeUnless { url -> url == originalUrl }
+    }
+
     val isDetailGif = !isViewer && isGif
 
     return if (isDetailGif || shouldAnimateGif(platform)) originalUrl else thumbnailUrl
