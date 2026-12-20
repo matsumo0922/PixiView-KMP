@@ -3,6 +3,7 @@ package me.matsumo.fanbox.feature.post.detail
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -118,6 +120,9 @@ import me.matsumo.fanbox.feature.post.detail.items.postDetailCardSection
 import me.matsumo.fanbox.feature.post.detail.items.postDetailCommentItems
 import me.matsumo.fanbox.feature.post.detail.items.postDetailItems
 import me.matsumo.fanbox.feature.post.detail.items.postDetailTagsSection
+import me.matsumo.fanbox.feature.post.gif.GifPage
+import me.matsumo.fanbox.feature.post.gif.LocalGifList
+import me.matsumo.fanbox.feature.post.gif.LocalGifPage
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
@@ -221,7 +226,15 @@ internal fun PostDetailRoute(
                         paging[index]?.let { id ->
                             val handler = navigatorExtension.postUriHandler ?: LocalUriHandler.current
 
-                            CompositionLocalProvider(LocalUriHandler provides handler) {
+                            val page = GifPage(
+                                isSettledPage = pagerState.settledPage == index,
+                                isScrolling = pagerState.isScrollInProgress,
+                            )
+
+                            CompositionLocalProvider(
+                                LocalUriHandler provides handler,
+                                LocalGifPage provides page,
+                            ) {
                                 PostDetailView(
                                     modifier = Modifier.fillMaxSize(),
                                     navigatorExtension = navigatorExtension,
@@ -460,7 +473,10 @@ private fun PostDetailScreen(
 
     val isShowHeader = postDetail.body.shouldShowHeader()
 
-    Box(modifier) {
+    PostDetailViewport(
+        modifier = modifier,
+        state = state,
+    ) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             state = state,
@@ -597,6 +613,20 @@ private fun PostDetailScreen(
             onClickOpenBrowser = { onClickOpenBrowser.invoke(postDetail.browserUrl) },
             onClickAllDownload = { onClickDownloadImages.invoke(postDetail.body.imageItems) },
             onDismissRequest = { isShowMenu = false },
+        )
+    }
+}
+
+@Composable
+private fun PostDetailViewport(
+    state: LazyListState,
+    modifier: Modifier = Modifier,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    CompositionLocalProvider(LocalGifList provides state) {
+        Box(
+            modifier = modifier,
+            content = content,
         )
     }
 }

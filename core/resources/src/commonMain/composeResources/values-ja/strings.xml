@@ -64,7 +64,6 @@
     <string name="error_adult_content">成人向けコンテンツ</string>
     <string name="error_adult_content_test_user">このコンテンツは一時的に制限されています</string>
     <string name="error_adult_content_description">表示する</string>
-    <string name="error_ios_gif_support">iOS での GIF のプレビューは\n現在開発中です</string>
     <string name="error_service_status">サービス稼働状況</string>
     <string name="error_challenged">FANBOX のセキュリティ確認で通信が止められました。時間をおくか、別のネットワークでお試しください。</string>
     <string name="error_region_blocked">現在の国や地域からは FANBOX を利用できません。</string>

@@ -3,17 +3,13 @@ package me.matsumo.fanbox.feature.post.image
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarResult
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -24,12 +20,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import coil3.compose.LocalPlatformContext
-import coil3.compose.SubcomposeAsyncImage
-import coil3.request.ImageRequest
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import me.matsumo.fanbox.core.model.Destination
@@ -37,7 +28,6 @@ import me.matsumo.fanbox.core.model.ScreenState
 import me.matsumo.fanbox.core.model.fanbox.PostDetail
 import me.matsumo.fanbox.core.model.fanbox.PostId
 import me.matsumo.fanbox.core.resources.Res
-import me.matsumo.fanbox.core.resources.error_ios_gif_support
 import me.matsumo.fanbox.core.resources.queue_added
 import me.matsumo.fanbox.core.resources.queue_added_action
 import me.matsumo.fanbox.core.ui.AsyncLoadContents
@@ -46,13 +36,10 @@ import me.matsumo.fanbox.core.ui.animation.rememberZoomableState
 import me.matsumo.fanbox.core.ui.component.PixiViewTopBar
 import me.matsumo.fanbox.core.ui.extensition.IndicatorPlaceHolder
 import me.matsumo.fanbox.core.ui.extensition.LocalSnackbarHostState
-import me.matsumo.fanbox.core.ui.extensition.Platform
 import me.matsumo.fanbox.core.ui.extensition.ToastExtension
-import me.matsumo.fanbox.core.ui.extensition.currentPlatform
-import me.matsumo.fanbox.core.ui.extensition.fanboxHeader
-import me.matsumo.fanbox.core.ui.theme.center
+import me.matsumo.fanbox.feature.post.gif.GifPage
+import me.matsumo.fanbox.feature.post.gif.PostImagePreview
 import me.matsumo.fanbox.feature.post.image.items.PostImageMenuDialog
-import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import kotlin.time.Duration.Companion.seconds
@@ -132,7 +119,7 @@ private fun PostImageScreen(
             modifier = Modifier.fillMaxSize(),
             state = pagerState,
             // beyondBoundsPageCount = 1,
-        ) {
+        ) { index ->
             val zoomState = rememberZoomableState()
 
             Box(Modifier.fillMaxSize()) {
@@ -142,37 +129,18 @@ private fun PostImageScreen(
                     onTap = { isTopBarVisible = !isTopBarVisible },
                     onLongPress = { isShowMenu = true },
                 ) {
-                    SubcomposeAsyncImage(
+                    PostImagePreview(
                         modifier = Modifier
                             .align(Alignment.Center)
                             .fillMaxWidth(),
-                        model = ImageRequest.Builder(LocalPlatformContext.current)
-                            .fanboxHeader()
-                            .data(postDetail.body.imageItems[it].thumbnailUrl)
-                            .build(),
-                        loading = {
-                            IndicatorPlaceHolder()
-                        },
-                        contentScale = ContentScale.Fit,
-                        contentDescription = null,
+                        item = postDetail.body.imageItems[index],
+                        isViewer = true,
+                        loading = { IndicatorPlaceHolder() },
+                        page = GifPage(
+                            isSettledPage = pagerState.settledPage == index,
+                            isScrolling = pagerState.isScrollInProgress,
+                        ),
                     )
-                }
-
-                if (postDetail.body.imageItems[it].extension.lowercase() == "gif" && currentPlatform == Platform.IOS) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.5f)),
-                    ) {
-                        Text(
-                            modifier = Modifier
-                                .padding(24.dp)
-                                .align(Alignment.Center),
-                            text = stringResource(Res.string.error_ios_gif_support),
-                            style = MaterialTheme.typography.bodyLarge.center(),
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
                 }
             }
         }

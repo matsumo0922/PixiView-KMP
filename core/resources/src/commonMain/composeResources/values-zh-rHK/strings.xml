@@ -60,7 +60,6 @@
     <string name="error_adult_content">成人內容</string>
     <string name="error_adult_content_test_user">此內容已暫時受到限制</string>
     <string name="error_adult_content_description">顯示</string>
-    <string name="error_ios_gif_support">iOS 上的 GIF 預覽目前仍在開發中</string>
     <string name="error_service_status">服務運作狀態</string>
     <string name="error_challenged">FANBOX 的安全性驗證中斷了連線。請稍候再試，或改用其他網路。</string>
     <string name="error_region_blocked">您目前所在的國家或地區無法使用 FANBOX。</string>
