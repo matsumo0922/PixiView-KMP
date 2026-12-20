@@ -67,6 +67,8 @@ internal fun PixiViewNavHost(
     val openLibraryMessageRequests = remember { Channel<Unit>(Channel.CONFLATED) }
     val openLibraryMessageRequestFlow = remember(openLibraryMessageRequests) { openLibraryMessageRequests.receiveAsFlow() }
 
+    DownloadFailureDialog(navigator)
+
     HandleDeepLink(
         onDeepLink = navigator::navigate,
         onOpenLibraryMessage = {
@@ -299,4 +301,10 @@ private fun EntryProviderScope<Destination>.applySettingsDestinations(
 expect fun HandleDeepLink(
     onDeepLink: (Destination) -> Unit,
     onOpenLibraryMessage: () -> Unit,
+)
+
+@Composable
+internal expect fun DownloadFailureDialog(
+    navigator: PixiViewNavigator,
+    modifier: Modifier = Modifier,
 )

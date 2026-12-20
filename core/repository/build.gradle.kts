@@ -41,7 +41,8 @@ kotlin {
             api(libs.ktor.darwin)
         }
 
-        iosTest.dependencies {
+        commonTest.dependencies {
+            implementation(libs.kotlinx.coroutines.test)
             implementation(kotlin("test"))
         }
 
