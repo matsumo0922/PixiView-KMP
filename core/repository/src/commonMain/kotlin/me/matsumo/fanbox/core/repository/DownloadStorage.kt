@@ -10,6 +10,9 @@ internal interface DownloadStorage<T> {
     /** [transfer] にチャンクの書き込み先を渡す。中断時は書きかけのデータを破棄する。 */
     suspend fun receive(item: Item, transfer: ChunkTransfer): T
 
+    /** 前面での操作が必要な場合は、受信済みデータの所有権を移す前に待機する。 */
+    suspend fun shouldAwaitForeground(item: Item): Boolean = false
+
     /** 保存失敗時は例外を伝え、結果にかかわらず一時データを破棄する。 */
     suspend fun save(
         item: Item,

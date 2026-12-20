@@ -2,7 +2,10 @@ package me.matsumo.fanbox.core.repository.di
 
 import me.matsumo.fanbox.core.repository.AttachmentDirectory
 import me.matsumo.fanbox.core.repository.DownloadPostsRepository
+import me.matsumo.fanbox.core.repository.DownloadTemporaryFiles
 import me.matsumo.fanbox.core.repository.GuestCacheFactory
+import me.matsumo.fanbox.core.repository.InterruptedDownloads
+import me.matsumo.fanbox.core.repository.IosDownloadExecution
 import me.matsumo.fanbox.core.repository.IosDownloadStorage
 import me.matsumo.fanbox.core.repository.createDownloadRepository
 import me.matsumo.fanbox.core.repository.createGuestCache
@@ -13,8 +16,11 @@ import org.koin.dsl.module
 
 actual val repositorySubModule: Module = module {
     single { AttachmentDirectory() }
+    single { InterruptedDownloads() }
 
     single<DownloadPostsRepository> {
+        DownloadTemporaryFiles.prepare()
+
         createDownloadRepository(
             storage = IosDownloadStorage(
                 selection = get(),
@@ -23,6 +29,9 @@ actual val repositorySubModule: Module = module {
             fanboxRepository = get(),
             scope = get(),
             parallelism = 2,
+            execution = IosDownloadExecution(
+                notices = get(),
+            ),
         )
     }
 

@@ -51,6 +51,13 @@ internal fun DownloadQueueScreen(
     val reservingPosts by viewModel.reservingPosts.collectAsStateWithLifecycle()
     val downloadState by viewModel.downloadState.collectAsStateWithLifecycle()
 
+    val active = downloadState as? DownloadState.Downloading
+    val queue = if (active == null) {
+        reservingPosts
+    } else {
+        listOf(active.items) + reservingPosts.filterNot { it.key == active.items.key }
+    }
+
     Scaffold(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
@@ -66,47 +73,42 @@ internal fun DownloadQueueScreen(
     ) { padding ->
         AnimatedContent(
             modifier = Modifier.fillMaxSize(),
-            targetState = downloadState,
-            contentKey = { it::class.simpleName },
+            targetState = queue.isEmpty(),
             transitionSpec = { fadeIn().togetherWith(fadeOut()) },
-        ) { currentState ->
-            when (currentState) {
-                is DownloadState.Downloading -> {
-                    LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                        state = state,
-                        verticalArrangement = Arrangement.spacedBy(16.dp),
-                        contentPadding = padding + PaddingValues(16.dp),
-                    ) {
-                        items(
-                            items = listOf(currentState.items, *reservingPosts.toTypedArray()),
-                            key = { it.key },
-                        ) { items ->
-                            DownloadQueueItem(
-                                modifier = Modifier
-                                    .animateItem()
-                                    .fillMaxWidth()
-                                    .clickable {
-                                        navigateTo(Destination.PostDetail(items.postId, Destination.PostDetail.PagingType.Unknown))
-                                    },
-                                items = items,
-                                progress = currentState.progress.takeIf { items.key == currentState.items.key } ?: -1f,
-                                onCancelClick = { viewModel.cancelDownload(it) },
-                            )
-                        }
+        ) { isEmpty ->
+            if (!isEmpty) {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    state = state,
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    contentPadding = padding + PaddingValues(16.dp),
+                ) {
+                    items(
+                        items = queue,
+                        key = { it.key },
+                    ) { items ->
+                        DownloadQueueItem(
+                            modifier = Modifier
+                                .animateItem()
+                                .fillMaxWidth()
+                                .clickable {
+                                    navigateTo(Destination.PostDetail(items.postId, Destination.PostDetail.PagingType.Unknown))
+                                },
+                            items = items,
+                            progress = active?.progress?.takeIf { items.key == active.items.key } ?: -1f,
+                            onCancelClick = { viewModel.cancelDownload(it) },
+                        )
                     }
                 }
-
-                is DownloadState.None -> {
-                    ErrorView(
-                        modifier = Modifier
-                            .padding(padding)
-                            .fillMaxSize(),
-                        title = Res.string.queue_empty_title,
-                        message = Res.string.queue_empty_description,
-                        serviceStatus = false,
-                    )
-                }
+            } else {
+                ErrorView(
+                    modifier = Modifier
+                        .padding(padding)
+                        .fillMaxSize(),
+                    title = Res.string.queue_empty_title,
+                    message = Res.string.queue_empty_description,
+                    serviceStatus = false,
+                )
             }
         }
     }

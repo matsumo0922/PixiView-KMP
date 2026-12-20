@@ -1,8 +1,10 @@
 package me.matsumo.fanbox.core.repository
 
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 import platform.Foundation.NSURL
 import platform.Photos.PHAccessLevelAddOnly
 import platform.Photos.PHAssetCreationRequest
@@ -12,14 +14,11 @@ import platform.Photos.PHPhotoLibrary
 import kotlin.coroutines.resume
 import kotlin.coroutines.suspendCoroutine
 
+internal fun hasPhotoAccess(): Boolean = PHPhotoLibrary.authorizationStatusForAccessLevel(PHAccessLevelAddOnly) == PHAuthorizationStatusAuthorized
+
 /** 追加権限を確認し、受信した画像をデコードせずに写真ライブラリへ保存する。 */
 internal suspend fun savePhotoResource(path: String) {
-    val status = suspendCancellableCoroutine { continuation ->
-        PHPhotoLibrary.requestAuthorizationForAccessLevel(PHAccessLevelAddOnly) {
-            continuation.resume(it)
-        }
-    }
-    if (status != PHAuthorizationStatusAuthorized) error("Photo library add access denied: $status")
+    if (!hasPhotoAccess()) requestPhotoAccess()
 
     val url = NSURL.fileURLWithPath(path)
 
@@ -45,4 +44,16 @@ private fun addPhoto(url: NSURL) {
         fileURL = url,
         options = null,
     )
+}
+
+private suspend fun requestPhotoAccess() = withContext(Dispatchers.Main.immediate) {
+    check(isForeground()) { "Photo authorization requires foreground" }
+
+    val status = suspendCancellableCoroutine { continuation ->
+        PHPhotoLibrary.requestAuthorizationForAccessLevel(PHAccessLevelAddOnly) {
+            continuation.resume(it)
+        }
+    }
+
+    check(status == PHAuthorizationStatusAuthorized) { "Photo library add access denied: $status" }
 }

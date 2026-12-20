@@ -106,6 +106,9 @@ class AttachmentDirectory {
         var hasStartedWriting = false
         var currentToken = token
         val result = folderResult {
+            // 保存直前に再び背景へ移った場合はスコープを開かず、その添付を失敗にする。
+            check(withContext(Dispatchers.Main.immediate) { isForeground() })
+
             resolveFolder(token).writeAttachment(
                 refresh = { replacement ->
                     update(token, replacement)

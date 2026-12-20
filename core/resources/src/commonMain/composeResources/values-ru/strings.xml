@@ -446,4 +446,5 @@
     <string name="download_folder_failure">Некоторые вложения не сохранены. Проверьте папку и загрузите их снова.</string>
     <string name="download_folder_settings">Настройки папки</string>
     <string name="setting_directory_choose_failed">Не удалось изменить папку.</string>
+    <string name="download_partial">Загрузка прервана. Некоторые файлы могут быть сохранены. Проверьте папку перед повторной загрузкой.</string>
 </resources>

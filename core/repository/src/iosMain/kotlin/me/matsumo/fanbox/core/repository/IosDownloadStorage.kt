@@ -1,13 +1,14 @@
 package me.matsumo.fanbox.core.repository
 
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 import me.matsumo.fanbox.core.model.FanboxDownloadItems.Item
 import me.matsumo.fanbox.core.model.FanboxDownloadItems.Item.Type
 import me.matsumo.fanbox.core.model.FanboxDownloadItems.RequestType
 import platform.Foundation.NSHomeDirectory
-import platform.Foundation.NSTemporaryDirectory
 import kotlin.uuid.Uuid
 
 /**
@@ -18,7 +19,7 @@ import kotlin.uuid.Uuid
 internal class IosDownloadStorage(
     private val selection: AttachmentDirectory? = null,
     private val documents: String = NSHomeDirectory() + "/Documents",
-    private val temporaryDirectory: String = NSTemporaryDirectory(),
+    private val temporaryDirectory: String? = null,
     private val savePhoto: suspend (String) -> Unit = ::savePhotoResource,
 ) : DownloadStorage<String> {
     override suspend fun getSaveDirectory(requestType: RequestType): String = when (requestType) {
@@ -30,11 +31,22 @@ internal class IosDownloadStorage(
         val name = item.downloadFileName(
             baseName = Uuid.random().toHexString(),
         )
-        val path = "${temporaryDirectory.trimEnd('/')}/$name"
+        val directory = temporaryDirectory ?: DownloadTemporaryFiles.current()
+        val path = "${directory.trimEnd('/')}/$name"
 
         writeDownload(path, transfer)
 
         return path
+    }
+
+    override suspend fun shouldAwaitForeground(item: Item): Boolean {
+        // 設定の読み取り失敗は save で添付単位の失敗として扱う。
+        val needsForeground = when (item.type) {
+            Type.Image -> !hasPhotoAccess()
+            Type.File -> folderResult { selection?.current() }.getOrNull() != null
+        }
+
+        return needsForeground && withContext(Dispatchers.Main.immediate) { !isForeground() }
     }
 
     override suspend fun save(
