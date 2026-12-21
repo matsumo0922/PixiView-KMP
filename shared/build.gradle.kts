@@ -99,12 +99,27 @@ buildkonfig {
         putBuildConfig("ADMOB_ANDROID_INTERSTITIAL_AD_UNIT_ID", defaultValue = interstitialAdTestId)
         putBuildConfig("ADMOB_ANDROID_APP_OPEN_AD_UNIT_ID", defaultValue = appOpenAdTestId)
 
-        putBuildConfig("ADMOB_IOS_APP_ID", defaultValue = admobTestAppId)
-        putBuildConfig("ADMOB_IOS_BANNER_AD_UNIT_ID", defaultValue = bannerAdTestId)
-        putBuildConfig("ADMOB_IOS_NATIVE_AD_UNIT_ID", defaultValue = nativeAdTestId)
-        putBuildConfig("ADMOB_IOS_REWARD_AD_UNIT_ID", defaultValue = rewardAdTestId)
-        putBuildConfig("ADMOB_IOS_INTERSTITIAL_AD_UNIT_ID", defaultValue = interstitialAdTestId)
-        putBuildConfig("ADMOB_IOS_APP_OPEN_AD_UNIT_ID", defaultValue = appOpenAdTestId)
+        // iOS のデモ ID は Android の ID と互換性がない。
+        fun iosAdId(key: String, suffix: String) {
+            val demo = "ca-app-pub-3940256099942544$suffix"
+            val configured = sequenceOf(localProperties.getProperty(key), System.getenv(key))
+                .filterNotNull()
+                .map { it.trim().trim('"').trim() }
+                .firstOrNull { it.isNotEmpty() }
+
+            if (configured == null || configured.startsWith("ca-app-pub-3940256099942544")) {
+                logger.warn("$key uses an AdMob demo ID")
+            }
+
+            putBuildConfig(key, value = configured ?: demo)
+        }
+
+        iosAdId("ADMOB_IOS_APP_ID", "~1458002511")
+        iosAdId("ADMOB_IOS_BANNER_AD_UNIT_ID", "/2435281174")
+        iosAdId("ADMOB_IOS_NATIVE_AD_UNIT_ID", "/3986624511")
+        iosAdId("ADMOB_IOS_REWARD_AD_UNIT_ID", "/1712485313")
+        iosAdId("ADMOB_IOS_INTERSTITIAL_AD_UNIT_ID", "/4411468910")
+        iosAdId("ADMOB_IOS_APP_OPEN_AD_UNIT_ID", "/5575463023")
 
         putBuildConfig("OPENAI_API_KEY")
 

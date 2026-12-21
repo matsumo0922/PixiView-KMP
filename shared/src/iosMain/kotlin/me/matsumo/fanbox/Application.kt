@@ -3,11 +3,13 @@ package me.matsumo.fanbox
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
 import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.window.ComposeUIViewController
 import io.github.aakira.napier.Napier
 import kotlinx.collections.immutable.toImmutableMap
+import me.matsumo.fanbox.core.ui.ads.LocalBannerFactory
 import org.koin.compose.KoinContext
 import platform.UIKit.UIViewController
 
@@ -24,17 +26,20 @@ fun MainViewController(
     topSafeArea: Float,
     bottomSafeArea: Float,
     requestReview: () -> Unit,
+    createBanner: ((Double) -> Unit) -> UIViewController,
     iosUis: Map<String, () -> UIViewController?>,
 ) = ComposeUIViewController {
     KoinContext {
         Napier.d { "MainViewController: ${iosUis.size}" }
 
-        PixiViewApp(
-            modifier = Modifier.fillMaxSize(),
-            windowSize = calculateWindowSizeClass().widthSizeClass,
-            onRequestReview = { requestReview() },
-            isAdsSdkInitialized = adsReady.value,
-            nativeViews = iosUis.toImmutableMap(),
-        )
+        CompositionLocalProvider(LocalBannerFactory provides createBanner) {
+            PixiViewApp(
+                modifier = Modifier.fillMaxSize(),
+                windowSize = calculateWindowSizeClass().widthSizeClass,
+                onRequestReview = { requestReview() },
+                isAdsSdkInitialized = adsReady.value,
+                nativeViews = iosUis.toImmutableMap(),
+            )
+        }
     }
 }

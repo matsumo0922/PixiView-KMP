@@ -13,7 +13,6 @@ data class NativeViews(
 
     enum class Key(val id: String) {
         NativeAdView("NativeAdView"),
-        BannerAdView("BannerAdView"),
     }
 }
 

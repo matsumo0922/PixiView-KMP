@@ -38,11 +38,10 @@
                         <color key="titleShadowColor" red="0.5" green="0.5" blue="0.5" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
                     </state>
                 </button>
-                <label opaque="NO" userInteractionEnabled="NO" contentMode="left" verticalHuggingPriority="251" horizontalCompressionResistancePriority="751" text="Headline" textAlignment="justified" lineBreakMode="tailTruncation" baselineAdjustment="alignBaselines" adjustsFontSizeToFit="NO" translatesAutoresizingMaskIntoConstraints="NO" id="beR-eV-DX1">
+                <label opaque="NO" userInteractionEnabled="NO" contentMode="left" verticalHuggingPriority="251" horizontalCompressionResistancePriority="749" text="Headline" textAlignment="justified" lineBreakMode="tailTruncation" baselineAdjustment="alignBaselines" adjustsFontSizeToFit="NO" translatesAutoresizingMaskIntoConstraints="NO" id="beR-eV-DX1">
                     <rect key="frame" x="64" y="166" width="200" height="20.5"/>
                     <constraints>
                         <constraint firstAttribute="height" constant="20.5" id="6r8-Hu-d0y"/>
-                        <constraint firstAttribute="width" constant="200" id="p3a-NZ-n6x"/>
                     </constraints>
                     <fontDescription key="fontDescription" type="system" pointSize="17"/>
                     <nil key="highlightedColor"/>
@@ -50,8 +49,7 @@
                 <view contentMode="scaleAspectFit" translatesAutoresizingMaskIntoConstraints="NO" id="fNp-yu-K4i" customClass="GADMediaView">
                     <rect key="frame" x="0.0" y="0.0" width="375" height="150"/>
                     <constraints>
-                        <constraint firstAttribute="height" priority="999" constant="150" id="JYO-VS-mga"/>
-                        <constraint firstAttribute="width" constant="375" id="e3T-fD-di4"/>
+                        <constraint firstAttribute="height" priority="999" constant="124" id="JYO-VS-mga"/>
                     </constraints>
                 </view>
                 <label opaque="NO" userInteractionEnabled="NO" contentMode="left" horizontalHuggingPriority="251" verticalHuggingPriority="251" text="Ad" textAlignment="natural" lineBreakMode="tailTruncation" baselineAdjustment="alignBaselines" adjustsFontSizeToFit="NO" translatesAutoresizingMaskIntoConstraints="NO" id="lp1-oz-XOs">
@@ -83,12 +81,12 @@
                 <constraint firstItem="fNp-yu-K4i" firstAttribute="centerX" secondItem="iN0-l3-epB" secondAttribute="centerX" id="TYN-lq-3DK"/>
                 <constraint firstItem="fNp-yu-K4i" firstAttribute="top" secondItem="iN0-l3-epB" secondAttribute="top" id="V0m-hf-6NS"/>
                 <constraint firstAttribute="trailing" secondItem="E5w-YA-UY8" secondAttribute="trailing" constant="16" id="eNM-dN-tvx"/>
-                <constraint firstItem="E5w-YA-UY8" firstAttribute="leading" secondItem="beR-eV-DX1" secondAttribute="trailing" constant="48" id="f6n-Pi-PV9"/>
+                <constraint firstItem="E5w-YA-UY8" firstAttribute="leading" secondItem="beR-eV-DX1" secondAttribute="trailing" constant="8" id="f6n-Pi-PV9"/>
                 <constraint firstAttribute="trailing" secondItem="fNp-yu-K4i" secondAttribute="trailing" id="hZd-z1-IrV"/>
                 <constraint firstAttribute="bottom" relation="greaterThanOrEqual" secondItem="PEQ-D9-2Vv" secondAttribute="bottom" id="mVc-Oh-It4"/>
                 <constraint firstItem="iNa-bH-h1m" firstAttribute="leading" secondItem="PEQ-D9-2Vv" secondAttribute="leading" id="mof-5F-8vM"/>
                 <constraint firstItem="E5w-YA-UY8" firstAttribute="trailing" secondItem="PEQ-D9-2Vv" secondAttribute="trailing" id="r9a-ir-LBk"/>
-                <constraint firstItem="GTT-Yh-eSq" firstAttribute="top" secondItem="beR-eV-DX1" secondAttribute="bottom" constant="0.5" id="rcI-NZ-Urb"/>
+                <constraint firstItem="GTT-Yh-eSq" firstAttribute="trailing" secondItem="beR-eV-DX1" secondAttribute="trailing" id="rcI-NZ-Urb"/>
                 <constraint firstItem="GTT-Yh-eSq" firstAttribute="leading" secondItem="iNa-bH-h1m" secondAttribute="trailing" constant="8" symbolic="YES" id="yRP-6q-6DM"/>
                 <constraint firstItem="E5w-YA-UY8" firstAttribute="top" secondItem="iNa-bH-h1m" secondAttribute="top" id="zMx-up-5cG"/>
             </constraints>

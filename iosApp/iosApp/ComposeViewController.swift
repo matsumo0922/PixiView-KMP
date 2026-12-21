@@ -23,6 +23,11 @@ struct ComposeViewController: UIViewControllerRepresentable {
             topSafeArea: topSafeArea,
             bottomSafeArea: bottomSafeArea,
             requestReview: { requester.request() },
+            createBanner: { report in
+                let banner = BannerAdController()
+                banner.onHeight = { _ = report(KotlinDouble(value: $0)) }
+                return banner
+            },
             iosUis: makeUIs()
         )
         requester.controller = controller
@@ -34,7 +39,6 @@ struct ComposeViewController: UIViewControllerRepresentable {
     private func makeUIs() -> [String: @convention(block)() -> UIViewController?] {
         return [
             "NativeAdView": { NativeAdController() },
-            "BannerAdView": { UIHostingController(rootView: BannerAdView()) }
         ]
     }
 }

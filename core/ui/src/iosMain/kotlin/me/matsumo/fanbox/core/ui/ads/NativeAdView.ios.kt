@@ -8,6 +8,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.interop.UIKitViewController
@@ -28,12 +29,14 @@ actual fun NativeAdView(key: String, modifier: Modifier) {
             shape = RoundedCornerShape(8.dp),
             colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceColorAtElevation(2.dp)),
         ) {
-            UIKitViewController(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(256.dp),
-                factory = nativeView,
-            )
+            key(key) {
+                UIKitViewController(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(256.dp),
+                    factory = nativeView,
+                )
+            }
         }
     }
 }

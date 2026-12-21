@@ -192,7 +192,9 @@ iOS では Kotlin の non-fatal の記録に、渡された例外のクラス名
 
 何か不具合を発見したり機能を改善したい場合、機能を新たに開発したい場合は、まず issue を書いてください。その上であなた自身を assign し、開発に取り組んでください。pull request はいつでも歓迎です :smile:
 
-このアプリは AdMob を用いて収益化しています。GitHub から手動でビルドする際は AdMob App ID を `local.properties` に記述する必要があります。デフォルトではダミーの ID が入っているため、起動時にクラッシュします。もしくは AdMob の当該コードを削除してからアプリをビルドしてください。その他、 `local.properties` には様々な ID が記述されています。詳細は `androidApp/build.gradle.kts`、`shared/build.gradle.kts`、`core/common/src/commonMain/kotlin/me/matsumo/fanbox/core/common/PixiViewConfig.kt` をご覧ください。
+このアプリは AdMob を用いて収益化しています。GitHub から Android を手動でビルドする際は AdMob App ID を `local.properties` に記述する必要があります。デフォルトではダミーの ID が入っているため、起動時にクラッシュします。もしくは AdMob の当該コードを削除してからアプリをビルドしてください。その他、 `local.properties` には様々な ID が記述されています。詳細は `androidApp/build.gradle.kts`、`shared/build.gradle.kts`、`core/common/src/commonMain/kotlin/me/matsumo/fanbox/core/common/PixiViewConfig.kt` をご覧ください。
+
+iOS の SDK は `iosApp/iosApp/Info.plist` の `GADApplicationIdentifier` をアプリ ID として読み込みます。広告ユニットは `local.properties` または環境変数の `ADMOB_IOS_*_AD_UNIT_ID` を使い、未設定時には Google の iOS デモ用 ID を使います。デモ用 ID は Release も含めてビルド時に警告します。
 
 リリースビルド（`bundleRelease` / `assembleRelease`）は、次の Android 用の AdMob ID のいずれかが未設定またはテスト用 ID のままだと失敗します。`local.properties` に設定すべきキーはエラーメッセージに表示されます。debug ビルドでは、未設定のキーにテスト用 ID が使われます。
 

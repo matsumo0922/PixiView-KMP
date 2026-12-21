@@ -236,7 +236,9 @@ This app uses Gradle's Convention Plugins to standardize the build logic, and al
 
 If you find a bug, want to improve a feature, or want to develop a new feature, please first write an issue. Then assign yourself and work on the development. Pull requests are always welcome :smile:
 
-This app is monetized using AdMob. When building manually from GitHub, you need to write the AdMob App ID in `local.properties`. By default it contains a dummy ID, which causes it to crash on startup. Alternatively, please delete the AdMob code and build the app. In addition, various IDs are described in `local.properties`. See `androidApp/build.gradle.kts`, `shared/build.gradle.kts`, or `core/common/src/commonMain/kotlin/me/matsumo/fanbox/core/common/PixiViewConfig.kt` for details.
+This app is monetized using AdMob. When building Android manually from GitHub, you need to write the AdMob App ID in `local.properties`. By default it contains a dummy ID, which causes it to crash on startup. Alternatively, please delete the AdMob code and build the app. In addition, various IDs are described in `local.properties`. See `androidApp/build.gradle.kts`, `shared/build.gradle.kts`, or `core/common/src/commonMain/kotlin/me/matsumo/fanbox/core/common/PixiViewConfig.kt` for details.
+
+On iOS, the SDK reads its application ID from `GADApplicationIdentifier` in `iosApp/iosApp/Info.plist`. The iOS ad units use `ADMOB_IOS_*_AD_UNIT_ID` from `local.properties` or environment variables. Missing values fall back to Google’s iOS demo units. Demo IDs produce a build warning, including in Release.
 
 Release builds (`bundleRelease` / `assembleRelease`) fail if any of the following Android AdMob IDs is unset or still a test ID. The error message lists the keys to set in `local.properties`. Debug builds use test IDs for unset keys.
 

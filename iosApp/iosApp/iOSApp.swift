@@ -69,7 +69,7 @@ class PixiViewSceneDelegate: NSObject, UIWindowSceneDelegate, ObservableObject {
         NewContentScheduler.shared.activated()
         guard !Self.startedAds else { return }
         Self.startedAds = true
-        GADMobileAds.sharedInstance().start { _ in
+        MobileAds.shared.start { _ in
             DispatchQueue.main.async { ApplicationKt.markAdsReady() }
         }
     }
