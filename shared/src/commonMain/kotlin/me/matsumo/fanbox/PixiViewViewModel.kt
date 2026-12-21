@@ -223,6 +223,7 @@ class PixiViewViewModel(
     }
 
     private suspend fun markLoggedOut() {
+        fanboxRepository.libraryAccount.bind(null)
         onNotificationLogout()
         loginStateFlow.emit(LoginState.LoggedOut)
     }
@@ -241,6 +242,12 @@ class PixiViewViewModel(
 
         if (switched || loggedOut) {
             onNotificationLogout()
+        }
+
+        when (checkedState) {
+            is LoginState.LoggedIn -> fanboxRepository.libraryAccount.bind(nextUser)
+            LoginState.LoggedOut -> fanboxRepository.libraryAccount.bind(null)
+            else -> Unit
         }
 
         if (nextState is LoginState.LoggedIn) metadataFlow.value = nextState.metaData

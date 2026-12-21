@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -43,8 +44,13 @@ import me.matsumo.fanbox.core.model.fanbox.CreatorId
 import me.matsumo.fanbox.core.model.fanbox.UserId
 import me.matsumo.fanbox.core.resources.Res
 import me.matsumo.fanbox.core.resources.billing_plus_toast_require_plus
+import me.matsumo.fanbox.core.resources.common_retry
 import me.matsumo.fanbox.core.resources.creator_following_pixiv
 import me.matsumo.fanbox.core.resources.creator_recommended
+import me.matsumo.fanbox.core.resources.error_network
+import me.matsumo.fanbox.core.resources.error_network_description
+import me.matsumo.fanbox.core.resources.error_no_data
+import me.matsumo.fanbox.core.resources.error_no_data_discovery
 import me.matsumo.fanbox.core.resources.library_navigation_discovery
 import me.matsumo.fanbox.core.resources.search_post_by_creator
 import me.matsumo.fanbox.core.ui.AsyncLoadContents
@@ -58,6 +64,7 @@ import me.matsumo.fanbox.core.ui.extensition.PixiViewNavigationType
 import me.matsumo.fanbox.core.ui.extensition.ToastExtension
 import me.matsumo.fanbox.core.ui.extensition.drawVerticalScrollbar
 import me.matsumo.fanbox.core.ui.theme.bold
+import me.matsumo.fanbox.core.ui.view.ErrorView
 import me.matsumo.fanbox.feature.library.component.LibraryDestination
 import me.matsumo.fanbox.feature.library.discovery.components.LibraryDiscoverySearchPostCreatorItem
 import org.jetbrains.compose.resources.stringResource
@@ -94,6 +101,7 @@ internal fun LibraryDiscoveryRoute(
         LibraryDiscoveryScreen(
             modifier = Modifier.fillMaxSize(),
             setting = uiState.setting,
+            failed = uiState.failed,
             followingCreators = uiState.followingCreators.toImmutableList(),
             recommendedCreators = uiState.recommendedCreators.toImmutableList(),
             followingPixivCreators = uiState.followingPixivCreators.toImmutableList(),
@@ -118,6 +126,7 @@ internal fun LibraryDiscoveryRoute(
 @Composable
 private fun LibraryDiscoveryScreen(
     setting: Setting,
+    failed: Boolean,
     followingCreators: ImmutableList<CreatorDetail>,
     recommendedCreators: ImmutableList<CreatorDetail>,
     followingPixivCreators: ImmutableList<CreatorDetail>,
@@ -143,6 +152,8 @@ private fun LibraryDiscoveryScreen(
         PixiViewNavigationType.PermanentNavigationDrawer -> 2
         else -> 1
     }
+
+    val empty = followingCreators.size + recommendedCreators.size + followingPixivCreators.size == 0
 
     Scaffold(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -174,6 +185,13 @@ private fun LibraryDiscoveryScreen(
                 verticalArrangement = Arrangement.spacedBy(16.dp),
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
+                discoveryAction(
+                    empty = empty,
+                    failed = failed,
+                    fetch = fetch,
+                    onClickSearch = onClickSearch,
+                )
+
                 if (followingCreators.isNotEmpty()) {
                     item(span = { GridItemSpan(maxLineSpan) }) {
                         TitleItem(
@@ -272,4 +290,24 @@ private fun TitleItem(
         style = MaterialTheme.typography.bodyMedium.bold(),
         color = MaterialTheme.colorScheme.primary,
     )
+}
+
+private fun LazyGridScope.discoveryAction(
+    empty: Boolean,
+    failed: Boolean,
+    fetch: () -> Unit,
+    onClickSearch: () -> Unit,
+) {
+    if (empty) {
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            ErrorView(
+                modifier = Modifier.fillMaxWidth(),
+                title = if (failed) Res.string.error_network else Res.string.error_no_data,
+                message = if (failed) Res.string.error_network_description else Res.string.error_no_data_discovery,
+                serviceStatus = false,
+                retryTitle = if (failed) Res.string.common_retry else Res.string.library_navigation_discovery,
+                retryAction = if (failed) fetch else onClickSearch,
+            )
+        }
+    }
 }

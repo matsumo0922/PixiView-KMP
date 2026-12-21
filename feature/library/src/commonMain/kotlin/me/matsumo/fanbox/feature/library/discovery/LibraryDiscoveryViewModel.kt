@@ -42,22 +42,7 @@ class LibraryDiscoveryViewModel(private val settingRepository: SettingRepository
         viewModelScope.launch {
             _screenState.value = ScreenState.Loading
             _screenState.value = suspendRunCatching {
-                val followingCreators = suspendRunCatching {
-                    fanboxRepository.getFollowingCreators()
-                }.getOrElse { emptyList() }
-                val recommendedCreators = suspendRunCatching {
-                    fanboxRepository.getRecommendedCreators()
-                }.getOrElse { emptyList() }
-                val followingPixivCreators = suspendRunCatching {
-                    fanboxRepository.getFollowingPixivCreators()
-                }.getOrElse { emptyList() }
-
-                LibraryDiscoveryUiState(
-                    setting = settingRepository.setting.first(),
-                    followingCreators = followingCreators.shuffled(),
-                    recommendedCreators = recommendedCreators,
-                    followingPixivCreators = followingPixivCreators,
-                )
+                loadCreators()
             }.fold(
                 onSuccess = { ScreenState.Idle(it) },
                 onFailure = {
@@ -65,6 +50,21 @@ class LibraryDiscoveryViewModel(private val settingRepository: SettingRepository
                 },
             )
         }
+    }
+
+    private suspend fun loadCreators(): LibraryDiscoveryUiState {
+        val following = suspendRunCatching { fanboxRepository.getFollowingCreators() }
+        val recommended = suspendRunCatching { fanboxRepository.getRecommendedCreators() }
+        val pixiv = suspendRunCatching { fanboxRepository.getFollowingPixivCreators() }
+        val failed = following.isFailure || recommended.isFailure || pixiv.isFailure
+
+        return LibraryDiscoveryUiState(
+            setting = settingRepository.setting.first(),
+            followingCreators = following.getOrNull().orEmpty().shuffled(),
+            recommendedCreators = recommended.getOrNull().orEmpty(),
+            followingPixivCreators = pixiv.getOrNull().orEmpty(),
+            failed = failed,
+        )
     }
 
     fun follow(creatorUserId: UserId) {
@@ -80,10 +80,12 @@ class LibraryDiscoveryViewModel(private val settingRepository: SettingRepository
     }
 }
 
+/** 発見に表示できる一覧と、再試行が必要な取得失敗の有無。 */
 @Stable
 data class LibraryDiscoveryUiState(
     val setting: Setting,
     val followingCreators: List<CreatorDetail>,
     val recommendedCreators: List<CreatorDetail>,
     val followingPixivCreators: List<CreatorDetail>,
+    val failed: Boolean,
 )

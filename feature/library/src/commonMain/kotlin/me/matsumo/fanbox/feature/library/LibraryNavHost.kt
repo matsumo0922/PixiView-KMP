@@ -7,6 +7,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableIntState
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -27,6 +28,7 @@ import me.matsumo.fanbox.core.logs.logger.send
 import me.matsumo.fanbox.core.model.Destination
 import me.matsumo.fanbox.core.ui.animation.NavigateAnimation
 import me.matsumo.fanbox.feature.library.component.LibraryDestination
+import me.matsumo.fanbox.feature.library.component.visibleIn
 import me.matsumo.fanbox.feature.library.discovery.LibraryDiscoveryRoute
 import me.matsumo.fanbox.feature.library.home.LibraryHomeScreen
 import me.matsumo.fanbox.feature.library.message.LibraryMessageRoute
@@ -41,12 +43,14 @@ import me.matsumo.fanbox.feature.library.notify.LibraryNotifyRoute
 @Stable
 internal class LibraryTabState(
     val startTab: LibraryDestination,
-    currentTab: MutableState<LibraryDestination>,
+    selectedTab: MutableState<LibraryDestination>,
+    private val simplified: Boolean,
     messageReloadKey: MutableIntState,
     val entryDecorators: List<NavEntryDecorator<LibraryDestination>>,
 ) {
-    var currentTab by currentTab
-        private set
+    private var selectedTab by selectedTab
+    val currentTab: LibraryDestination
+        get() = selectedTab.visibleIn(simplified)
 
     /** 「メッセージ」タブの一覧を取得し直す要求の回数。通知から開くたびに増やし、「メッセージ」タブはこの値が変わったときに取得し直す。 */
     var messageReloadKey by messageReloadKey
@@ -62,11 +66,11 @@ internal class LibraryTabState(
             referer = currentTab.route,
         ).send()
 
-        currentTab = tab
+        selectedTab = tab
     }
 
     fun back() {
-        currentTab = startTab
+        selectedTab = startTab
     }
 
     /** 「メッセージ」タブを選び、表示済みの一覧を取得し直させる。新着メッセージの通知から開いたとき、届いたメッセージを表示できるようにするため。 */
@@ -77,25 +81,35 @@ internal class LibraryTabState(
 }
 
 /**
- * [startTab] から始まる [LibraryTabState] を作る。
+ * 起動中の戻り先を基点として [LibraryTabState] を作る。
  *
  * 画面サイズに応じてレイアウトを切り替えてもタブの状態を失わないよう、レイアウトの分岐より上で呼ぶ。
  */
 @Composable
-internal fun rememberLibraryTabState(startTab: LibraryDestination): LibraryTabState {
-    val currentTab = rememberSaveable(startTab) { mutableStateOf(startTab) }
+internal fun rememberLibraryTabState(uiState: LibraryUiState): LibraryTabState {
+    val startTab = if (uiState.discoveryRoot) LibraryDestination.Discovery else LibraryDestination.Home
+    val selectedTab = rememberSaveable { mutableStateOf(startTab) }
+
     val messageReloadKey = rememberSaveable { mutableIntStateOf(0) }
     val saveableStateDecorator = rememberSaveableStateHolderNavEntryDecorator<LibraryDestination>()
     val viewModelStoreDecorator = rememberViewModelStoreNavEntryDecorator<LibraryDestination>()
 
-    return remember(startTab, currentTab, messageReloadKey, saveableStateDecorator, viewModelStoreDecorator) {
+    val state = remember(startTab, selectedTab, uiState.simplified, messageReloadKey, saveableStateDecorator, viewModelStoreDecorator) {
         LibraryTabState(
             startTab = startTab,
-            currentTab = currentTab,
+            selectedTab = selectedTab,
+            simplified = uiState.simplified,
             messageReloadKey = messageReloadKey,
             entryDecorators = listOf(saveableStateDecorator, viewModelStoreDecorator),
         )
     }
+
+    // 表示は currentTab で即座に切り替え、通常復帰時にホームへ戻らないよう選択だけを構成確定後に保存する。
+    SideEffect {
+        if (selectedTab.value != state.currentTab) selectedTab.value = state.currentTab
+    }
+
+    return state
 }
 
 @Composable

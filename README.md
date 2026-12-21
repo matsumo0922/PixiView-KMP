@@ -55,6 +55,7 @@ There was only a web version of FANBOX, which was a bit inconvenient for viewing
 #### Ready!!
 
 - FANBOX
+  - Start in Search when no creators are followed or supported.
   - Display posts from followed creators in chronological order.
   - Display posts from supported creators in chronological order.
   - Display followed creators.

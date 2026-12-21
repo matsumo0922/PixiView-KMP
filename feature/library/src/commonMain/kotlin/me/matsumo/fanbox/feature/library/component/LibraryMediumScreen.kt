@@ -42,6 +42,7 @@ internal fun LibraryMediumScreen(
             LibraryDrawer(
                 state = drawerState,
                 setting = uiState.setting,
+                simplified = uiState.simplified,
                 currentDestination = tabState.currentTab,
                 onClickLibrary = tabState::select,
                 navigateTo = navigateTo,
@@ -49,7 +50,7 @@ internal fun LibraryMediumScreen(
         },
     ) {
         Row(Modifier.fillMaxSize()) {
-            if (!uiState.setting.isTestUser) {
+            if (!uiState.simplified) {
                 LibraryNavigationRail(
                     modifier = Modifier.fillMaxHeight(),
                     destinations = LibraryDestination.entries.toImmutableList(),

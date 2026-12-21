@@ -133,6 +133,9 @@ interface FanboxRepository {
     /** FANBOX の request と response を処理している guest の出所。 */
     val guestSource: StateFlow<GuestSource>
 
+    /** ログイン中の利用者のフォローと支援に基づくライブラリの表示判定。 */
+    val libraryAccount: LibraryAccount
+
     /**
      * クリエイターの userId ごとに、最後に分かったフォロー状態。
      *
@@ -402,6 +405,18 @@ class FanboxRepositoryImpl(
     override val logoutTrigger: Flow<Long> = _logoutTrigger.receiveAsFlow()
     override val sessionInvalidatedTrigger: Flow<Long> = _sessionInvalidatedTrigger.receiveAsFlow()
     override val guestSource: StateFlow<GuestSource> = guestEventReporter.source
+    override val libraryAccount = LibraryAccount(
+        scope = scope,
+        read = userDataStore::loadLibraryMode,
+        save = userDataStore::saveLibraryMode,
+        resolve = {
+            resolveLibraryMode(
+                following = { queryMembership { fanbox.getFollowingCreators(it) } },
+                supporting = { queryMembership { fanbox.getSupportedPlans(it) } },
+            )
+        },
+    )
+
     override val followStates: StateFlow<ImmutableMap<UserId, Boolean>> = _followStates.asStateFlow()
 
     override val bookmarkedPostsIds: SharedFlow<List<PostId>> = bookmarkDataStore.data
@@ -427,6 +442,18 @@ class FanboxRepositoryImpl(
                 .filter { it != fanboxState.value.channel }
                 .collect { replaceFanbox(it) }
         }
+    }
+
+    private suspend fun queryMembership(fetch: suspend ((FanboxListItemSchemaMismatch) -> Unit) -> List<*>): Membership {
+        var incomplete = false
+        val items = withSessionCheck {
+            fetch { mismatch ->
+                incomplete = true
+                recordSchemaMismatch(mismatch)
+            }
+        }
+
+        return membership(items.size, incomplete)
     }
 
     override suspend fun reloadGuest() = replaceFanbox(loadGuestChannel(userDataStore))
@@ -501,6 +528,8 @@ class FanboxRepositoryImpl(
      * 最後まで行う。
      */
     override suspend fun clearSession() = withContext(ioDispatcher + NonCancellable) {
+        libraryAccount.bind(null)
+
         runCatching {
             withContext(Dispatchers.Main) { WebViewCookieManager().removeAllCookies() }
         }.onFailure { failure ->
@@ -1055,7 +1084,7 @@ class FanboxRepositoryImpl(
         recordFollowState(creatorUserId, isFollowed)
 
         try {
-            withSessionCheck(request)
+            libraryAccount.changeFollow(isFollowed) { withSessionCheck(request) }
         } catch (exception: Throwable) {
             _followStates.update { states -> previous?.let { states + (creatorUserId to it) } ?: (states - creatorUserId) }
             throw exception

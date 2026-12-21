@@ -14,6 +14,7 @@ import me.matsumo.fanbox.core.model.Setting
 fun LibraryDrawer(
     state: DrawerState,
     setting: Setting?,
+    simplified: Boolean,
     currentDestination: LibraryDestination,
     onClickLibrary: (LibraryDestination) -> Unit,
     navigateTo: (Destination) -> Unit,
@@ -27,6 +28,7 @@ fun LibraryDrawer(
             modifier = modifier,
             state = state,
             setting = setting,
+            simplified = simplified,
             currentDestination = currentDestination,
             onClickLibrary = onClickLibrary,
             navigateTo = navigateTo,
@@ -38,6 +40,7 @@ fun LibraryDrawer(
 fun LibraryPermanentDrawer(
     state: DrawerState,
     setting: Setting?,
+    simplified: Boolean,
     currentDestination: LibraryDestination,
     onClickLibrary: (LibraryDestination) -> Unit,
     navigateTo: (Destination) -> Unit,
@@ -51,6 +54,7 @@ fun LibraryPermanentDrawer(
             modifier = modifier,
             state = state,
             setting = setting,
+            simplified = simplified,
             currentDestination = currentDestination,
             onClickLibrary = onClickLibrary,
             navigateTo = navigateTo,

@@ -53,3 +53,10 @@ enum class LibraryDestination(
         title = Res.string.library_navigation_message,
     ),
 }
+
+/** 簡易表示で非表示になるホームだけを発見に切り替える。 */
+internal fun LibraryDestination.visibleIn(simplified: Boolean): LibraryDestination = if (simplified && this == LibraryDestination.Home) {
+    LibraryDestination.Discovery
+} else {
+    this
+}

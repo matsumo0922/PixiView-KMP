@@ -33,6 +33,7 @@ class SettingDataStore(
     private val formatter: Json,
     private val ioDispatcher: CoroutineDispatcher,
 ) {
+    private val libraryPreference by lazy { preferenceHelper.create(PreferencesName.LIBRARY_MODE) }
     private val settingPreference = preferenceHelper.create(PreferencesName.APP_SETTINGS)
 
     /** 保存済みの [Setting] を、保存されるたびに流す。[setting] と違い、読み込み前の [Setting.default] を流さない。 */
@@ -357,6 +358,27 @@ class SettingDataStore(
 
         settingPreference.edit {
             it[booleanPreferencesKey(property.name)] = value
+        }
+    }
+
+    /** userId と簡易表示の確定値を一組で読み出す。片方でも欠けていれば保存値なしとする。 */
+    suspend fun loadLibraryMode(): Pair<Long, Boolean>? {
+        val preferences = libraryPreference.data.first()
+        val owner = preferences[longPreferencesKey("owner")] ?: return null
+        val mode = preferences[booleanPreferencesKey("simplified")] ?: return null
+
+        return owner to mode
+    }
+
+    /** userId と簡易表示の確定値を一組で保存する。片方でも null なら両方を削除する。 */
+    suspend fun saveLibraryMode(userId: Long?, simplified: Boolean?) {
+        libraryPreference.edit {
+            it.clear()
+
+            if (userId != null && simplified != null) {
+                it[longPreferencesKey("owner")] = userId
+                it[booleanPreferencesKey("simplified")] = simplified
+            }
         }
     }
 
