@@ -9,33 +9,41 @@ final class FullScreenAd: NSObject, FullScreenContentDelegate {
     private let ad: any FullScreenPresentingAd
     private let impression: () -> Void
     private let closed: () -> Void
+    private let failed: () -> Void
 
-    private init(ad: any FullScreenPresentingAd, impression: @escaping () -> Void, closed: @escaping () -> Void) {
+    private init(
+        ad: any FullScreenPresentingAd,
+        impression: @escaping () -> Void,
+        closed: @escaping () -> Void,
+        failed: @escaping () -> Void
+    ) {
         self.ad = ad
         self.impression = impression
         self.closed = closed
+        self.failed = failed
     }
 
     static func present(
         _ ad: any FullScreenPresentingAd,
         impression: @escaping () -> Void,
         closed: @escaping () -> Void,
+        failed: (() -> Void)? = nil,
         show: (UIViewController) throws -> Void
     ) {
         guard current == nil, AdConsent.shared.mayLoad,
               let controller = AdConsent.shared.presenter,
               controller.view.window?.isKeyWindow == true,
               controller.view.window?.rootViewController?.presentedViewController == nil else {
-            closed()
+            (failed ?? closed)()
             return
         }
-        let session = FullScreenAd(ad: ad, impression: impression, closed: closed)
+        let session = FullScreenAd(ad: ad, impression: impression, closed: closed, failed: failed ?? closed)
         current = session
         ad.fullScreenContentDelegate = session
         do {
             try show(controller)
         } catch {
-            session.finish()
+            session.finish(success: false)
         }
     }
 
@@ -50,23 +58,23 @@ final class FullScreenAd: NSObject, FullScreenContentDelegate {
 
     func ad(_ ad: any FullScreenPresentingAd, didFailToPresentFullScreenContentWithError error: Error) {
         print("Full screen ad presentation failed (code=\((error as NSError).code))")
-        finish()
+        finish(success: false)
     }
 
-    private func finish() {
+    private func finish(success: Bool = true) {
         guard Self.current === self else { return }
         Self.current = nil
         ad.fullScreenContentDelegate = nil
-        closed()
+        if success { closed() } else { failed() }
     }
 }
 
 @MainActor
-final class InterstitialPresenter: @preconcurrency UiInterstitialBridge {
-    private var ad: InterstitialAd?
+private final class AdInventory<Ad> {
+    private var ad: Ad?
     private var task: Task<Void, Never>?
 
-    func load(adUnitId: String, loaded: @escaping () -> Void, failed: @escaping () -> Void) {
+    func load(loaded: @escaping () -> Void, failed: @escaping () -> Void, fetch: @escaping @MainActor () async throws -> Ad) {
         discard()
         guard AdConsent.shared.mayLoad else {
             failed()
@@ -74,7 +82,7 @@ final class InterstitialPresenter: @preconcurrency UiInterstitialBridge {
         }
         task = Task {
             do {
-                let result = try await InterstitialAd.load(with: adUnitId, request: Request())
+                let result = try await fetch()
                 guard !Task.isCancelled else { return }
                 guard AdConsent.shared.mayLoad else {
                     failed()
@@ -90,16 +98,9 @@ final class InterstitialPresenter: @preconcurrency UiInterstitialBridge {
         }
     }
 
-    func present(impression: @escaping () -> Void, closed: @escaping () -> Void) {
-        guard let ad else {
-            closed()
-            return
-        }
-        self.ad = nil
-        FullScreenAd.present(ad, impression: impression, closed: closed) { controller in
-            try ad.canPresent(from: controller)
-            ad.present(from: controller)
-        }
+    func take() -> Ad? {
+        defer { ad = nil }
+        return ad
     }
 
     func discard() {
@@ -107,4 +108,57 @@ final class InterstitialPresenter: @preconcurrency UiInterstitialBridge {
         task = nil
         ad = nil
     }
+}
+
+@MainActor
+final class InterstitialPresenter: @preconcurrency UiInterstitialBridge {
+    private let inventory = AdInventory<InterstitialAd>()
+
+    func load(adUnitId: String, loaded: @escaping () -> Void, failed: @escaping () -> Void) {
+        inventory.load(loaded: loaded, failed: failed) {
+            try await InterstitialAd.load(with: adUnitId, request: Request())
+        }
+    }
+
+    func present(impression: @escaping () -> Void, closed: @escaping () -> Void) {
+        guard let ad = inventory.take() else {
+            closed()
+            return
+        }
+        FullScreenAd.present(ad, impression: impression, closed: closed) { controller in
+            try ad.canPresent(from: controller)
+            ad.present(from: controller)
+        }
+    }
+
+    func discard() { inventory.discard() }
+}
+
+@MainActor
+final class RewardPresenter: @preconcurrency UiRewardAdBridge {
+    private let inventory = AdInventory<RewardedAd>()
+
+    func load(unitId: String, loaded: @escaping () -> Void, failed: @escaping () -> Void) {
+        inventory.load(loaded: loaded, failed: failed) {
+            try await RewardedAd.load(with: unitId, request: Request())
+        }
+    }
+
+    func present(
+        host: any UiRewardHost,
+        earned: @escaping () -> Void,
+        dismissed: @escaping () -> Void,
+        failed: @escaping () -> Void
+    ) {
+        guard let ad = inventory.take() else {
+            failed()
+            return
+        }
+        FullScreenAd.present(ad, impression: {}, closed: dismissed, failed: failed) { controller in
+            try ad.canPresent(from: controller)
+            ad.present(from: controller, userDidEarnRewardHandler: earned)
+        }
+    }
+
+    func discard() { inventory.discard() }
 }
