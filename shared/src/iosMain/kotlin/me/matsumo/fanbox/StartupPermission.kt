@@ -43,15 +43,16 @@ internal fun RequestIosNotificationPermission() {
     )
     val flags: FlagRepository = koinInject()
     val unlocked by iosAppUnlocked.collectAsState()
+    val canPrompt = unlocked && adPromptComplete.value
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(Unit) { NotificationRuntime.login() }
 
-    LaunchedEffect(unlocked, permission.isResolved) {
-        if (unlocked && permission.isResolved) StartupPrompt.select(permission, flags)
+    LaunchedEffect(canPrompt, permission.isResolved) {
+        if (canPrompt && permission.isResolved) StartupPrompt.select(permission, flags)
     }
 
-    if (unlocked && StartupPrompt.visible) {
+    if (canPrompt && StartupPrompt.visible) {
         RequestPermissionDialog(
             title = Res.string.notification_permission_request_title,
             message = Res.string.ios_notification_explanation,

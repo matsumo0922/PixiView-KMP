@@ -424,4 +424,5 @@
     <string name="setting_directory_choose_failed">無法更改儲存位置。</string>
     <string name="download_interrupted">下載已中斷。</string>
     <string name="download_partial">下載已中斷。部分內容可能已儲存。請檢查儲存位置後再重新下載。</string>
+    <string name="ad_privacy_options">廣告私隱設定</string>
 </resources>

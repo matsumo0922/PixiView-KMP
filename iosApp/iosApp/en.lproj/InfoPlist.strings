@@ -1,3 +1,5 @@
 NSFaceIDUsageDescription = "Required to unlock the app";
 NSPhotoLibraryAddUsageDescription = "Required to save and load illustrations";
 NSPhotoLibraryUsageDescription = "Required to save and load illustrations";
+
+NSUserTrackingUsageDescription = "Your activity across apps and websites is used to personalize ads and measure their effectiveness.";

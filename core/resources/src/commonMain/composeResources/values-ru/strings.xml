@@ -451,4 +451,5 @@
     <string name="setting_directory_choose_failed">Не удалось изменить папку.</string>
     <string name="download_interrupted">Загрузка прервана.</string>
     <string name="download_partial">Загрузка прервана. Некоторые файлы могут быть сохранены. Проверьте папку перед повторной загрузкой.</string>
+    <string name="ad_privacy_options">Конфиденциальность рекламы</string>
 </resources>

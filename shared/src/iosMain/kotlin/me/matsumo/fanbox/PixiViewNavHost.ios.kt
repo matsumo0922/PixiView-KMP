@@ -58,6 +58,7 @@ actual fun HandleDeepLink(
     onDeepLink: (Destination) -> Unit,
     onOpenLibraryMessage: () -> Unit,
 ) {
+    ObserveIosAdConsent()
     RequestIosNotificationPermission()
 
     val navigate by rememberUpdatedState(onDeepLink)

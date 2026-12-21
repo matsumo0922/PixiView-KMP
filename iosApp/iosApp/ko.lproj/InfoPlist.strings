@@ -1,0 +1,5 @@
+NSFaceIDUsageDescription = "앱 잠금을 해제하려면 Face ID가 필요합니다.";
+NSPhotoLibraryAddUsageDescription = "그림을 저장하고 불러오는 데 필요합니다.";
+NSPhotoLibraryUsageDescription = "그림을 저장하고 불러오는 데 필요합니다.";
+
+NSUserTrackingUsageDescription = "광고 맞춤설정과 효과 측정을 위해 다른 앱과 웹사이트에서의 활동을 사용합니다.";

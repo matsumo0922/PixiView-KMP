@@ -1,3 +1,5 @@
 NSFaceIDUsageDescription = "アプリのロックを解錠するために必要です";
 NSPhotoLibraryAddUsageDescription = "イラストを保存したり読み込むために必要です";
 NSPhotoLibraryUsageDescription = "イラストを保存したり読み込むために必要です";
+
+NSUserTrackingUsageDescription = "広告の内容を最適化し、効果を測定するために、他のアプリや Web サイトでのアクティビティを使用します。";

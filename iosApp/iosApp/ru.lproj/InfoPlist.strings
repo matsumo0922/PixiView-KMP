@@ -1,0 +1,5 @@
+NSFaceIDUsageDescription = "Face ID нужен для разблокировки приложения.";
+NSPhotoLibraryAddUsageDescription = "Доступ нужен для сохранения и загрузки иллюстраций.";
+NSPhotoLibraryUsageDescription = "Доступ нужен для сохранения и загрузки иллюстраций.";
+
+NSUserTrackingUsageDescription = "Данные о ваших действиях в других приложениях и на сайтах используются для персонализации рекламы и оценки её эффективности.";

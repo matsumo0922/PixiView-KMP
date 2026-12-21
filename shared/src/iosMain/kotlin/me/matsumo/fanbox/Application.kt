@@ -10,13 +10,35 @@ import androidx.compose.ui.window.ComposeUIViewController
 import io.github.aakira.napier.Napier
 import kotlinx.collections.immutable.toImmutableMap
 import me.matsumo.fanbox.core.ui.ads.LocalBannerFactory
+import me.matsumo.fanbox.core.ui.ads.LocalPrivacyOptions
 import org.koin.compose.KoinContext
 import platform.UIKit.UIViewController
 
 private val adsReady = mutableStateOf(false)
 
-fun markAdsReady() {
-    adsReady.value = true
+internal val adPromptComplete = mutableStateOf(false)
+private val privacyOptions = mutableStateOf<(() -> Unit)?>(null)
+internal var adConsent: AdConsentBridge? = null
+    private set
+
+/** 表示中の画面で広告の同意と再設定を扱う。 */
+interface AdConsentBridge {
+    fun update(unlocked: Boolean, privileged: Boolean)
+    fun privacyOptions()
+}
+
+fun registerAdConsent(bridge: AdConsentBridge) {
+    adConsent = bridge
+}
+
+fun updateAdPermission(
+    ready: Boolean,
+    promptComplete: Boolean,
+    optionsRequired: Boolean,
+) {
+    adsReady.value = ready
+    adPromptComplete.value = promptComplete
+    privacyOptions.value = if (optionsRequired) adConsent?.let { it::privacyOptions } else null
 }
 
 @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
@@ -32,7 +54,10 @@ fun MainViewController(
     KoinContext {
         Napier.d { "MainViewController: ${iosUis.size}" }
 
-        CompositionLocalProvider(LocalBannerFactory provides createBanner) {
+        CompositionLocalProvider(
+            LocalBannerFactory provides createBanner,
+            LocalPrivacyOptions provides privacyOptions.value,
+        ) {
             PixiViewApp(
                 modifier = Modifier.fillMaxSize(),
                 windowSize = calculateWindowSizeClass().widthSizeClass,

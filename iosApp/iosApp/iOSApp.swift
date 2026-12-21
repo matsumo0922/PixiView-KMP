@@ -2,7 +2,6 @@ import UIKit
 import SwiftUI
 import UserNotifications
 import shared
-import GoogleMobileAds
 import FirebaseCore
 
 @main
@@ -63,15 +62,9 @@ class PixiViewDelegate: NSObject, UIApplicationDelegate, ObservableObject {
 
 class PixiViewSceneDelegate: NSObject, UIWindowSceneDelegate, ObservableObject {
     
-    private static var startedAds = false
-
     func sceneDidBecomeActive(_ scene: UIScene) {
         NewContentScheduler.shared.activated()
-        guard !Self.startedAds else { return }
-        Self.startedAds = true
-        MobileAds.shared.start { _ in
-            DispatchQueue.main.async { ApplicationKt.markAdsReady() }
-        }
+        AdConsent.shared.proceed()
     }
 
     var scene: UIWindowScene?

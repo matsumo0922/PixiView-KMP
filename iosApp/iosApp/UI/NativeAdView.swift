@@ -46,7 +46,7 @@ class AdSlotController: UIViewController {
     func load(_ request: Request) {}
 
     @objc private func refresh() {
-        guard visible, !requested, view.bounds.width > 0,
+        guard AdConsent.shared.mayLoad, visible, !requested, view.bounds.width > 0,
               let scene = view.window?.windowScene, scene.activationState == .foregroundActive else { return }
         requested = true
         let request = Request()
