@@ -100,7 +100,7 @@ final class AdConsent: @preconcurrency AdConsentBridge {
     }
 
     var presenter: UIViewController? {
-        guard let controller, let scene = controller.viewIfLoaded?.window?.windowScene,
+        guard unlocked, let controller, let scene = controller.viewIfLoaded?.window?.windowScene,
               scene.activationState == .foregroundActive, controller.presentedViewController == nil,
               !controller.isBeingDismissed, controller.transitionCoordinator == nil else { return nil }
         return controller

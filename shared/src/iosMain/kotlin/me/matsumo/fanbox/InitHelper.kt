@@ -16,6 +16,8 @@ import me.matsumo.fanbox.core.logs.logger.AnalyticsReporter
 import me.matsumo.fanbox.core.logs.logger.registerAnalyticsReporter
 import me.matsumo.fanbox.core.repository.ContinuedDownload
 import me.matsumo.fanbox.core.repository.registerContinuedDownload
+import me.matsumo.fanbox.core.ui.ads.InterstitialBridge
+import me.matsumo.fanbox.core.ui.ads.registerInterstitialBridge
 import me.matsumo.fanbox.di.applyModules
 import me.matsumo.fanbox.feature.service.di.newContentCheckModule
 import okio.Path.Companion.toPath
@@ -36,6 +38,10 @@ fun initAnalyticsReporter(reporter: AnalyticsReporter) {
 
 fun initContinuedDownload(bridge: ContinuedDownload) {
     registerContinuedDownload(bridge)
+}
+
+fun initInterstitial(bridge: InterstitialBridge) {
+    registerInterstitialBridge(bridge)
 }
 
 fun initKoin() {

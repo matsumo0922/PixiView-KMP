@@ -52,6 +52,7 @@ class PixiViewDelegate: NSObject, UIApplicationDelegate, ObservableObject {
             InitHelperKt.doInitContinuedDownload(bridge: DownloadScheduler())
         }
 
+        InitHelperKt.doInitInterstitial(bridge: InterstitialPresenter())
         InitHelperKt.doInitKoin()
         UNUserNotificationCenter.current().delegate = NotificationDelegate.shared
         NewContentScheduler.shared.register()

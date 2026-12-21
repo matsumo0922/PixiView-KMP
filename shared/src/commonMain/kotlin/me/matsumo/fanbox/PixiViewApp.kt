@@ -212,9 +212,6 @@ fun PixiViewApp(
 private fun Setting.shouldLoadInterstitialAd(): Boolean = !hasPrivilege && shouldShowInterstitialAd
 
 private suspend fun handlePostDetailClosedForInterstitialAd(viewModel: PixiViewViewModel, interstitialAdState: InterstitialAdState) {
-    // iOS はインタースティシャル広告が未実装のため、表示を試みず、計測もしない
-    if (currentPlatform != Platform.Android) return
-
     // 表示後の再ロードは InterstitialAdState が広告を閉じたときに行う
     viewModel.onPostDetailClosedForInterstitialAd(interstitialAdState::show)
 }
