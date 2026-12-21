@@ -27,6 +27,7 @@ import me.matsumo.fanbox.core.logs.logger.send
 import me.matsumo.fanbox.core.model.Destination
 import me.matsumo.fanbox.core.ui.animation.NavigateAnimation
 import me.matsumo.fanbox.feature.library.component.LibraryDestination
+import me.matsumo.fanbox.feature.library.component.visibleIn
 import me.matsumo.fanbox.feature.library.discovery.LibraryDiscoveryRoute
 import me.matsumo.fanbox.feature.library.home.LibraryHomeScreen
 import me.matsumo.fanbox.feature.library.message.LibraryMessageRoute
@@ -77,13 +78,19 @@ internal class LibraryTabState(
 }
 
 /**
- * [startTab] から始まる [LibraryTabState] を作る。
+ * 起動中の戻り先を基点として [LibraryTabState] を作る。
  *
  * 画面サイズに応じてレイアウトを切り替えてもタブの状態を失わないよう、レイアウトの分岐より上で呼ぶ。
  */
 @Composable
-internal fun rememberLibraryTabState(startTab: LibraryDestination): LibraryTabState {
-    val currentTab = rememberSaveable(startTab) { mutableStateOf(startTab) }
+internal fun rememberLibraryTabState(uiState: LibraryUiState): LibraryTabState {
+    val startTab = if (uiState.discoveryRoot) LibraryDestination.Discovery else LibraryDestination.Home
+    val currentTab = rememberSaveable { mutableStateOf(startTab) }
+
+    val visible = currentTab.value.visibleIn(uiState.simplified)
+
+    if (visible != currentTab.value) currentTab.value = visible
+
     val messageReloadKey = rememberSaveable { mutableIntStateOf(0) }
     val saveableStateDecorator = rememberSaveableStateHolderNavEntryDecorator<LibraryDestination>()
     val viewModelStoreDecorator = rememberViewModelStoreNavEntryDecorator<LibraryDestination>()

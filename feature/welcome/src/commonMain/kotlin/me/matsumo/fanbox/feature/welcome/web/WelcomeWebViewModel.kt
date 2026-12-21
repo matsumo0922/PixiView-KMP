@@ -129,6 +129,7 @@ class WelcomeWebViewModel(private val fanboxRepository: FanboxRepository, privat
 
     fun debugLogin() {
         viewModelScope.launch {
+            fanboxRepository.libraryAccount.bind(null)
             settingRepository.setTestUser(true)
             settingRepository.setFollowTabDefaultHome(true)
         }

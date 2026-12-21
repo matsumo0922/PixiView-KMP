@@ -35,6 +35,7 @@ internal fun LibraryExpandedScreen(
             LibraryPermanentDrawer(
                 state = drawerState,
                 setting = uiState.setting,
+                simplified = uiState.simplified,
                 currentDestination = tabState.currentTab,
                 onClickLibrary = tabState::select,
                 navigateTo = navigateTo,

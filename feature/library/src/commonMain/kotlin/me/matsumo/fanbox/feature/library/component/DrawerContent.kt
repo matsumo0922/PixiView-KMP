@@ -83,6 +83,7 @@ import org.jetbrains.compose.resources.stringResource
 fun DrawerContent(
     state: DrawerState?,
     setting: Setting?,
+    simplified: Boolean,
     currentDestination: LibraryDestination,
     onClickLibrary: (LibraryDestination) -> Unit,
     navigateTo: (Destination) -> Unit,
@@ -101,7 +102,7 @@ fun DrawerContent(
                 .statusBarsPadding(),
         )
 
-        if (setting?.isTestUser == false) {
+        if (!simplified) {
             NavigationDrawerItem(
                 modifier = Modifier.padding(top = 8.dp),
                 state = state,
@@ -157,7 +158,7 @@ fun DrawerContent(
             onClick = { navigateTo(Destination.BookmarkedPosts) },
         )
 
-        if (setting?.isTestUser == false) {
+        if (!simplified) {
             NavigationDrawerItem(
                 state = state,
                 label = stringResource(Res.string.library_navigation_following),
@@ -166,7 +167,7 @@ fun DrawerContent(
             )
         }
 
-        if (setting?.isTestUser == false) {
+        if (!simplified) {
             NavigationDrawerItem(
                 state = state,
                 label = stringResource(Res.string.library_navigation_supporting),

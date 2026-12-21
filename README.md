@@ -55,6 +55,7 @@ There was only a web version of FANBOX, which was a bit inconvenient for viewing
 #### Ready!!
 
 - FANBOX
+  - Accounts with no followed creators or supported plans start in Search. Follow a creator to restore the navigation bar without leaving Search. Notifications, messages, bookmarks and payment history remain available in the drawer.
   - Display posts from followed creators in chronological order.
   - Display posts from supported creators in chronological order.
   - Display followed creators.

@@ -42,6 +42,7 @@ internal fun LibraryCompactScreen(
             LibraryDrawer(
                 state = drawerState,
                 setting = uiState.setting,
+                simplified = uiState.simplified,
                 currentDestination = tabState.currentTab,
                 onClickLibrary = tabState::select,
                 navigateTo = navigateTo,
@@ -73,7 +74,7 @@ internal fun LibraryCompactScreen(
                 }
             }
 
-            if (!uiState.setting.isTestUser) {
+            if (!uiState.simplified) {
                 LibraryBottomBar(
                     modifier = Modifier.fillMaxWidth(),
                     destinations = LibraryDestination.entries.toImmutableList(),
