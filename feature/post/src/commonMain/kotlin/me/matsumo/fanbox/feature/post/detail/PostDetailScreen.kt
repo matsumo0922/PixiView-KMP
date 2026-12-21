@@ -32,10 +32,12 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -50,6 +52,8 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.paging.LoadState
+import app.cash.paging.compose.LazyPagingItems
 import app.cash.paging.compose.collectAsLazyPagingItems
 import coil3.compose.LocalPlatformContext
 import coil3.compose.SubcomposeAsyncImage
@@ -70,7 +74,6 @@ import me.matsumo.fanbox.core.logs.category.PostsLog
 import me.matsumo.fanbox.core.logs.logger.send
 import me.matsumo.fanbox.core.model.BillingReferrer
 import me.matsumo.fanbox.core.model.Destination
-import me.matsumo.fanbox.core.model.ScreenState
 import me.matsumo.fanbox.core.model.Setting
 import me.matsumo.fanbox.core.model.SimpleAlertContents
 import me.matsumo.fanbox.core.model.TranslationState
@@ -88,12 +91,10 @@ import me.matsumo.fanbox.core.model.fanbox.PostDetail.Body.Article.Block
 import me.matsumo.fanbox.core.model.fanbox.PostId
 import me.matsumo.fanbox.core.model.fanbox.UserId
 import me.matsumo.fanbox.core.resources.Res
-import me.matsumo.fanbox.core.resources.error_network
 import me.matsumo.fanbox.core.resources.queue_added
 import me.matsumo.fanbox.core.resources.queue_added_action
 import me.matsumo.fanbox.core.resources.reveal_post_detail_translate
 import me.matsumo.fanbox.core.ui.AsyncLoadContents
-import me.matsumo.fanbox.core.ui.LazyPagingItemsLoadContents
 import me.matsumo.fanbox.core.ui.ads.BannerAdView
 import me.matsumo.fanbox.core.ui.ads.NativeAdView
 import me.matsumo.fanbox.core.ui.appName
@@ -102,13 +103,12 @@ import me.matsumo.fanbox.core.ui.extensition.NavigatorExtension
 import me.matsumo.fanbox.core.ui.extensition.OverlayText
 import me.matsumo.fanbox.core.ui.extensition.ToastExtension
 import me.matsumo.fanbox.core.ui.extensition.fanboxHeader
-import me.matsumo.fanbox.core.ui.extensition.isNullOrEmpty
 import me.matsumo.fanbox.core.ui.extensition.marquee
 import me.matsumo.fanbox.core.ui.extensition.padding
 import me.matsumo.fanbox.core.ui.extensition.revealByStep
 import me.matsumo.fanbox.core.ui.theme.bold
 import me.matsumo.fanbox.core.ui.theme.center
-import me.matsumo.fanbox.core.ui.view.ErrorView
+import me.matsumo.fanbox.core.ui.view.LoadingView
 import me.matsumo.fanbox.feature.post.detail.items.PostDetailBottomBar
 import me.matsumo.fanbox.feature.post.detail.items.PostDetailCommentLikeButton
 import me.matsumo.fanbox.feature.post.detail.items.PostDetailCreatorSection
@@ -146,7 +146,7 @@ internal fun PostDetailRoute(
 ) {
     val postId = destination.postId
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val paging = uiState.paging?.collectAsLazyPagingItems()
+    val paging = uiState.paging.collectAsLazyPagingItems()
 
     val postDetailMap = remember { mutableStateMapOf<PostId, PostDetail>() }
     var currentPostId by remember { mutableStateOf(postId) }
@@ -195,70 +195,86 @@ internal fun PostDetailRoute(
             },
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
         ) { padding ->
-            if (paging != null && !paging.isNullOrEmpty()) {
-                LazyPagingItemsLoadContents(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(padding),
-                    lazyPagingItems = paging,
-                    isSwipeEnabled = false,
+            PostDetailPager(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding),
+                paging = paging,
+                postId = postId,
+                userScrollEnabled = uiState.setting.isUseInfinityPostDetail,
+                onPageChange = { currentPostId = it },
+            ) { id, page ->
+                val handler = navigatorExtension.postUriHandler ?: LocalUriHandler.current
+
+                CompositionLocalProvider(
+                    LocalUriHandler provides handler,
+                    LocalGifPage provides page,
                 ) {
-                    val initIndex = remember { paging.itemSnapshotList.indexOfFirst { it == postId } }
-                    val pagerState = rememberPagerState(initialPage = initIndex) { paging.itemCount }
-
-                    LaunchedEffect(pagerState) {
-                        snapshotFlow { pagerState.currentPage }.collect { index ->
-                            paging[index]?.let { currentPostId = it }
-                        }
-                    }
-
-                    HorizontalPager(
+                    PostDetailView(
                         modifier = Modifier.fillMaxSize(),
-                        state = pagerState,
-                        // fankt 0.1.0 で uniqueValue が削除された。ID だけでは同じ投稿が二度現れた
-                        // ときに Key was already used になるため index を併用する。index はページャ
-                        // の位置そのものなので、ID が未取得のページも一意になる。
-                        key = { index -> "${paging[index]?.value.orEmpty()}-$index" },
-                        userScrollEnabled = uiState.setting.isUseInfinityPostDetail,
-                    ) { index ->
-                        paging[index]?.let { id ->
-                            val handler = navigatorExtension.postUriHandler ?: LocalUriHandler.current
-
-                            val page = GifPage(
-                                isSettledPage = pagerState.settledPage == index,
-                                isScrolling = pagerState.isScrollInProgress,
-                            )
-
-                            CompositionLocalProvider(
-                                LocalUriHandler provides handler,
-                                LocalGifPage provides page,
-                            ) {
-                                PostDetailView(
-                                    modifier = Modifier.fillMaxSize(),
-                                    navigatorExtension = navigatorExtension,
-                                    postId = id,
-                                    shouldShowReveal = uiState.shouldShowReveal,
-                                    revealState = revealState,
-                                    snackbarHostState = snackbarHostState,
-                                    navigateTo = navigateTo,
-                                    navigateToCommentDeleteDialog = navigateToCommentDeleteDialog,
-                                    onPostDetailFetch = { postDetailMap[id] = it },
-                                    onRevealComplete = viewModel::finishReveal,
-                                    terminate = terminate,
-                                )
-                            }
-                        }
-                    }
+                        navigatorExtension = navigatorExtension,
+                        postId = id,
+                        shouldShowReveal = uiState.shouldShowReveal,
+                        revealState = revealState,
+                        snackbarHostState = snackbarHostState,
+                        navigateTo = navigateTo,
+                        navigateToCommentDeleteDialog = navigateToCommentDeleteDialog,
+                        onPostDetailFetch = { postDetailMap[id] = it },
+                        onRevealComplete = viewModel::finishReveal,
+                        terminate = terminate,
+                    )
                 }
-            } else {
-                ErrorView(
-                    modifier = Modifier
-                        .padding(padding)
-                        .fillMaxSize(),
-                    errorState = ScreenState.Error(Res.string.error_network),
-                    retryAction = terminate,
-                    terminate = terminate,
+            }
+        }
+    }
+}
+
+@Composable
+private fun PostDetailPager(
+    paging: LazyPagingItems<PostId>,
+    postId: PostId,
+    userScrollEnabled: Boolean,
+    onPageChange: (PostId) -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable (PostId, GifPage) -> Unit,
+) {
+    val currentOnPageChange by rememberUpdatedState(onPageChange)
+    val snapshot = paging.itemSnapshotList
+
+    if (snapshot.isEmpty() && paging.loadState.refresh is LoadState.Loading) {
+        LoadingView(modifier)
+    } else {
+        val pages = remember(snapshot, postId) { PostDetailPages(snapshot, postId) }
+        // 単独表示と一覧表示が切り替わるときは、前の表示位置を新しい一覧に適用しない。
+        val pagerState = key(pages.isStandalone) {
+            rememberPagerState(
+                initialPage = pages.initialPage,
+            ) { pages.items.size }
+        }
+
+        LaunchedEffect(pagerState, pages) {
+            snapshotFlow { pages.items.getOrNull(pagerState.currentPage) }.collect { id ->
+                if (id != null) currentOnPageChange(id)
+            }
+        }
+
+        HorizontalPager(
+            modifier = modifier,
+            state = pagerState,
+            // 同じ投稿が複数回現れるため、未取得のページも含めて位置で区別する。
+            key = { index -> "${pages.items.getOrNull(index)?.value.orEmpty()}-$index" },
+            userScrollEnabled = userScrollEnabled,
+        ) { index ->
+            // Paging に表示位置を伝えて追加取得を促す。単独表示では別の一覧にアクセスしない。
+            if (!pages.isStandalone && index in 0 until paging.itemCount) paging[index]
+
+            pages.items.getOrNull(index)?.let { id ->
+                val page = GifPage(
+                    isSettledPage = pagerState.settledPage == index,
+                    isScrolling = pagerState.isScrollInProgress,
                 )
+
+                content(id, page)
             }
         }
     }

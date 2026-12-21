@@ -41,10 +41,10 @@ internal fun PostSearchRoute(
     viewModel: PostSearchViewModel = koinViewModel(),
     navigatorExtension: NavigatorExtension = koinInject(),
 ) {
-    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val uiState = viewModel.uiState.collectAsStateWithLifecycle().value
     val followStates by viewModel.followStates.collectAsStateWithLifecycle()
     val creatorPaging = uiState.creatorPaging.collectAsLazyPagingItems()
-    val tagPaging = uiState.tagPaging.collectAsLazyPagingItems()
+    val tagPaging = uiState.tagPaging.paging.collectAsLazyPagingItems()
 
     SideEffect(true) {
         if (query.isNotBlank() && uiState.query.isBlank()) {
@@ -63,7 +63,7 @@ internal fun PostSearchRoute(
         followStates = followStates,
         tagPaging = tagPaging,
         onTerminate = terminate,
-        onClickPost = { navigateTo(Destination.PostDetail(it, Destination.PostDetail.PagingType.Search)) },
+        onClickPost = { navigateTo(uiState.tagPaging.detail(it)) },
         onClickPostLike = viewModel::postLike,
         onClickPostBookmark = viewModel::postBookmark,
         onClickCreatorPosts = { navigateTo(Destination.CreatorTop(it, true)) },

@@ -5,8 +5,6 @@ import androidx.compose.runtime.Stable
 import androidx.compose.ui.text.intl.Locale
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.paging.PagingData
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -14,6 +12,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import me.matsumo.fanbox.core.common.util.suspendRunCatching
 import me.matsumo.fanbox.core.model.Destination
+import me.matsumo.fanbox.core.model.Destination.PostDetail.PagingType
 import me.matsumo.fanbox.core.model.Flag
 import me.matsumo.fanbox.core.model.RewardUsage
 import me.matsumo.fanbox.core.model.ScreenState
@@ -34,6 +33,7 @@ import me.matsumo.fanbox.core.repository.SettingRepository
 import me.matsumo.fanbox.core.repository.TranslationRepository
 import me.matsumo.fanbox.core.resources.Res
 import me.matsumo.fanbox.core.resources.error_network
+import me.matsumo.fanbox.core.ui.navigation.PostList
 import org.jetbrains.compose.resources.getString
 
 class CreatorTopViewModel(
@@ -46,7 +46,7 @@ class CreatorTopViewModel(
 ) : ViewModel() {
 
     private val creatorId = destination.creatorId
-    private var postsPagingCache: Flow<PagingData<Post>>? = null
+    private var postsPagingCache: PostList? = null
 
     private val _screenState = MutableStateFlow<ScreenState<CreatorTopUiState>>(ScreenState.Loading)
     val screenState = _screenState.asStateFlow()
@@ -92,7 +92,11 @@ class CreatorTopViewModel(
                     creatorDetail = fanboxRepository.getCreatorDetail(creatorId),
                     creatorPlans = fanboxRepository.getCreatorPlans(creatorId),
                     creatorTags = fanboxRepository.getCreatorTags(creatorId),
-                    creatorPostsPaging = postsPagingCache ?: fanboxRepository.getCreatorPostsPager(creatorId, loadSize).also {
+                    creatorPostsPaging = postsPagingCache ?: PostList.create(
+                        owner = this@CreatorTopViewModel,
+                        type = PagingType.Creator,
+                        source = fanboxRepository.getCreatorPostsPager(creatorId, loadSize),
+                    ).also {
                         postsPagingCache = it
                     },
                 )
@@ -226,7 +230,7 @@ data class CreatorTopUiState(
     val creatorDetail: CreatorDetail,
     val creatorPlans: List<CreatorPlan>,
     val creatorTags: List<Tag>,
-    val creatorPostsPaging: Flow<PagingData<Post>>,
+    val creatorPostsPaging: PostList,
     val isBlocked: Boolean,
     val rewardAvailability: CreatorTopRewardAvailability,
     val shouldShowReveal: Boolean,
