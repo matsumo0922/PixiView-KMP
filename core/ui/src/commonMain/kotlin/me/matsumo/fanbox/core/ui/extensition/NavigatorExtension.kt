@@ -25,6 +25,6 @@ internal fun openUrlLog(
     isSuccess: Boolean,
 ): NavigationLog.OpenUrl = NavigationLog.openUrl(
     url = url.substringBefore('?').substringBefore('#'),
-    referer = referrer,
+    referrer = referrer,
     isSuccess = isSuccess,
 )

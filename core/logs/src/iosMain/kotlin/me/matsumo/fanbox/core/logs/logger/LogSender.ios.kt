@@ -7,6 +7,7 @@ import kotlin.concurrent.Volatile
 
 /** Swift 側の Firebase Analytics に変換済みのイベントを渡す。 */
 interface AnalyticsReporter {
+    fun configure(userId: String, properties: Map<String, String>)
     fun logEvent(name: String, parameters: Map<String, Any>)
 }
 
@@ -21,6 +22,11 @@ fun registerAnalyticsReporter(reporter: AnalyticsReporter?) {
 /** iOS の Crashlytics に設定を登録し、Analytics にイベントを送信する。 */
 class LogSenderImpl : LogSender {
     override fun init(setting: Setting) {
+        analyticsReporter?.configure(
+            userId = setting.pixiViewId,
+            properties = setting.analyticsUserProperties().mapValues { it.value.toString() },
+        )
+
         for ((name, value) in setting.crashReportKeys()) {
             setCrashReportKey(
                 key = name,
@@ -31,7 +37,7 @@ class LogSenderImpl : LogSender {
 
     override fun sendLog(log: JsonObject) {
         val reporter = analyticsReporter ?: return
-        val event = log.toAnalyticsEvent()
+        val event = log.prepareAnalyticsEvent()
 
         reporter.logEvent(event.name, event.parameters)
     }

@@ -91,7 +91,7 @@ internal class CheckFixture :
         return setting
     }
 
-    override fun configure(setting: Setting) = event("configure")
+    override suspend fun configure(setting: Setting) = event("configure")
 
     override suspend fun hasSession(): Boolean {
         event("session")

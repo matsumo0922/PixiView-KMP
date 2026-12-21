@@ -81,7 +81,7 @@ internal fun BillingRetentionRoute(
         onManageSubscriptionClick = {
             val subscriptionManagementUrl = currentPlatform.subscriptionManagementUrl()
 
-            BillingLog.retentionPromptManageClicked(currentPlatform.name).send()
+            BillingLog.retentionPromptManageClicked().send()
             terminate()
             navigatorExtension.navigateToWebPage(
                 url = subscriptionManagementUrl,

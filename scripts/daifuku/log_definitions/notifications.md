@@ -28,13 +28,13 @@
 ## permission_prompt_shown
 通知の権限の案内を表示したときのログ。ダイアログは表示するたびに、通知タブの案内は通知タブを開くたびに 1 回送る。通知タブの案内は、画面の回転などで Activity が作り直されたときにも送り直す
 
-- referrer: !string 16
+- referrer: !string 100
   - 案内の種類（dialog、notify_tab）
 
 ## permission_result
 通知の権限の案内から、許可を求めた結果が分かったときのログ。Android 13 以上は権限のダイアログの結果、端末の設定画面を開いたときは画面に戻った時点の状態を送る
 
-- referrer: !string 16
+- referrer: !string 100
   - 案内の種類（dialog、notify_tab）
 - is_success: !boolean
   - 通知が許可されたか

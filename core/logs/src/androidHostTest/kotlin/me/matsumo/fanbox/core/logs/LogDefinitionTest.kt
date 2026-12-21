@@ -1,66 +1,113 @@
 package me.matsumo.fanbox.core.logs
 
+import me.matsumo.fanbox.core.logs.logger.analyticsUserProperties
+import me.matsumo.fanbox.core.model.Setting
 import org.junit.Test
 import java.io.File
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/**
- * ログ定義（`scripts/daifuku/log_definitions`）から作られる、Firebase Analytics のイベント名とパラメータ数を検証するテスト。
- *
- * Firebase Analytics に送る名前は「カテゴリ_イベント名」で、40 文字を超える名前のイベントは送信の時点で破棄される。
- * カテゴリはログ定義のファイル名、イベント名は `## ` で始まる見出しから作られる。
- */
+/** 文書の語彙と送信するユーザー属性、生成元のイベント定義を照合する。 */
 class LogDefinitionTest {
-
-    // テストはモジュールのディレクトリ（core/logs）で実行されるため、リポジトリの根から辿る。
-    private val definitionDirectory = File("../../scripts/daifuku/log_definitions")
-
-    private val definitions = definitionDirectory
-        .listFiles { file -> file.extension == "md" }
-        .orEmpty()
+    private val vocabulary = File("../../docs/analytics/logging.md")
+        .readLines()
+        .filter { it.startsWith("| event |") || it.startsWith("| user |") }
+        .map { it.trim('|').split('|').map(String::trim) }
 
     @Test
-    fun everyEventNameFitsTheFirebaseAnalyticsLimit() {
-        val eventNames = definitions.flatMap(::eventNamesOf)
-        val tooLongNames = eventNames.filter { it.length > 40 }
+    fun userPropertiesMatchVocabulary() {
+        val properties = Setting.default().analyticsUserProperties()
+        val users = vocabularyFor("user")
 
-        assertTrue(eventNames.isNotEmpty(), "No event definitions were found in ${definitionDirectory.absolutePath}")
-        assertTrue(tooLongNames.isEmpty(), "Event names longer than 40 characters: ${tooLongNames.joinToString { "$it (${it.length})" }}")
+        assertEquals(users.keys, properties.keys)
+        assertTrue(users.values.all { it == "!boolean" })
+        assertTrue(users.size <= 25)
     }
 
     @Test
-    fun everyEventFitsTheParameterLimit() {
-        val common = parameterNames(definitionDirectory.resolve("common.md").readText())
+    fun eventsMatchVocabularyAndFirebaseLimits() {
+        val parameters = vocabularyFor("event")
+        val definitions = File("../../scripts/daifuku/log_definitions")
+            .listFiles { file -> file.extension == "md" }
+            .orEmpty()
 
-        assertTrue(common.isNotEmpty())
+        assertTrue(definitions.isNotEmpty())
+        assertTrue(vocabulary.count { it.last() == "dimension" } <= 50)
+        assertTrue(vocabulary.count { it.last() == "metric" } <= 50)
 
         for (file in definitions) {
-            checkParameters(file, common)
+            checkCategory(file, parameters)
         }
     }
 
-    private fun checkParameters(file: File, common: Set<String>) {
-        val events = file
-            .readText()
-            .split("\n## ")
-            .drop(1)
+    private fun vocabularyFor(scope: String): Map<String, String> {
+        val rows = vocabulary.filter { it.first() == scope }
+        val types = rows.associate { row -> definition(row) }
 
-        for (event in events) {
-            val name = file.nameWithoutExtension + "_" + event.substringBefore('\n').trim()
-            val parameters = common + parameterNames(event) + setOf("event_category", "event_name")
+        assertTrue(rows.isNotEmpty())
+        assertEquals(rows.size, types.size, "Duplicate key in $scope")
 
-            assertTrue(parameters.size <= 25, "$name has ${parameters.size} parameters")
+        return types
+    }
+
+    private fun definition(row: List<String>): Pair<String, String> {
+        assertEquals(6, row.size)
+        assertTrue(row.none(String::isBlank))
+
+        val user = row.first() == "user"
+        val limit = if (user) 24 else 40
+        val name = row[1]
+        val type = row[2]
+        val treatments = if (user) setOf("user") else setOf("dimension", "metric", "BQ")
+
+        checkName(name, limit)
+        assertTrue(type in setOf("!boolean", "!integer", "!bigint", "!bigint?", "!string 100"), name)
+        assertTrue(row.last() in treatments, name)
+
+        return name to type
+    }
+
+    private fun checkName(name: String, limit: Int) {
+        assertTrue(name.matches(Regex("[a-z][a-z0-9_]*")), name)
+        assertTrue(name.length <= limit, "$name exceeds $limit")
+        assertTrue(listOf("firebase_", "google_", "ga_").none(name::startsWith), name)
+    }
+
+    private fun checkCategory(file: File, parameters: Map<String, String>) {
+        val sections = file.readText().split("\n## ")
+
+        assertTrue(sections.size > 1, file.name)
+        assertTrue(columns(sections.first()).isEmpty(), file.name)
+
+        for (section in sections.drop(1)) {
+            val event = file.nameWithoutExtension + "_" + section.substringBefore('\n').trim()
+
+            checkName(event, 40)
+            checkColumns(event, columns(section), parameters)
         }
     }
 
-    private fun parameterNames(markdown: String): Set<String> = markdown
-        .lineSequence()
-        .filter { it.startsWith("- ") }
-        .map { it.removePrefix("- ").substringBefore(':') }
-        .toSet()
+    private fun columns(section: String) = section
+        .lines()
+        .filter { it.matches(Regex("""[-*+]\s+.*""")) }
+        .map { it.drop(1).trimStart() }
 
-    private fun eventNamesOf(file: File): List<String> = file
-        .readLines()
-        .filter { it.startsWith("## ") }
-        .map { heading -> "${file.nameWithoutExtension}_${heading.removePrefix("## ").trim()}" }
+    private fun checkColumns(
+        event: String,
+        columns: List<String>,
+        parameters: Map<String, String>,
+    ) {
+        val names = mutableSetOf<String>()
+
+        assertTrue(columns.size <= 25, "$event has ${columns.size} parameters")
+
+        for (column in columns) {
+            val name = column.substringBefore(':')
+            val type = column.substringAfter(':').trim()
+
+            assertTrue(names.add(name), "$event duplicate $name")
+            assertTrue(name in parameters, "$event unknown $name")
+            assertEquals(parameters[name], type, "$event $name")
+        }
+    }
 }

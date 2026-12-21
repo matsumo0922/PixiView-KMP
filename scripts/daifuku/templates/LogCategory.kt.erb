@@ -10,6 +10,7 @@ import kotlinx.serialization.json.put
 sealed interface <%= category.class_name %>Log : LogCategory {
 
     <%- category.available_events.each do |event| -%>
+    /** <%= event.descriptions.first || event.name %> */
         <%- if event.columns.empty? -%>
     class <%= event.class_name %> internal constructor() : <%= category.class_name %>Log {
         <%- elsif event.columns.size <= 2 -%>
@@ -44,18 +45,27 @@ sealed interface <%= category.class_name %>Log : LogCategory {
     <%- event.descriptions.each do |description| -%>
         // <%= description %>
     <%- end -%>
-    <%- if event.columns.size <= 2 -%>
+    <%- multiline = event.columns.size > 2 || event.columns.map(&:kotlin_type).uniq.size < event.columns.size -%>
+    <%- if !multiline -%>
         fun <%= event.variable_name %>(<%= event.columns.map(&:as_argument).join(', ') %>) = <%= event.class_name %>(<%= event.pattern_matches %>)
     <%- else -%>
         <%- if event.columns.size > 5 -%>
         // 引数の数: 集計に使うパラメータを、Firebase Analytics の 1 つのイベントにまとめて送るため
         @Suppress("LongParameterList")
         <%- end -%>
+        <%- if event.columns.size == 2 -%>
+        fun <%= event.variable_name %>(<%= event.columns.map(&:as_argument).join(', ') %>) = <%= event.class_name %>(
+        <%- else -%>
         fun <%= event.variable_name %>(
         <%- event.columns.each do |column| -%>
             <%= column.as_argument %>,
         <%- end -%>
-        ) = <%= event.class_name %>(<%= event.pattern_matches %>)
+        ) = <%= event.class_name %>(
+        <%- end -%>
+        <%- event.columns.each do |column| -%>
+            <%= column.variable_name %> = <%= column.variable_name %>,
+        <%- end -%>
+        )
     <%- end -%>
         <%- if event != category.available_events.last -%>
 

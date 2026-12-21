@@ -29,3 +29,9 @@ kotlin {
         }
     }
 }
+
+// 語彙やイベント定義だけを編集した場合も検証を再実行する。
+tasks.withType<Test>().configureEach {
+    inputs.file(rootProject.file("docs/analytics/logging.md"))
+    inputs.dir(rootProject.file("scripts/daifuku/log_definitions"))
+}

@@ -19,6 +19,11 @@ class LogSenderImpl(context: Context) : LogSender {
     private val analytics = FirebaseAnalytics.getInstance(context)
 
     override fun init(setting: Setting) {
+        analytics.setUserId(setting.pixiViewId)
+        for ((name, value) in setting.analyticsUserProperties()) {
+            analytics.setUserProperty(name, value.toString())
+        }
+
         Firebase.crashlytics.setCustomKeys {
             for ((name, value) in setting.crashReportKeys()) {
                 addKey(name, value)
@@ -27,7 +32,7 @@ class LogSenderImpl(context: Context) : LogSender {
     }
 
     override fun sendLog(log: JsonObject) {
-        val event = log.toAnalyticsEvent()
+        val event = log.prepareAnalyticsEvent()
 
         analytics.logEvent(event.name) {
             for ((name, value) in event.parameters) {

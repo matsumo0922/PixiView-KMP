@@ -172,12 +172,10 @@ iOS は light と実際のコンパイルで確認する。
 これらのタスクは detekt が生成した source set の範囲を維持し、build ディレクトリ配下の生成物を除外する。
 KMP の `expect` / `actual` に関するコンパイラ解析診断が出る場合は、ルールの指摘件数、解析診断、実際の Android/iOS のコンパイル結果を分けて確認する。
 ログイベントを生成するテンプレートは `scripts/daifuku/templates/LogCategory.kt.erb` に置き、生成された宣言と合わせて更新する。
-生成後は `./gradlew :core:logs:detekt --auto-correct` で整形を確認する。
 ログイベントとパラメータの一覧は、カテゴリごとに `scripts/daifuku/log_definitions/` の Markdown に書く。送らなくなった定義は、生成の対象外の `scripts/daifuku/log_definitions/obsoleted/` に移す。
 各イベントは `<カテゴリ>_<イベント>` の名前で Firebase Analytics に送る（例: `billing_paywall_shown`）。
 両 OS とも `navigation_open_url` の URL からクエリとフラグメントを除外し、ブラウザには元の URL を渡す。iOS はアプリ内ブラウザの表示完了、または外部アプリへの遷移を OS が受理したかどうかを記録する。投稿本文の自動リンクはこのイベントを送信しない。
-iOS の `device` は iPhone などの機種種別で、利用者が設定した端末名は含めない。機種識別子は `device_abis` に記録する。
-Firebase Analytics のパラメータ上限は 1 イベントあたり 25 個で、`pop_attempted` は共通項目を含めて 25 個を使用する。
+使用できるパラメータ、ユーザー属性、生成・テスト・集計方法は[ログの語彙と集計方法](docs/analytics/logging.md)を参照する。
 
 両 OS で `application_open` は画面のライフサイクルが STARTED 以上でログ設定が完了した時点に送信する。`application_close` は open を送信した場合だけ、停止または画面の破棄時に送信する。`stay_time` は open からの経過秒数で、1 秒未満の端数は切り捨てる。
 

@@ -24,6 +24,7 @@ import me.matsumo.fanbox.core.model.ThemeColorConfig
 import me.matsumo.fanbox.core.model.ThemeConfig
 import kotlin.reflect.KProperty1
 import kotlin.time.Duration.Companion.seconds
+import kotlin.uuid.Uuid
 
 /** アプリ設定を読み出し、項目ごとの型付き setter で更新する。 */
 // 同じ設定データへ読み書きする型付き setter を1つの DataStore にまとめる。
@@ -73,19 +74,22 @@ class SettingDataStore(
         storedSetting.first()
     }
 
-    suspend fun setPixiViewId(id: String) = withContext(ioDispatcher) {
-        if (setting.first().pixiViewId == id) return@withContext
+    /** 画面と新着確認の初回起動が重なっても、同じ ID を使用する。ID は設定変更イベントに含めない。 */
+    suspend fun withPixiViewId(setting: Setting): Setting {
+        if (setting.pixiViewId.isNotBlank()) return setting
 
-        SettingsLog.update(
-            propertyName = "pixiViewId",
-            oldValue = setting.first().pixiViewId,
-            newValue = id,
-        ).send()
-
-        settingPreference.edit {
-            it[stringPreferencesKey(Setting::pixiViewId.name)] = id
+        val key = stringPreferencesKey(Setting::pixiViewId.name)
+        val stored = settingPreference.edit { preferences ->
+            if (preferences[key].isNullOrBlank()) {
+                preferences[key] = Uuid.random().toString()
+            }
         }
+        val id = checkNotNull(stored[key])
+
+        return setting.copy(pixiViewId = id)
     }
+
+    private fun directoryState(directory: String) = if (directory.isBlank()) "unset" else "set"
 
     suspend fun setAgreedPrivacyPolicy(isAgreed: Boolean) = withContext(ioDispatcher) {
         if (setting.first().isAgreedPrivacyPolicy == isAgreed) return@withContext
@@ -176,8 +180,8 @@ class SettingDataStore(
 
         SettingsLog.update(
             propertyName = "imageSaveDirectory",
-            oldValue = setting.first().imageSaveDirectory,
-            newValue = directory,
+            oldValue = directoryState(setting.first().imageSaveDirectory),
+            newValue = directoryState(directory),
         ).send()
 
         settingPreference.edit {
@@ -190,8 +194,8 @@ class SettingDataStore(
 
         SettingsLog.update(
             propertyName = "fileSaveDirectory",
-            oldValue = setting.first().fileSaveDirectory,
-            newValue = directory,
+            oldValue = directoryState(setting.first().fileSaveDirectory),
+            newValue = directoryState(directory),
         ).send()
 
         settingPreference.edit {
@@ -204,8 +208,8 @@ class SettingDataStore(
 
         SettingsLog.update(
             propertyName = "postSaveDirectory",
-            oldValue = setting.first().postSaveDirectory,
-            newValue = directory,
+            oldValue = directoryState(setting.first().postSaveDirectory),
+            newValue = directoryState(directory),
         ).send()
 
         settingPreference.edit {

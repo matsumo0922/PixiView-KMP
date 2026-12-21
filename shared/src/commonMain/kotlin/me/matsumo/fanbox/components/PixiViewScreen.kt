@@ -39,7 +39,6 @@ import kotlin.time.ExperimentalTime
 @Suppress("UnnecessaryLaunchedEffect")
 internal fun PixiViewScreen(
     uiState: MainUiState,
-    onRequestInitPixiViewId: () -> Unit,
     onRequestFirstLaunchFlag: () -> Unit,
     onRequestUpdateState: () -> Unit,
     onRequestRelogin: () -> Unit,
@@ -58,10 +57,6 @@ internal fun PixiViewScreen(
     var isAllowedPermission by remember(uiState.setting, isLoggedIn) { mutableStateOf(true) }
 
     SideEffect(true) {
-        if (uiState.setting.pixiViewId.isBlank()) {
-            onRequestInitPixiViewId.invoke()
-        }
-
         if (uiState.setting.firstLaunchTime == -1L) {
             onRequestFirstLaunchFlag.invoke()
         }

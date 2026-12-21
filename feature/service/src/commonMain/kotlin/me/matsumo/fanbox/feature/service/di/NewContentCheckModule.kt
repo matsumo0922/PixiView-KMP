@@ -1,7 +1,6 @@
 package me.matsumo.fanbox.feature.service.di
 
 import kotlinx.coroutines.flow.first
-import me.matsumo.fanbox.core.common.PixiViewConfig
 import me.matsumo.fanbox.core.datastore.NewContentCheckDataStore
 import me.matsumo.fanbox.core.datastore.SettingDataStore
 import me.matsumo.fanbox.core.datastore.cookie.MigratingFanboxCookieStorage
@@ -39,17 +38,20 @@ private class StoredCheckState(scope: Scope) : NewContentCheckState {
     private val records by scope.inject<NewContentCheckDataStore>()
     private val settings by scope.inject<SettingDataStore>()
     private val cookies by scope.inject<MigratingFanboxCookieStorage>()
-    private val config by scope.inject<PixiViewConfig>()
 
     override val keepRecordsWithoutSession = currentPlatform == Platform.IOS
 
     override suspend fun generation(type: NewContentType) = records.getRecordGeneration(type)
-    override suspend fun loadSetting(): Setting = when (currentPlatform) {
-        Platform.IOS -> settings.notificationSettings.first()
-        Platform.Android -> settings.loadStoredSetting()
+    override suspend fun loadSetting(): Setting {
+        val setting = when (currentPlatform) {
+            Platform.IOS -> settings.notificationSettings.first()
+            Platform.Android -> settings.loadStoredSetting()
+        }
+
+        return settings.withPixiViewId(setting)
     }
 
-    override fun configure(setting: Setting) = LogConfigurator.configure(config, setting)
+    override suspend fun configure(setting: Setting) = LogConfigurator.configure(setting)
     override suspend fun hasSession() = cookies.hasStoredSession()
     override suspend fun lastSeen(type: NewContentType) = records.getLastSeenCreatedAt(type)
 

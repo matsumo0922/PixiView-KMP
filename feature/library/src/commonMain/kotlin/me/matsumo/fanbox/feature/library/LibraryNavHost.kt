@@ -63,7 +63,7 @@ internal class LibraryTabState(
     fun select(tab: LibraryDestination) {
         NavigationLog.navigate(
             screenRoute = tab.route,
-            referer = currentTab.route,
+            referrer = currentTab.route,
         ).send()
 
         selectedTab = tab

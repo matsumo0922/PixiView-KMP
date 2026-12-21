@@ -19,6 +19,10 @@ class OpenUrlLogTest {
             actual = log.properties.getValue("url").jsonPrimitive.content,
         )
         assertEquals(
+            expected = "home",
+            actual = log.properties.getValue("referrer").jsonPrimitive.content,
+        )
+        assertEquals(
             expected = "false",
             actual = log.properties.getValue("is_success").jsonPrimitive.content,
         )

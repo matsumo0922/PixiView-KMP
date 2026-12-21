@@ -4,5 +4,5 @@
 ## loaded
 guest をロードしたときのログ
 
-- version: !string 2000
+- version: !string 100
   - bundle のビルド元の commit。ローカルでビルドした bundle では local
