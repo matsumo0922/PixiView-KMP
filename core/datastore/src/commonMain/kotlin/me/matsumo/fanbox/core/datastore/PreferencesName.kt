@@ -1,6 +1,8 @@
 package me.matsumo.fanbox.core.datastore
 
 object PreferencesName {
+    /** 利用者ごとのライブラリ表示判定の保存先。 */
+    const val LIBRARY_MODE = "library_mode"
     const val APP_SETTINGS = "app_settings"
     const val LAUNCH_LOG = "launch_log"
     const val REWARD_LOG = "reward_log"

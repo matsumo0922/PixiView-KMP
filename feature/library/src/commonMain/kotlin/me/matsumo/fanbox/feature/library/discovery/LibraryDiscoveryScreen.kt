@@ -21,7 +21,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
@@ -309,17 +308,6 @@ private fun LazyGridScope.discoveryAction(
                 retryTitle = if (failed) Res.string.common_retry else Res.string.library_navigation_discovery,
                 retryAction = if (failed) fetch else onClickSearch,
             )
-        }
-    } else if (failed) {
-        item(span = { GridItemSpan(maxLineSpan) }) {
-            TextButton(
-                modifier = Modifier.fillMaxWidth(),
-                onClick = fetch,
-            ) {
-                Text(
-                    text = stringResource(Res.string.common_retry),
-                )
-            }
         }
     }
 }

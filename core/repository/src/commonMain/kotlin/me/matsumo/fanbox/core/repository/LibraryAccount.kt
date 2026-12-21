@@ -3,8 +3,6 @@ package me.matsumo.fanbox.core.repository
 import io.github.aakira.napier.Napier
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -37,19 +35,19 @@ internal fun membership(size: Int, incomplete: Boolean): Membership = when {
     else -> Membership.Empty
 }
 
-/** 確認できた一覧だけで通常表示を確定できるため、片方の障害をもう片方に伝播させない。 */
+/** フォローだけで通常表示を確定できない場合に限り、支援も確認する。 */
 internal suspend fun resolveLibraryMode(
     following: suspend () -> Membership,
     supporting: suspend () -> Membership,
-): Boolean? = coroutineScope {
-    val creatorRequest = async { checkMembership(following) }
-    val planRequest = async { checkMembership(supporting) }
+): Boolean? {
+    val creators = checkMembership(following)
 
-    val creators = creatorRequest.await()
-    val plans = planRequest.await()
+    if (creators == Membership.Present) return false
 
-    when {
-        creators == Membership.Present || plans == Membership.Present -> false
+    val plans = checkMembership(supporting)
+
+    return when {
+        plans == Membership.Present -> false
         creators == Membership.Empty && plans == Membership.Empty -> true
         else -> null
     }
@@ -115,11 +113,15 @@ class LibraryAccount internal constructor(
         refresh(userId)
     }
 
+    /** 簡易表示中の復帰時に外部での支援を確認する。通常表示では起動時とフォロー解除成功時に再判定する。 */
     suspend fun resume() = mutex.withLock {
-        val userId = owner ?: return@withLock
+        val mode = current.value ?: return@withLock
+
+        if (!mode.simplified) return@withLock
+
         val recent = lastCheck?.elapsedNow()?.let { it < 15.seconds } == true
 
-        if (!recent && pending?.isActive != true) refresh(userId)
+        if (!recent && pending?.isActive != true) refresh(mode.userId)
     }
 
     private fun invalidate() {

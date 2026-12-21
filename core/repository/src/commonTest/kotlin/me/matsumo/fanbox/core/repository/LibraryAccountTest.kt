@@ -27,6 +27,49 @@ class LibraryAccountTest {
     private var calls = 0
 
     @Test
+    fun followedCreatorsSkipPlanRequest() = runTest {
+        val result = resolveLibraryMode(
+            following = { Membership.Present },
+            supporting = {
+                calls++
+                Membership.Empty
+            },
+        )
+
+        assertFalse(requireNotNull(result))
+        assertEquals(0, calls)
+    }
+
+    @Test
+    fun supportingIsRequestedOnlyAfterFollowingCompletes() = runTest {
+        val result = resolveLibraryMode(
+            following = {
+                delay(1.seconds)
+                calls++
+                Membership.Unknown
+            },
+            supporting = { if (calls == 1) Membership.Present else Membership.Unknown },
+        )
+
+        assertFalse(requireNotNull(result))
+    }
+
+    @Test
+    fun normalModeDoesNotRefreshOnResume() = runTest {
+        val account = start { false }
+        clock += 16.seconds
+
+        verifyNoRefresh(account)
+    }
+
+    private suspend fun TestScope.verifyNoRefresh(account: LibraryAccount) {
+        account.resume()
+        runCurrent()
+
+        assertEquals(1, calls)
+    }
+
+    @Test
     fun emptyRequiresTwoCompleteLists() = runTest {
         checkPair(true, Membership.Empty)
         checkPair(null, membership(0, true))

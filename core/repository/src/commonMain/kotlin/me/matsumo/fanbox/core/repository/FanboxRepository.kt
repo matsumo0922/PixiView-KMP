@@ -132,6 +132,8 @@ interface FanboxRepository {
 
     /** FANBOX の request と response を処理している guest の出所。 */
     val guestSource: StateFlow<GuestSource>
+
+    /** ログイン中の利用者のフォローと支援に基づくライブラリの表示判定。 */
     val libraryAccount: LibraryAccount
 
     /**
