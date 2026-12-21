@@ -1,5 +1,6 @@
 package me.matsumo.fanbox.core.ui.ads
 
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
@@ -28,7 +29,9 @@ actual fun NativeAdView(key: String, modifier: Modifier) {
             colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceColorAtElevation(2.dp)),
         ) {
             UIKitViewController(
-                modifier = Modifier.height(256.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(256.dp),
                 factory = nativeView,
             )
         }

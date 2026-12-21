@@ -10,7 +10,7 @@ import SwiftUI
 
 @objc public class UIProvider: NSObject {
     
-    @objc public class func provideNativeAds() -> UIViewController {
-        return UIHostingController(rootView: NativeAdView())
+    @MainActor @objc public class func provideNativeAds() -> UIViewController {
+        return NativeAdController()
     }
 }

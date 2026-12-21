@@ -33,7 +33,7 @@ struct ComposeViewController: UIViewControllerRepresentable {
 
     private func makeUIs() -> [String: @convention(block)() -> UIViewController?] {
         return [
-            "NativeAdView": { UIHostingController(rootView: NativeAdView()) },
+            "NativeAdView": { NativeAdController() },
             "BannerAdView": { UIHostingController(rootView: BannerAdView()) }
         ]
     }
