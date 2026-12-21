@@ -1,0 +1,5 @@
+<resources>
+    <string name="notify_download_channel_name">Скачивание</string>
+    <string name="notify_download_channel_description">Оповещение о ходе загрузки</string>
+    <string name="post_detail_downloading">Скачивание… (осталось: %1$d)</string>
+</resources>

@@ -1,6 +1,7 @@
 package me.matsumo.fanbox.core.repository.di
 
 import android.content.Context
+import me.matsumo.fanbox.core.repository.AndroidDownloadExecution
 import me.matsumo.fanbox.core.repository.AndroidDownloadStorage
 import me.matsumo.fanbox.core.repository.DownloadPostsRepository
 import me.matsumo.fanbox.core.repository.GuestCacheFactory
@@ -23,6 +24,9 @@ actual val repositorySubModule: Module = module {
             fanboxRepository = get(),
             scope = get(),
             parallelism = null,
+            execution = AndroidDownloadExecution(
+                service = get(),
+            ),
         )
     }
 

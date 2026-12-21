@@ -1,5 +1,6 @@
 package me.matsumo.fanbox.core.repository
 
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -110,6 +111,34 @@ class DownloadPostsRepositoryTest {
         verifyParallelism(3)
     }
 
+    @Test
+    fun keepsServiceThroughLastTransferAndRequestsAddedDuringDownload() = withQueue {
+        enqueueImagesAndFile()
+        addDuringLastTransfer()
+        verifyServiceEnded(5)
+    }
+
+    @Test
+    fun rejectedServiceStillSavesAndFinishes() = withQueue {
+        rejectStart = true
+        enqueueFile()
+        verifyServiceEnded(1)
+    }
+
+    @Test
+    fun cancellingAllPendingRequestsEndsServiceAfterActiveTransfer() = withQueue {
+        enqueueImagesAndFile()
+        clearPendingDuringTransfer()
+        verifyServiceEnded(3)
+    }
+
+    @Test
+    fun cancellingBeforeFirstClaimStillRequestsStop() = withQueue {
+        clearOnStart = true
+        enqueueImagesAndFile()
+        verifyServiceEnded(0)
+    }
+
     private fun withQueue(
         parallelism: Int? = 2,
         fileType: DownloadFileType = DownloadFileType.ORIGINAL,
@@ -133,7 +162,16 @@ class DownloadPostsRepositoryTest {
         scope: CoroutineScope,
         parallelism: Int?,
         fileType: DownloadFileType,
-    ) : DownloadStorage<Item> {
+    ) : DownloadStorage<Item>,
+        DownloadService {
+        private val stopped = CompletableDeferred<Unit>()
+        private val hold = CompletableDeferred<Unit>()
+        private var pauseAtSave = 0
+        private var starts = 0
+        private var stops = 0
+        var rejectStart = false
+        var clearOnStart = false
+
         private val failure = IllegalStateException("detail")
         private val failures = mutableListOf<Throwable>()
         private val urls = mutableListOf<String>()
@@ -158,9 +196,58 @@ class DownloadPostsRepositoryTest {
             fileType = { fileType },
             scope = scope,
             parallelism = parallelism,
+            execution = AndroidDownloadExecution(this),
             reportFailure = ::recordFailure,
             logDownload = ::recordDownload,
         )
+
+        override fun start() {
+            starts++
+
+            check(!rejectStart) { "Service start denied" }
+
+            if (clearOnStart) {
+                repository.reservingPosts.value.forEach { repository.cancelDownload(it.key) }
+            }
+        }
+
+        override fun stop() {
+            stops++
+            stopped.complete(Unit)
+        }
+
+        suspend fun addDuringLastTransfer() {
+            pauseAtSave = 4
+            saved.first { it.size == pauseAtSave }
+
+            assertEquals(0, repository.reservingPosts.value.size)
+            assertEquals(1, starts)
+            assertEquals(0, stops)
+
+            enqueueFile()
+            hold.complete(Unit)
+        }
+
+        suspend fun clearPendingDuringTransfer() {
+            pauseAtSave = 1
+            saved.first { it.size == pauseAtSave }
+
+            val pending = repository.reservingPosts.value.single()
+
+            repository.cancelDownload(pending.key)
+
+            assertEquals(0, stops)
+
+            hold.complete(Unit)
+        }
+
+        suspend fun verifyServiceEnded(expectedSaved: Int) {
+            stopped.await()
+
+            assertEquals(expectedSaved, saved.value.size)
+            assertEquals(1, starts)
+            assertEquals(1, stops)
+        }
 
         private suspend fun simulateTransfer(write: suspend (ByteArray) -> Unit) {
             active++
@@ -185,6 +272,9 @@ class DownloadPostsRepositoryTest {
             data: Item,
         ) {
             saved.value += item
+
+            if (saved.value.size == pauseAtSave) hold.await()
+
             if (cancelSave) throw CancellationException("cancelled")
 
             check(!failSave || item.name != "image-000-42-a") { "save" }

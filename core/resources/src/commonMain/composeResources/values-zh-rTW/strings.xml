@@ -87,8 +87,6 @@
     <string name="domain_validation_request_message">若要以此應用程式開啟 FANBOX 的連結，需要進行額外設定。\n\n請在設定中開啟「預設開啟」，並新增「*.fanbox.cc」連結。</string>
     <string name="domain_validation_request_button">開啟設定</string>
     <string name="domain_validation_request_never_ask">不再詢問</string>
-    <string name="notify_download_channel_name">下載</string>
-    <string name="notify_download_channel_description">通知下載進度</string>
     <string name="notify_new_post_channel_name">新投稿</string>
     <string name="notify_new_post_channel_description">通知您支持或追蹤的創作者的新投稿</string>
     <string name="notify_new_post_title">%1$s 的新投稿</string>
@@ -213,7 +211,6 @@
     <string name="post_detail_oldest_post">沒有上一篇貼文</string>
     <string name="post_detail_newest_post">沒有下一篇貼文</string>
     <string name="post_detail_all_posts">查看所有貼文</string>
-    <string name="post_detail_downloading">下載中…（剩餘 %1$d 項）</string>
     <string name="post_detail_open_browser">在瀏覽器中開啟</string>
     <string name="post_image_download">下載這張圖片</string>
     <string name="post_image_all_download">下載所有圖片</string>
