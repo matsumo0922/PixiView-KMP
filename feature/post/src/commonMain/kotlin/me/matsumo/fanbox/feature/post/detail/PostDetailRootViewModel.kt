@@ -22,7 +22,7 @@ import me.matsumo.fanbox.core.repository.FanboxRepository
 import me.matsumo.fanbox.core.repository.FlagRepository
 import me.matsumo.fanbox.core.repository.SettingRepository
 import me.matsumo.fanbox.core.ui.extensition.createStaticPaging
-import me.matsumo.fanbox.core.ui.extensition.emptyPaging
+import me.matsumo.fanbox.core.ui.navigation.PostList
 
 class PostDetailRootViewModel(
     destination: Destination.PostDetail,
@@ -31,12 +31,14 @@ class PostDetailRootViewModel(
     private val flagRepository: FlagRepository,
 ) : ViewModel() {
 
-    private val postId = destination.postId
-    private val type = destination.pagingType
+    private val paging = PostList.acquire(this, destination)?.paging?.toIdFlow()
+        ?: createStaticPaging(
+            data = listOf(destination.postId),
+        )
 
     private val _uiState = MutableStateFlow(
         PostDetailRootUiState(
-            paging = emptyPaging(),
+            paging = paging,
             setting = Setting.default(),
             bookmarkedPostIds = emptyList(),
             shouldShowReveal = false,
@@ -64,16 +66,6 @@ class PostDetailRootViewModel(
     fun fetch() {
         viewModelScope.launch {
             val userData = settingRepository.setting.first()
-            val loadSize = if (userData.isHideRestricted || userData.isUseGridMode) 20 else 10
-            val isHideRestricted = userData.isHideRestricted
-
-            val paging = when (type) {
-                Destination.PostDetail.PagingType.Home -> fanboxRepository.getHomePostsPagerCache(loadSize, isHideRestricted).toIdFlow()
-                Destination.PostDetail.PagingType.Supported -> fanboxRepository.getSupportedPostsPagerCache(loadSize, isHideRestricted).toIdFlow()
-                Destination.PostDetail.PagingType.Creator -> fanboxRepository.getCreatorPostsPagerCache()?.toIdFlow()
-                Destination.PostDetail.PagingType.Search -> fanboxRepository.getPostsFromQueryPagerCache()?.toIdFlow()
-                Destination.PostDetail.PagingType.Unknown -> createStaticPaging(listOf(postId))
-            }
 
             _uiState.value = PostDetailRootUiState(
                 paging = paging,
@@ -108,7 +100,7 @@ class PostDetailRootViewModel(
 
 @Stable
 data class PostDetailRootUiState(
-    val paging: Flow<PagingData<PostId>>?,
+    val paging: Flow<PagingData<PostId>>,
     val setting: Setting,
     val bookmarkedPostIds: List<PostId>,
     val shouldShowReveal: Boolean,

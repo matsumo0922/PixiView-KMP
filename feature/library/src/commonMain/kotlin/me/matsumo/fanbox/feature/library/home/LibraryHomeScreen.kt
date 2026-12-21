@@ -59,11 +59,11 @@ internal fun LibraryHomeScreen(
     viewModel: LibraryHomeViewModel = koinViewModel(),
 ) {
     val navigationType = LocalNavigationType.current.type
-    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val uiState = viewModel.uiState.collectAsStateWithLifecycle().value
     val offerBanner by viewModel.offerBanner.collectAsStateWithLifecycle()
 
-    val homePager = uiState.homePaging.collectAsLazyPagingItems()
-    val supportedPager = uiState.supportedPaging.collectAsLazyPagingItems()
+    val homePager = uiState.homePaging.paging.collectAsLazyPagingItems()
+    val supportedPager = uiState.supportedPaging.paging.collectAsLazyPagingItems()
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior(snapAnimationSpec = null, flingAnimationSpec = null)
 
     val pagerState = rememberPagerState(initialPage = if (uiState.setting.isDefaultFollowTabInHome) 1 else 0) { 2 }
@@ -150,7 +150,7 @@ internal fun LibraryHomeScreen(
                                 setting = uiState.setting,
                                 bookmarkedPostsIds = uiState.bookmarkedPostsIds.toImmutableList(),
                                 onClickPost = {
-                                    navigateTo(Destination.PostDetail(it, Destination.PostDetail.PagingType.Home))
+                                    navigateTo(uiState.homePaging.detail(it))
                                 },
                                 onClickPostLike = viewModel::postLike,
                                 onClickPostBookmark = viewModel::postBookmark,
@@ -179,7 +179,7 @@ internal fun LibraryHomeScreen(
                                 setting = uiState.setting,
                                 bookmarkedPostsIds = uiState.bookmarkedPostsIds.toImmutableList(),
                                 onClickPost = {
-                                    navigateTo(Destination.PostDetail(it, Destination.PostDetail.PagingType.Supported))
+                                    navigateTo(uiState.supportedPaging.detail(it))
                                 },
                                 onClickPostLike = viewModel::postLike,
                                 onClickPostBookmark = viewModel::postBookmark,

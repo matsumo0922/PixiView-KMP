@@ -3,7 +3,6 @@ package me.matsumo.fanbox.core.repository
 import androidx.paging.Pager
 import androidx.paging.PagingConfig
 import androidx.paging.PagingData
-import androidx.paging.cachedIn
 import com.multiplatform.webview.cookie.WebViewCookieManager
 import io.github.aakira.napier.Napier
 import kotlinx.collections.immutable.ImmutableMap
@@ -263,23 +262,17 @@ interface FanboxRepository {
 
     fun getHomePostsPager(loadSize: Int, isHideRestricted: Boolean): Flow<PagingData<Post>>
 
-    fun getHomePostsPagerCache(loadSize: Int, isHideRestricted: Boolean): Flow<PagingData<Post>>
-
     fun getSupportedPostsPager(loadSize: Int, isHideRestricted: Boolean): Flow<PagingData<Post>>
-
-    fun getSupportedPostsPagerCache(loadSize: Int, isHideRestricted: Boolean): Flow<PagingData<Post>>
 
     // Flow を返す前に、取得開始時点のページカーソルをサーバーから確定する。
     @Suppress("SuspendFunWithFlowReturnType")
     suspend fun getCreatorPostsPager(creatorId: CreatorId, loadSize: Int): Flow<PagingData<Post>>
 
-    fun getCreatorPostsPagerCache(): Flow<PagingData<Post>>?
     fun getPostsFromQueryPager(
         query: String,
         creatorId: CreatorId? = null,
     ): Flow<PagingData<Post>>
 
-    fun getPostsFromQueryPagerCache(): Flow<PagingData<Post>>?
     fun getCreatorsFromQueryPager(query: String): Flow<PagingData<CreatorDetail>>
 
     suspend fun getFollowingCreators(): List<CreatorDetail>
@@ -389,10 +382,6 @@ class FanboxRepositoryImpl(
     private val followChangeMutex = Mutex()
     private val postCache = mutableMapOf<PostId, PostDetail>()
     private val creatorAllPostsCache = mutableMapOf<CreatorId, List<Post>>()
-    private var homePostsPager: Flow<PagingData<Post>>? = null
-    private var supportedPostsPager: Flow<PagingData<Post>>? = null
-    private var creatorPostsPager: Flow<PagingData<Post>>? = null
-    private var searchPostsPager: Flow<PagingData<Post>>? = null
 
     // ログアウトの完了を待つ呼び出し元を止めないため、受け手がいなくても送信が進む容量を持たせる。
     private val _logoutTrigger = Channel<Long>(Channel.CONFLATED)
@@ -894,10 +883,6 @@ class FanboxRepositoryImpl(
         },
     )
         .flow
-        .cachedIn(scope)
-        .also { homePostsPager = it }
-
-    override fun getHomePostsPagerCache(loadSize: Int, isHideRestricted: Boolean): Flow<PagingData<Post>> = homePostsPager ?: getHomePostsPager(loadSize, isHideRestricted)
 
     override fun getSupportedPostsPager(loadSize: Int, isHideRestricted: Boolean): Flow<PagingData<Post>> = Pager(
         config = PagingConfig(pageSize = loadSize),
@@ -907,10 +892,6 @@ class FanboxRepositoryImpl(
         },
     )
         .flow
-        .cachedIn(scope)
-        .also { supportedPostsPager = it }
-
-    override fun getSupportedPostsPagerCache(loadSize: Int, isHideRestricted: Boolean): Flow<PagingData<Post>> = supportedPostsPager ?: getSupportedPostsPager(loadSize, isHideRestricted)
 
     // Flow の生成に必要なカーソル一覧を先に取得し、取得失敗を呼び出し側へ返す。
     @Suppress("SuspendFunWithFlowReturnType")
@@ -929,11 +910,7 @@ class FanboxRepositoryImpl(
             },
         )
             .flow
-            .cachedIn(scope)
-            .also { creatorPostsPager = it }
     }
-
-    override fun getCreatorPostsPagerCache(): Flow<PagingData<Post>>? = creatorPostsPager
 
     override fun getPostsFromQueryPager(query: String, creatorId: CreatorId?): Flow<PagingData<Post>> = Pager(
         config = PagingConfig(pageSize = 10),
@@ -943,10 +920,6 @@ class FanboxRepositoryImpl(
         },
     )
         .flow
-        .cachedIn(scope)
-        .also { searchPostsPager = it }
-
-    override fun getPostsFromQueryPagerCache(): Flow<PagingData<Post>>? = searchPostsPager
 
     override fun getCreatorsFromQueryPager(query: String): Flow<PagingData<CreatorDetail>> = Pager(
         config = PagingConfig(pageSize = 10),

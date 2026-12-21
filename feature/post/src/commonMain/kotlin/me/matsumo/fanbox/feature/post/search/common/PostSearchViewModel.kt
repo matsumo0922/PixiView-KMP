@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import me.matsumo.fanbox.core.common.util.suspendRunCatching
+import me.matsumo.fanbox.core.model.Destination.PostDetail.PagingType
 import me.matsumo.fanbox.core.model.Setting
 import me.matsumo.fanbox.core.model.fanbox.CreatorDetail
 import me.matsumo.fanbox.core.model.fanbox.CreatorId
@@ -23,6 +24,7 @@ import me.matsumo.fanbox.core.model.fanbox.UserId
 import me.matsumo.fanbox.core.repository.FanboxRepository
 import me.matsumo.fanbox.core.repository.SettingRepository
 import me.matsumo.fanbox.core.ui.extensition.emptyPaging
+import me.matsumo.fanbox.core.ui.navigation.PostList
 
 class PostSearchViewModel(private val settingRepository: SettingRepository, private val fanboxRepository: FanboxRepository) : ViewModel() {
 
@@ -36,7 +38,7 @@ class PostSearchViewModel(private val settingRepository: SettingRepository, priv
             bookmarkedPosts = emptyList(),
             suggestTags = emptyList(),
             creatorPaging = emptyPaging(),
-            tagPaging = emptyPaging(),
+            tagPaging = PostList.create(this, PagingType.Search),
             postPaging = emptyPaging(),
         ),
     )
@@ -86,7 +88,14 @@ class PostSearchViewModel(private val settingRepository: SettingRepository, priv
 
             PostSearchMode.Tag -> {
                 _uiState.value = uiState.value.copy(
-                    tagPaging = fanboxRepository.getPostsFromQueryPager(query.tag.orEmpty(), query.creatorId),
+                    tagPaging = PostList.create(
+                        owner = this@PostSearchViewModel,
+                        type = PagingType.Search,
+                        source = fanboxRepository.getPostsFromQueryPager(
+                            query = query.tag.orEmpty(),
+                            creatorId = query.creatorId,
+                        ),
+                    ),
                 )
             }
 
@@ -97,7 +106,7 @@ class PostSearchViewModel(private val settingRepository: SettingRepository, priv
     private fun clearSearchResults() {
         _uiState.value = uiState.value.copy(
             creatorPaging = emptyPaging(),
-            tagPaging = emptyPaging(),
+            tagPaging = PostList.create(this, PagingType.Search),
             postPaging = emptyPaging(),
         )
     }
@@ -142,7 +151,7 @@ data class PostSearchUiState(
     val bookmarkedPosts: List<PostId>,
     val suggestTags: List<Tag>,
     val creatorPaging: Flow<PagingData<CreatorDetail>>,
-    val tagPaging: Flow<PagingData<Post>>,
+    val tagPaging: PostList,
     val postPaging: Flow<PagingData<Post>>,
 )
 

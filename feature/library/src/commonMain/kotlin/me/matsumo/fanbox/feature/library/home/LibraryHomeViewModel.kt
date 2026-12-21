@@ -3,7 +3,6 @@ package me.matsumo.fanbox.feature.library.home
 import androidx.compose.runtime.Stable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.paging.PagingData
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -24,6 +23,7 @@ import me.matsumo.fanbox.core.datastore.OfferBannerDataStore
 import me.matsumo.fanbox.core.logs.category.OffersLog
 import me.matsumo.fanbox.core.logs.logger.send
 import me.matsumo.fanbox.core.model.BillingPlan
+import me.matsumo.fanbox.core.model.Destination.PostDetail.PagingType
 import me.matsumo.fanbox.core.model.OfferBanner
 import me.matsumo.fanbox.core.model.Setting
 import me.matsumo.fanbox.core.model.fanbox.Post
@@ -34,7 +34,7 @@ import me.matsumo.fanbox.core.repository.FanboxRepository
 import me.matsumo.fanbox.core.repository.SettingRepository
 import me.matsumo.fanbox.core.ui.extensition.Platform
 import me.matsumo.fanbox.core.ui.extensition.currentPlatform
-import me.matsumo.fanbox.core.ui.extensition.emptyPaging
+import me.matsumo.fanbox.core.ui.navigation.PostList
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.ExperimentalTime
@@ -50,8 +50,8 @@ class LibraryHomeViewModel(
         LibraryUiState(
             setting = Setting.default(),
             bookmarkedPostsIds = emptyList(),
-            homePaging = emptyPaging(),
-            supportedPaging = emptyPaging(),
+            homePaging = PostList.create(this, PagingType.Home),
+            supportedPaging = PostList.create(this, PagingType.Supported),
         ),
     )
 
@@ -88,8 +88,16 @@ class LibraryHomeViewModel(
 
                 _uiState.value = uiState.value.copy(
                     setting = userData,
-                    homePaging = fanboxRepository.getHomePostsPager(loadSize, isHideRestricted),
-                    supportedPaging = fanboxRepository.getSupportedPostsPager(loadSize, isHideRestricted),
+                    homePaging = PostList.create(
+                        owner = this@LibraryHomeViewModel,
+                        type = PagingType.Home,
+                        source = fanboxRepository.getHomePostsPager(loadSize, isHideRestricted),
+                    ),
+                    supportedPaging = PostList.create(
+                        owner = this@LibraryHomeViewModel,
+                        type = PagingType.Supported,
+                        source = fanboxRepository.getSupportedPostsPager(loadSize, isHideRestricted),
+                    ),
                 )
             }
         }
@@ -184,8 +192,8 @@ class LibraryHomeViewModel(
 data class LibraryUiState(
     val setting: Setting,
     val bookmarkedPostsIds: List<PostId>,
-    val homePaging: Flow<PagingData<Post>>,
-    val supportedPaging: Flow<PagingData<Post>>,
+    val homePaging: PostList,
+    val supportedPaging: PostList,
 )
 
 @OptIn(ExperimentalTime::class)

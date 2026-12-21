@@ -14,6 +14,7 @@ sealed interface Destination {
     data class PostDetail(
         val postId: PostId,
         val pagingType: PagingType = PagingType.Unknown,
+        val listId: String? = null,
     ) : Destination {
         @Serializable
         enum class PagingType {
