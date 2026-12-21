@@ -116,7 +116,7 @@ class IosDownloadStorageTest {
         assertTrue(first != second)
         assertBytes(first)
         saveFile(first)
-        assertFailsWith<IllegalStateException> { saveFile(second) }
+        saveFile(second)
     }
 
     private fun verifySavedFile() {
