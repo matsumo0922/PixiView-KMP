@@ -46,7 +46,6 @@ import me.matsumo.fanbox.core.logs.logger.send
 import me.matsumo.fanbox.core.model.ThemeConfig
 import me.matsumo.fanbox.core.ui.ads.NativeAdsPreLoader
 import me.matsumo.fanbox.core.ui.theme.shouldUseDarkTheme
-import me.matsumo.fanbox.feature.service.DownloadPostService
 import me.matsumo.fanbox.feature.service.NotificationOpenRequests
 import me.matsumo.fanbox.feature.service.consumeNewMessageNotificationTap
 import me.matsumo.fanbox.feature.service.consumeNewPostNotificationTap
@@ -100,7 +99,6 @@ class MainActivity :
         }
 
         initAdsSdk()
-        startService(Intent(this, DownloadPostService::class.java))
 
         // プロセスの再生成で作り直されたときは、起動した intent を同じタップとして数え直さない
         if (savedInstanceState == null) handleNotificationTap(intent)

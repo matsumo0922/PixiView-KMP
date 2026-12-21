@@ -5,18 +5,16 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.withContext
-import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration
 
 /** 取得直前の実行可否を判定し、前面に戻るまで開始できないときは null を返す。 */
 internal interface DownloadExecution {
-    val drainsQueue: Boolean get() = true
-    suspend fun awaitQueue() = awaitForeground()
+    val requestInterval: Duration get() = Duration.ZERO
     suspend fun begin(window: DownloadWindow): DownloadLease?
     suspend fun awaitForeground() = Unit
     fun notifyInterrupted() = Unit
@@ -26,14 +24,6 @@ internal interface DownloadExecution {
 /** キューを処理する間のバックグラウンド実行の終了処理。 */
 internal fun interface DownloadLease {
     suspend fun end(isSuccessful: Boolean)
-}
-
-/** Android のバックグラウンド実行は既存のサービスが管理する。 */
-internal object ServiceExecution : DownloadExecution {
-    override val drainsQueue = false
-    override suspend fun begin(window: DownloadWindow) = DownloadLease { }
-
-    override suspend fun awaitQueue() = delay(500.milliseconds)
 }
 
 /** 実行権の取得に失敗した場合も、バックグラウンドへの遷移で処理を中断する。 */

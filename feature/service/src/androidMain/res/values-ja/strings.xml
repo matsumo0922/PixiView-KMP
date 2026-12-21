@@ -1,0 +1,5 @@
+<resources>
+    <string name="notify_download_channel_name">ダウンロード</string>
+    <string name="notify_download_channel_description">ダウンロードの進捗状況を通知します</string>
+    <string name="post_detail_downloading">ダウンロード中… (残り%1$d件)</string>
+</resources>

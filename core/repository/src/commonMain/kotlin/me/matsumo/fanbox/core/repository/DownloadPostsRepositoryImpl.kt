@@ -15,6 +15,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withTimeoutOrNull
 import me.matsumo.fanbox.core.common.util.recordException
 import me.matsumo.fanbox.core.datastore.SettingDataStore
 import me.matsumo.fanbox.core.logs.category.PostsLog
@@ -31,6 +32,8 @@ import me.matsumo.fanbox.core.model.fanbox.PostDetail.FileItem
 import me.matsumo.fanbox.core.model.fanbox.PostDetail.ImageItem
 import me.matsumo.fanbox.core.model.fanbox.PostId
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 import kotlin.uuid.Uuid
 
 internal fun <T : Any> createDownloadRepository(
@@ -39,7 +42,7 @@ internal fun <T : Any> createDownloadRepository(
     fanboxRepository: FanboxRepository,
     scope: CoroutineScope,
     parallelism: Int?,
-    execution: DownloadExecution = ServiceExecution,
+    execution: DownloadExecution,
 ): DownloadPostsRepository = DownloadPostsRepositoryImpl(
     storage = storage,
     getPostDetail = fanboxRepository::getPostDetail,
@@ -56,13 +59,14 @@ internal class DownloadPostsRepositoryImpl<T : Any>(
     private val getPostDetail: suspend (PostId) -> PostDetail,
     private val download: suspend (url: String, onDownload: (Float) -> Unit, onChunk: suspend (ByteArray) -> Unit) -> Unit,
     private val fileType: suspend () -> DownloadFileType,
-    private val scope: CoroutineScope,
+    scope: CoroutineScope,
     parallelism: Int?,
-    private val execution: DownloadExecution = ServiceExecution,
+    private val execution: DownloadExecution,
     private val reportFailure: (Throwable) -> Unit = ::recordException,
     private val logDownload: (Item, Boolean) -> Unit = ::sendDownloadLog,
 ) : DownloadPostsRepository {
     private val semaphore = parallelism?.let { Semaphore(it) }
+    private var lastCompletion: TimeMark? = null
     private val running = MutableStateFlow<DownloadRun?>(null)
     private val pending = MutableStateFlow(emptyList<FanboxDownloadItems>())
     private val state = MutableStateFlow<DownloadState>(DownloadState.None)
@@ -79,9 +83,9 @@ internal class DownloadPostsRepositoryImpl<T : Any>(
     }
 
     private suspend fun processQueue() {
-        if (execution.drainsQueue) pending.first { it.isNotEmpty() }
+        pending.first { it.isNotEmpty() }
 
-        execution.awaitQueue()
+        execution.awaitForeground()
 
         if (pending.value.isEmpty()) {
             state.value = DownloadState.None
@@ -95,19 +99,33 @@ internal class DownloadPostsRepositoryImpl<T : Any>(
             drain(session)
         }
 
-        // Android のサービスは次のポーリングで空になったことを検知する。
-        if (execution.drainsQueue) state.value = DownloadState.None
+        state.value = DownloadState.None
     }
 
     private suspend fun drain(session: DownloadSession) {
         while (session.isOpen) {
             currentCoroutineContext().ensureActive()
 
+            awaitRequestInterval()
+
             val request = pending.value.firstOrNull() ?: break
 
             processNext(session, request)
 
-            if (!execution.drainsQueue) break
+            if (execution.requestInterval.isPositive()) lastCompletion = TimeSource.Monotonic.markNow()
+        }
+    }
+
+    // 最初の要求は待たず、次の要求までの間隔はキューをまたいでも維持する。全件取消時は直ちに終了する。
+    private suspend fun awaitRequestInterval() {
+        val previous = lastCompletion ?: return
+
+        if (pending.value.isEmpty()) return
+
+        val remaining = execution.requestInterval - previous.elapsedNow()
+
+        withTimeoutOrNull(remaining) {
+            pending.first { it.isEmpty() }
         }
     }
 
@@ -328,14 +346,6 @@ internal class DownloadPostsRepositoryImpl<T : Any>(
     }
 
     override fun requestDownloadPost(post: Post, isIgnoreFiles: Boolean) {
-        if (execution.drainsQueue) {
-            enqueuePost(post, isIgnoreFiles)
-        } else {
-            scope.launch { enqueuePost(post, isIgnoreFiles) }
-        }
-    }
-
-    private fun enqueuePost(post: Post, isIgnoreFiles: Boolean) {
         enqueue(
             postId = post.id,
             title = post.title,

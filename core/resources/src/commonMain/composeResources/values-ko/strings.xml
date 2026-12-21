@@ -92,8 +92,6 @@
 설정에서 "기본으로 열기"를 켜고 "*.fanbox.cc" 링크를 추가하세요.</string>
     <string name="domain_validation_request_button">오픈 세팅</string>
     <string name="domain_validation_request_never_ask">다시는 묻지 마세요</string>
-    <string name="notify_download_channel_name">다운로드</string>
-    <string name="notify_download_channel_description">알림창에서 다운로드 상태를 확인하세요</string>
     <string name="notify_new_post_channel_name">새 게시물</string>
     <string name="notify_new_post_channel_description">후원 중·팔로우 중인 크리에이터의 새 게시물을 알려 드립니다</string>
     <string name="notify_new_post_title">%1$s의 새 게시물</string>
@@ -223,7 +221,6 @@
     <string name="post_detail_oldest_post">이전 포스트가 없습니다</string>
     <string name="post_detail_newest_post">다음 포스트가 없습니다</string>
     <string name="post_detail_all_posts">모든 포스트 보기</string>
-    <string name="post_detail_downloading">다운로드 중... (남은 %1$d개)</string>
     <string name="post_detail_open_browser">브라우저로 열기</string>
     <string name="post_image_download">이미지 다운로드</string>
     <string name="post_image_all_download">모든 이미지 다운로드</string>

@@ -99,8 +99,6 @@
     <string name="domain_validation_request_never_ask">今後表示しない</string>
 
     <!-- Notify -->
-    <string name="notify_download_channel_name">ダウンロード</string>
-    <string name="notify_download_channel_description">ダウンロードの進捗状況を通知します</string>
     <string name="notify_new_post_channel_name">新着投稿</string>
     <string name="notify_new_post_channel_description">支援中・フォロー中のクリエイターの新着投稿を通知します</string>
     <string name="notify_new_post_title">%1$s の新着投稿</string>
@@ -242,7 +240,6 @@
     <string name="post_detail_oldest_post">前の投稿はありません</string>
     <string name="post_detail_newest_post">次の投稿はありません</string>
     <string name="post_detail_all_posts">すべての投稿を見る</string>
-    <string name="post_detail_downloading">ダウンロード中… (残り%1$d件)</string>
     <string name="post_detail_open_browser">ブラウザで開く</string>
     <string name="post_image_download">この画像をダウンロード</string>
     <string name="post_image_all_download">すべての画像をダウンロード</string>
