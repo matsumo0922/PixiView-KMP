@@ -19,7 +19,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import me.matsumo.fanbox.core.billing.BillingClient
-import me.matsumo.fanbox.core.common.PixiViewConfig
 import me.matsumo.fanbox.core.common.util.suspendRunCatching
 import me.matsumo.fanbox.core.logs.category.AdsLog
 import me.matsumo.fanbox.core.logs.category.BillingLog
@@ -51,8 +50,6 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.ExperimentalTime
-import kotlin.uuid.ExperimentalUuidApi
-import kotlin.uuid.Uuid
 
 class PixiViewViewModel(
     private val settingRepository: SettingRepository,
@@ -60,7 +57,6 @@ class PixiViewViewModel(
     downloadPostsRepository: DownloadPostsRepository,
     launchLogRepository: LaunchLogRepository,
     private val billingClient: BillingClient,
-    private val pixiViewConfig: PixiViewConfig,
 ) : ViewModel() {
 
     private val loginStateFlow: MutableSharedFlow<LoginState> = MutableSharedFlow(replay = 1)
@@ -140,12 +136,7 @@ class PixiViewViewModel(
         }
 
         viewModelScope.launch {
-            settingRepository.setting.collectLatest {
-                LogConfigurator.configure(
-                    pixiViewConfig = pixiViewConfig,
-                    setting = it,
-                )
-            }
+            settingRepository.analyticsSettings.collect(LogConfigurator::configure)
         }
 
         viewModelScope.launch {
@@ -185,13 +176,6 @@ class PixiViewViewModel(
                 unsubscribeDetectedAtMillis = setting.plusUnsubscribeDetectedAtMillis,
                 isAnnualOfferShown = setting.shouldShowBillingRetentionAnnualOffer,
             ).send()
-        }
-    }
-
-    @OptIn(ExperimentalUuidApi::class, ExperimentalTime::class)
-    fun initPixiViewId() {
-        viewModelScope.launch {
-            settingRepository.setPixiViewId(Uuid.random().toString())
         }
     }
 

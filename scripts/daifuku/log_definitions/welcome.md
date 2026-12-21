@@ -13,10 +13,10 @@
 ## completed_onboarding
 オンボーディングを完了したときのログ
 
-- start_at: !string
+- start_at: !string 100
   - オンボーディングを開始した時間
 
-- end_at: !string
+- end_at: !string 100
   - オンボーディングを完了した時間
 
 - needed_time: !bigint
@@ -25,19 +25,19 @@
 ## login_checked
 ログイン画面で、ログインできたかを確かめたときのログ
 
-- method: !string 32
+- method: !string 100
   - ログインの方法。web は WebView、session_id は FANBOXSESSID の直接入力
-- trigger: !string 32
+- trigger: !string 100
   - 確かめた契機。redirect は戻り先の URL を開いたとき、fanbox_page はそれ以外の FANBOX のページを開いたとき、pop_blocked は /pop への遷移を抑止したとき、help はヘルプからログインを押したとき、input は FANBOXSESSID を入力したとき
-- result: !string 32
+- result: !string 100
   - 確かめた結果。logged_in / logged_out / session_unreadable / unverified のいずれか
-- error_kind: !string 32
+- error_kind: !string 100
   - 確かめられなかった理由（FanboxErrorKind の名前）。確かめられた場合は空文字
 
 ## web_login_closed
 WebView のログイン画面を閉じたときのログ
 
-- last_host: !string 2000
+- last_host: !string 100
   - 最後に読み込んだページのホスト。読み込んでいない場合は空文字
 - is_logged_in: !boolean
   - ログインできたかどうか
@@ -49,9 +49,9 @@ WebView のログイン画面を閉じたときのログ
 ## web_login_pop_detected
 通常ログインと強制再ログインの WebView で /pop への遷移を検知し、アプリの鍵で確認するために停止したときのログ
 
-- source: !string 32
+- source: !string 100
   - 検知した箇所。interceptor は RequestInterceptor、url_observer は URL 監視
-- mode: !string 16
+- mode: !string 100
   - /pop の URL に付いていた mode クエリ。register、verify、none、other
 - is_forced: !boolean
   - 強制 pop オプションが立っていたか
@@ -61,15 +61,15 @@ WebView のログイン画面を閉じたときのログ
 ## login_pop_probe
 ログイン画面でアプリ側の PoP 手続き（performPop）を試した結果のログ
 
-- result: !string 16
+- result: !string 100
   - 判定区分。accepted、rejected、indeterminate
 - steps: !string 100
   - 送った pop.* の手順と HTTP status。challenge:200,register:200 など
-- error_code: !string 32
+- error_code: !string 100
   - 最後の鍵ステップの error 値。無い場合は none
-- key_state: !string 16
+- key_state: !string 100
   - 手続きで使った鍵の状態。unused、loaded、created、recreated、unavailable、unknown
-- failure: !string 32
+- failure: !string 100
   - 失敗理由。none、csrf_unavailable、challenge_missing、key_unavailable、network、timeout、exception
 - elapsed_ms: !bigint
   - 試行にかかったミリ秒
@@ -77,17 +77,17 @@ WebView のログイン画面を閉じたときのログ
 ## login_pop_web_completed
 ログイン画面の WebView で /pop を通したあとにログイン確認が終わったときのログ
 
-- reason: !string 16
+- reason: !string 100
   - WebView の /pop を通した理由。アプリ側の事前試行が拒否された場合に rejected を送る
 - steps: !string 100
   - WebView 内で観測した pop.* の手順と HTTP status。無い場合は none
-- error_code: !string 32
+- error_code: !string 100
   - WebView 内で観測した最後の鍵ステップの error 値。無い場合は none
-- last_path: !string 32
+- last_path: !string 100
   - 完了直前の既知パス（先頭 1〜2 段、query なし）
-- pop_db: !string 16
+- pop_db: !string 100
   - WebView の indexedDB に fanbox_pop があるか。true、false、unknown
 - elapsed_s: !integer
   - /pop を通してから完了までにかかった秒数
-- login_result: !string 32
+- login_result: !string 100
   - ログイン確認の結果。logged_in、logged_out、session_unreadable、unverified

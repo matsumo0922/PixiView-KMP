@@ -130,23 +130,9 @@ class ColumnRepresentation
 end
 
 class Generator
-  def initialize
-    @common_category = categories[COMMON_CATEGORY_NAME]
-    raise 'Could not found common category. Please define common.md' unless @common_category
-  end
-
-  def generate_common_payload!(destination)
-    columns = @common_category.common_columns.reject(&:obsolete?).map { |column| ColumnRepresentation.new(column) }
-    template = File.open(File.join(TEMPLATE_DIR, 'CommonPayload.kt.erb')).read
-    b = binding
-    result = render(template, b)
-    File.open(destination, 'w').write(result)
-  end
-
   def generate_all_log_categories!(destination_dir)
     template = File.open(File.join(TEMPLATE_DIR, 'LogCategory.kt.erb')).read
-    categories.each do |name, original_category|
-      next if name == COMMON_CATEGORY_NAME
+    categories.each_value do |original_category|
       destination = File.join(destination_dir, "#{original_category.name.camelize}Log.kt")
       category = CategoryRepresentation.new(original_category)
       b = binding
@@ -166,5 +152,4 @@ class Generator
 end
 
 generator = Generator.new
-generator.generate_common_payload!(File.join(DESTINATION_ROOT, 'CommonPayload.kt'))
 generator.generate_all_log_categories!(File.join(DESTINATION_ROOT, 'category'))

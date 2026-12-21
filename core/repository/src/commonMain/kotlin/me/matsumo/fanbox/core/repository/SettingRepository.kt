@@ -3,7 +3,9 @@ package me.matsumo.fanbox.core.repository
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import me.matsumo.fanbox.core.datastore.SettingDataStore
 import me.matsumo.fanbox.core.model.BillingPlusStatus
@@ -23,7 +25,9 @@ interface SettingRepository {
     val storedSetting: Flow<Setting>
     val updatePlusMode: Flow<Boolean>
 
-    suspend fun setPixiViewId(id: String)
+    /** 初回の ID 発行と保存が完了した設定だけを通知する。 */
+    val analyticsSettings: Flow<Setting>
+
     suspend fun setAgreedPrivacyPolicy(isAgreed: Boolean)
     suspend fun setAgreedTermsOfService(isAgreed: Boolean)
     suspend fun setThemeConfig(themeConfig: ThemeConfig)
@@ -63,9 +67,9 @@ class SettingRepositoryImpl(private val settingDataStore: SettingDataStore) : Se
 
     override val storedSetting: Flow<Setting> = settingDataStore.storedSetting
 
-    override suspend fun setPixiViewId(id: String) {
-        settingDataStore.setPixiViewId(id)
-    }
+    override val analyticsSettings = storedSetting
+        .map(settingDataStore::withPixiViewId)
+        .distinctUntilChanged()
 
     override suspend fun setAgreedPrivacyPolicy(isAgreed: Boolean) {
         settingDataStore.setAgreedPrivacyPolicy(isAgreed)

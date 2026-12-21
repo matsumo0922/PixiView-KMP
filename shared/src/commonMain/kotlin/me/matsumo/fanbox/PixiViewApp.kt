@@ -137,7 +137,6 @@ fun PixiViewApp(
                     PixiViewScreen(
                         modifier = Modifier.fillMaxSize(),
                         uiState = uiState,
-                        onRequestInitPixiViewId = viewModel::initPixiViewId,
                         onRequestFirstLaunchFlag = viewModel::initFirstLaunchTime,
                         onRequestUpdateState = viewModel::updateState,
                         onRequestRelogin = viewModel::relogin,

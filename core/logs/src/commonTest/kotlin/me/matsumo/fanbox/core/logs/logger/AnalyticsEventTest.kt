@@ -1,5 +1,6 @@
 package me.matsumo.fanbox.core.logs.logger
 
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import me.matsumo.fanbox.core.model.Setting
@@ -25,17 +26,46 @@ class AnalyticsEventTest {
         assertEquals("posts_download", event.name)
         assertEquals(
             expected = mapOf(
-                "event_category" to "posts",
-                "event_name" to "download",
                 "count" to 42L,
                 "ratio" to 1.5,
                 "is_success" to "false",
-                "post_id" to 123L,
-                "price" to 2.75,
+                "post_id" to "00123",
+                "price" to "2.75",
                 "extension" to "gif",
             ),
             actual = event.parameters,
         )
+    }
+
+    @Test
+    fun omitsNullAndLimitsTextWithoutSplittingSurrogatePairs() {
+        val prefix = "あ".repeat(99) + "😀"
+        val log = buildJsonObject {
+            put("new_value", prefix + "余")
+            put("old_value", prefix)
+            put("unsubscribe_detected_at_millis", JsonNull)
+        }
+
+        assertEquals(
+            expected = mapOf("new_value" to prefix, "old_value" to prefix),
+            actual = log.toAnalyticsEvent().parameters,
+        )
+    }
+
+    @Test
+    fun mapsEachFlagIndependently() {
+        val setting = Setting.default()
+
+        for ((name, enabled) in mapOf(
+            "is_plus" to setting.copy(isPlusMode = true),
+            "is_developer" to setting.copy(isDeveloperMode = true),
+            "is_tester" to setting.copy(isTestUser = true),
+        )) {
+            assertEquals(
+                expected = setOf(name),
+                actual = enabled.analyticsUserProperties().filterValues { it }.keys,
+            )
+        }
     }
 
     @Test

@@ -33,7 +33,7 @@ internal interface NewContentCheckState {
 
     suspend fun generation(type: NewContentType): Int
     suspend fun loadSetting(): Setting
-    fun configure(setting: Setting)
+    suspend fun configure(setting: Setting)
     suspend fun hasSession(): Boolean
     suspend fun clear(type: NewContentType)
     suspend fun lastSeen(type: NewContentType): Instant?

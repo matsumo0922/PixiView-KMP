@@ -1,5 +1,6 @@
 package me.matsumo.fanbox.core.logs.logger
 
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.jsonPrimitive
@@ -12,10 +13,14 @@ internal data class AnalyticsEvent(val name: String, val parameters: Map<String,
 internal fun JsonObject.toAnalyticsEvent(): AnalyticsEvent {
     val category = get("event_category")?.jsonPrimitive?.content
     val event = get("event_name")?.jsonPrimitive?.content
-    val parameters = mapValues { (_, element) ->
+    val parameters = filter { (key, element) ->
+        val metadata = key == "event_category" || key == "event_name"
+
+        !metadata && element != JsonNull
+    }.mapValues { (_, element) ->
         val value = element.jsonPrimitive
 
-        value.longOrNull ?: value.doubleOrNull ?: value.content
+        if (value.isString) value.content.limitLength() else value.longOrNull ?: value.doubleOrNull ?: value.content
     }
 
     return AnalyticsEvent(
@@ -23,6 +28,26 @@ internal fun JsonObject.toAnalyticsEvent(): AnalyticsEvent {
         parameters = parameters,
     )
 }
+
+// サロゲートペアの途中で切らず、先頭の 100 コードポイントを送る。
+private fun String.limitLength(): String {
+    if (length <= 100) return this
+
+    var end = 0
+    var count = 0
+    while (end < length && count < 100) {
+        end += if (hasSurrogatePairAt(end)) 2 else 1
+        count++
+    }
+
+    return substring(0, end)
+}
+
+internal fun Setting.analyticsUserProperties(): Map<String, Boolean> = mapOf(
+    "is_plus" to isPlusMode,
+    "is_developer" to isDeveloperMode,
+    "is_tester" to isTestUser,
+)
 
 internal fun Setting.crashReportKeys(): Map<String, Any> = mapOf(
     "pixiViewId" to pixiViewId,

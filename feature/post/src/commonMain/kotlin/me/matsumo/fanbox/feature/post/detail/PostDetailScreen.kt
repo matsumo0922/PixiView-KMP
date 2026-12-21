@@ -341,9 +341,8 @@ private fun PostDetailView(
             onClickCommentReply = { body, parent, root ->
                 PostsLog.comment(
                     postId = postId.value,
-                    comment = body,
-                    parentFanboxCommentId = parent.value,
-                    rootFanboxCommentId = root.value,
+                    parentCommentId = parent.value,
+                    rootCommentId = root.value,
                 ).send()
 
                 viewModel.commentReply(postId, body, parent, root)
