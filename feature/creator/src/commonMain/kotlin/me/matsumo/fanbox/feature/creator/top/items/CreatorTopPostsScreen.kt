@@ -37,7 +37,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.paging.LoadState
 import app.cash.paging.compose.LazyPagingItems
-import app.cash.paging.compose.itemKey
 import coil3.compose.LocalPlatformContext
 import coil3.compose.SubcomposeAsyncImage
 import coil3.request.ImageRequest
@@ -47,14 +46,12 @@ import me.matsumo.fanbox.core.model.fanbox.CreatorId
 import me.matsumo.fanbox.core.model.fanbox.Post
 import me.matsumo.fanbox.core.model.fanbox.PostId
 import me.matsumo.fanbox.core.model.fanbox.Tag
-import me.matsumo.fanbox.core.ui.ads.NativeAdView
+import me.matsumo.fanbox.core.ui.ads.postsWithAds
 import me.matsumo.fanbox.core.ui.component.PostGridItem
 import me.matsumo.fanbox.core.ui.component.PostItem
 import me.matsumo.fanbox.core.ui.extensition.FadePlaceHolder
 import me.matsumo.fanbox.core.ui.extensition.LocalNavigationType
 import me.matsumo.fanbox.core.ui.extensition.PixiViewNavigationType
-import me.matsumo.fanbox.core.ui.extensition.Platform
-import me.matsumo.fanbox.core.ui.extensition.currentPlatform
 import me.matsumo.fanbox.core.ui.extensition.drawVerticalScrollbar
 import me.matsumo.fanbox.core.ui.extensition.fanboxHeader
 import me.matsumo.fanbox.core.ui.theme.bold
@@ -75,9 +72,6 @@ internal fun CreatorTopPostsScreen(
     onClickPlanList: (CreatorId) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val adOffset: Int
-    val adInterval: Int
-
     val columns = if (setting.isUseGridMode) {
         when (LocalNavigationType.current.type) {
             PixiViewNavigationType.BottomNavigation -> 2
@@ -94,20 +88,10 @@ internal fun CreatorTopPostsScreen(
         }
     }
 
-    if (currentPlatform == Platform.Android) {
-        adOffset = 3
-        adInterval = 4
-    } else {
-        adOffset = 1
-        adInterval = 3
-    }
-
     PagingItems(
         modifier = modifier,
         state = state,
         columns = columns,
-        adOffset = adOffset,
-        adInterval = adInterval,
         pagingAdapter = pagingAdapter,
         setting = setting,
         creatorTags = creatorTags,
@@ -126,8 +110,6 @@ internal fun CreatorTopPostsScreen(
 private fun PagingItems(
     state: LazyGridState,
     columns: Int,
-    adOffset: Int,
-    adInterval: Int,
     setting: Setting,
     bookmarkedPostIds: ImmutableList<PostId>,
     pagingAdapter: LazyPagingItems<Post>,
@@ -168,51 +150,35 @@ private fun PagingItems(
             }
         }
 
-        items(
-            count = pagingAdapter.itemCount + if (setting.hasPrivilege) 0 else (pagingAdapter.itemCount / adInterval),
-            key = { index ->
-                creatorPostItemKey(
-                    pagingAdapter = pagingAdapter,
-                    index = index,
-                    hasPrivilege = setting.hasPrivilege,
-                    adOffset = adOffset,
-                    adInterval = adInterval,
-                )
-            },
-        ) { index ->
-            if ((index + adOffset) % adInterval == 0 && !setting.hasPrivilege) {
-                NativeAdView(
-                    modifier = Modifier.fillMaxSize(),
-                    key = "creator-$index",
+        postsWithAds(
+            posts = pagingAdapter,
+            hasPrivilege = setting.hasPrivilege,
+            adKeyPrefix = "creator",
+        ) { post ->
+            if (isGridMode) {
+                PostGridItem(
+                    modifier = Modifier.fillMaxWidth(),
+                    post = post,
+                    isHideAdultContents = setting.isHideAdultContents,
+                    isOverrideAdultContents = setting.isAllowedShowAdultContents,
+                    onClickPost = onClickPost,
                 )
             } else {
-                pagingAdapter[if (setting.hasPrivilege) index else index - ((index + adOffset) / adInterval)]?.let { post ->
-                    if (isGridMode) {
-                        PostGridItem(
-                            modifier = Modifier.fillMaxWidth(),
-                            post = post,
-                            isHideAdultContents = setting.isHideAdultContents,
-                            isOverrideAdultContents = setting.isAllowedShowAdultContents,
-                            onClickPost = onClickPost,
-                        )
-                    } else {
-                        PostItem(
-                            modifier = Modifier.fillMaxSize(),
-                            post = post,
-                            isBookmarked = bookmarkedPostIds.contains(post.id),
-                            isHideAdultContents = setting.isHideAdultContents,
-                            isOverrideAdultContents = setting.isAllowedShowAdultContents,
-                            isTestUser = setting.isTestUser,
-                            onClickPost = onClickPost,
-                            onClickCreator = onClickCreator,
-                            onClickPlanList = onClickPlanList,
-                            onClickLike = onClickPostLike,
-                            onClickBookmark = { _, isBookmarked ->
-                                onClickPostBookmark.invoke(post, isBookmarked)
-                            },
-                        )
-                    }
-                }
+                PostItem(
+                    modifier = Modifier.fillMaxSize(),
+                    post = post,
+                    isBookmarked = bookmarkedPostIds.contains(post.id),
+                    isHideAdultContents = setting.isHideAdultContents,
+                    isOverrideAdultContents = setting.isAllowedShowAdultContents,
+                    isTestUser = setting.isTestUser,
+                    onClickPost = onClickPost,
+                    onClickCreator = onClickCreator,
+                    onClickPlanList = onClickPlanList,
+                    onClickLike = onClickPostLike,
+                    onClickBookmark = { _, isBookmarked ->
+                        onClickPostBookmark.invoke(post, isBookmarked)
+                    },
+                )
             }
         }
 
@@ -307,19 +273,4 @@ private fun TagItem(
             }
         }
     }
-}
-
-private fun creatorPostItemKey(
-    pagingAdapter: LazyPagingItems<Post>,
-    index: Int,
-    hasPrivilege: Boolean,
-    adOffset: Int,
-    adInterval: Int,
-): Any = when {
-    // 同じ投稿がページ境界に現れても key が衝突しないよう index を併用する。
-    hasPrivilege -> pagingAdapter.itemKey { "${it.id.value}-$index" }(index)
-
-    (index + adOffset) % adInterval == 0 -> "ad-$index"
-
-    else -> pagingAdapter.itemKey { "${it.id.value}-$index" }(index - ((index + adOffset) / adInterval))
 }

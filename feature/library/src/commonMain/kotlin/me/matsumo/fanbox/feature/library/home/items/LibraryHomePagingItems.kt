@@ -16,13 +16,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.paging.LoadState
 import app.cash.paging.compose.LazyPagingItems
-import app.cash.paging.compose.itemKey
 import kotlinx.collections.immutable.ImmutableList
 import me.matsumo.fanbox.core.model.Setting
 import me.matsumo.fanbox.core.model.fanbox.CreatorId
 import me.matsumo.fanbox.core.model.fanbox.Post
 import me.matsumo.fanbox.core.model.fanbox.PostId
-import me.matsumo.fanbox.core.ui.ads.NativeAdView
+import me.matsumo.fanbox.core.ui.ads.postsWithAds
 import me.matsumo.fanbox.core.ui.component.PostGridItem
 import me.matsumo.fanbox.core.ui.component.PostItem
 import me.matsumo.fanbox.core.ui.extensition.drawVerticalScrollbar
@@ -35,8 +34,6 @@ internal const val LIBRARY_HOME_HEADER_KEY = "header"
 internal fun LibraryHomePagingItems(
     state: LazyGridState,
     columns: Int,
-    adOffset: Int,
-    adInterval: Int,
     pagingAdapter: LazyPagingItems<Post>,
     setting: Setting,
     bookmarkedPostsIds: ImmutableList<PostId>,
@@ -59,53 +56,35 @@ internal fun LibraryHomePagingItems(
     ) {
         headerItem(header)
 
-        items(
-            count = pagingAdapter.itemCount + if (setting.hasPrivilege) 0 else (pagingAdapter.itemCount / adInterval),
-            key = { index ->
-                when {
-                    // fankt 0.1.0 で uniqueValue が削除された。ID だけではページングの境界で同じ
-                    // 投稿が二度返ったときに Key was already used になるため index を併用する。
-                    setting.hasPrivilege -> pagingAdapter.itemKey { "${it.id.value}-$index" }(index)
-
-                    (index + adOffset) % adInterval == 0 -> "ad-$index"
-
-                    else -> pagingAdapter.itemKey { "${it.id.value}-$index" }(index - ((index + adOffset) / adInterval))
-                }
-            },
-        ) { index ->
-            if ((index + adOffset) % adInterval == 0 && !setting.hasPrivilege) {
-                NativeAdView(
-                    modifier = Modifier.fillMaxSize(),
-                    key = "library-$index",
+        postsWithAds(
+            posts = pagingAdapter,
+            hasPrivilege = setting.hasPrivilege,
+            adKeyPrefix = "library",
+        ) { post ->
+            if (isGridMode) {
+                PostGridItem(
+                    modifier = Modifier.fillMaxWidth(),
+                    post = post,
+                    isHideAdultContents = setting.isHideAdultContents,
+                    isOverrideAdultContents = setting.isAllowedShowAdultContents,
+                    onClickPost = onClickPost,
                 )
             } else {
-                pagingAdapter[if (setting.hasPrivilege) index else index - ((index + adOffset) / adInterval)]?.let { post ->
-                    if (isGridMode) {
-                        PostGridItem(
-                            modifier = Modifier.fillMaxWidth(),
-                            post = post,
-                            isHideAdultContents = setting.isHideAdultContents,
-                            isOverrideAdultContents = setting.isAllowedShowAdultContents,
-                            onClickPost = onClickPost,
-                        )
-                    } else {
-                        PostItem(
-                            modifier = Modifier.fillMaxSize(),
-                            post = post,
-                            isBookmarked = bookmarkedPostsIds.contains(post.id),
-                            isHideAdultContents = setting.isHideAdultContents,
-                            isOverrideAdultContents = setting.isAllowedShowAdultContents,
-                            isTestUser = setting.isTestUser,
-                            onClickPost = onClickPost,
-                            onClickCreator = onClickCreator,
-                            onClickPlanList = onClickPlanList,
-                            onClickLike = onClickPostLike,
-                            onClickBookmark = { _, isBookmarked ->
-                                onClickPostBookmark.invoke(post, isBookmarked)
-                            },
-                        )
-                    }
-                }
+                PostItem(
+                    modifier = Modifier.fillMaxSize(),
+                    post = post,
+                    isBookmarked = bookmarkedPostsIds.contains(post.id),
+                    isHideAdultContents = setting.isHideAdultContents,
+                    isOverrideAdultContents = setting.isAllowedShowAdultContents,
+                    isTestUser = setting.isTestUser,
+                    onClickPost = onClickPost,
+                    onClickCreator = onClickCreator,
+                    onClickPlanList = onClickPlanList,
+                    onClickLike = onClickPostLike,
+                    onClickBookmark = { _, isBookmarked ->
+                        onClickPostBookmark.invoke(post, isBookmarked)
+                    },
+                )
             }
         }
 
