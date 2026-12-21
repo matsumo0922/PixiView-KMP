@@ -114,7 +114,7 @@ bundle exec ruby scripts/daifuku/generate-log-classes.rb
 ./gradlew :core:logs:testAndroidHostTest :core:logs:detekt
 ```
 
-5. [DebugView](https://firebase.google.com/docs/analytics/debugview) または専用端末の SDK ログで、送信順、パラメータ、成功・失敗時の回数を確認する。登録が必要なものは GA4 で表の範囲と名前を照合して登録し、Data API のメタデータを確認する。
+5. Android の Logcat または Xcode のコンソールで `Analytics:` を検索する。`Napier.d` は SDK に渡す直前にイベント名と、型変換・文字列の切り詰め・null の除外を適用したパラメータを JSON で出力する。初期化待ちのイベントは保留を解除して送信するときに出力する。[DebugView](https://firebase.google.com/docs/analytics/debugview) または専用端末の SDK ログで、送信順、パラメータ、成功・失敗時の回数を確認する。登録が必要なものは GA4 で表の範囲と名前を照合して登録し、Data API のメタデータを確認する。
 
 ## 集計
 

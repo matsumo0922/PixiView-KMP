@@ -32,7 +32,7 @@ class LogSenderImpl(context: Context) : LogSender {
     }
 
     override fun sendLog(log: JsonObject) {
-        val event = log.toAnalyticsEvent()
+        val event = log.prepareAnalyticsEvent()
 
         analytics.logEvent(event.name) {
             for ((name, value) in event.parameters) {

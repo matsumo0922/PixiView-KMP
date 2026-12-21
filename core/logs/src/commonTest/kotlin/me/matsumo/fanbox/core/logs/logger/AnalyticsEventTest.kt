@@ -1,14 +1,51 @@
 package me.matsumo.fanbox.core.logs.logger
 
+import io.github.aakira.napier.Antilog
+import io.github.aakira.napier.LogLevel
+import io.github.aakira.napier.Napier
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import me.matsumo.fanbox.core.logs.category.BillingLog
 import me.matsumo.fanbox.core.model.Setting
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 /** Android の送信形式を両 OS の共通変換で維持する。 */
 class AnalyticsEventTest {
+    @Test
+    fun logsOnlyTheConvertedEventAtDebugLevel() {
+        val messages = mutableListOf<String?>()
+        val recorder = object : Antilog() {
+            override fun performLog(
+                priority: LogLevel,
+                tag: String?,
+                throwable: Throwable?,
+                message: String?,
+            ) {
+                if (priority == LogLevel.DEBUG) messages.add(message)
+            }
+        }
+        val prefix = "a".repeat(100)
+        val log = BillingLog.retentionPromptShown(
+            planType = prefix + "x",
+            unsubscribeDetectedAtMillis = null,
+            isAnnualOfferShown = false,
+        )
+
+        Napier.base(recorder)
+        try {
+            log.properties.prepareAnalyticsEvent()
+        } finally {
+            Napier.takeLogarithm(recorder)
+        }
+
+        assertEquals(
+            expected = """Analytics: billing_retention_prompt_shown {"plan_type":"$prefix","is_annual_offer_shown":"false"}""",
+            actual = messages.single(),
+        )
+    }
+
     @Test
     fun buildsEventNameAndPreservesParameterTypes() {
         val log = buildJsonObject {
