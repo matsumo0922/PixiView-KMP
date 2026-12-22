@@ -27,7 +27,11 @@ sealed interface Destination {
     }
 
     @Serializable
-    data class PostImage(val postId: PostId, val index: Int) : Destination
+    data class PostImage(
+        val postId: PostId,
+        val index: Int,
+        val articleImages: ArticleImageOptions = ArticleImageOptions(),
+    ) : Destination
 
     @Serializable
     data class PostSearch(

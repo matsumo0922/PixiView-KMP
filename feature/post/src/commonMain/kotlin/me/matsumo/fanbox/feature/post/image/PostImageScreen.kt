@@ -17,16 +17,18 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import me.matsumo.fanbox.core.model.Destination
 import me.matsumo.fanbox.core.model.ScreenState
 import me.matsumo.fanbox.core.model.fanbox.PostDetail
-import me.matsumo.fanbox.core.model.fanbox.PostId
 import me.matsumo.fanbox.core.resources.Res
 import me.matsumo.fanbox.core.resources.queue_added
 import me.matsumo.fanbox.core.resources.queue_added_action
@@ -46,14 +48,14 @@ import kotlin.time.Duration.Companion.seconds
 
 @Composable
 internal fun PostImageRoute(
-    postId: PostId,
-    postImageIndex: Int,
+    destination: Destination.PostImage,
     navigateTo: (Destination) -> Unit,
     terminate: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: PostImageViewModel = koinViewModel(),
     snackExtension: ToastExtension = koinInject(),
 ) {
+    val postId = destination.postId
     val scope = rememberCoroutineScope()
     val snackbarHostState = LocalSnackbarHostState.current
     val screenState by viewModel.screenState.collectAsStateWithLifecycle()
@@ -70,27 +72,39 @@ internal fun PostImageRoute(
         retryAction = { viewModel.fetch(postId) },
         terminate = { terminate.invoke() },
     ) { uiState ->
-        PostImageScreen(
-            modifier = Modifier.fillMaxSize(),
-            imageIndex = postImageIndex,
-            postDetail = uiState.postDetail,
-            onClickDownload = {
-                scope.launch {
-                    viewModel.downloadImages(uiState.postDetail.id, uiState.postDetail.title, it)
-                    snackExtension.show(
-                        snackbarHostState = snackbarHostState,
-                        message = Res.string.queue_added,
-                        label = Res.string.queue_added_action,
-                        callback = { result ->
-                            if (result == SnackbarResult.ActionPerformed) {
-                                navigateTo(Destination.DownloadQueue)
-                            }
-                        },
-                    )
-                }
-            },
-            onTerminate = terminate,
-        )
+        val images = remember(uiState.postDetail.body, destination.articleImages) {
+            uiState.postDetail.body.viewerImages(destination.articleImages).toImmutableList()
+        }
+
+        // 投稿の再取得で開始位置が範囲外になった場合は Pager を作成しない。
+        if (destination.index !in images.indices) {
+            val latestTerminate by rememberUpdatedState(terminate)
+
+            LaunchedEffect(destination) { latestTerminate() }
+        } else {
+            PostImageScreen(
+                modifier = Modifier.fillMaxSize(),
+                imageIndex = destination.index,
+                images = images,
+                postDetail = uiState.postDetail,
+                onClickDownload = {
+                    scope.launch {
+                        viewModel.downloadImages(uiState.postDetail.id, uiState.postDetail.title, it)
+                        snackExtension.show(
+                            snackbarHostState = snackbarHostState,
+                            message = Res.string.queue_added,
+                            label = Res.string.queue_added_action,
+                            callback = { result ->
+                                if (result == SnackbarResult.ActionPerformed) {
+                                    navigateTo(Destination.DownloadQueue)
+                                }
+                            },
+                        )
+                    }
+                },
+                onTerminate = terminate,
+            )
+        }
     }
 }
 
@@ -98,12 +112,17 @@ internal fun PostImageRoute(
 @Composable
 private fun PostImageScreen(
     imageIndex: Int,
+    images: ImmutableList<PostDetail.ImageItem>,
     postDetail: PostDetail,
     onClickDownload: (List<PostDetail.ImageItem>) -> Unit,
     onTerminate: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val pagerState = rememberPagerState(initialPage = imageIndex) { postDetail.body.imageItems.size }
+    val pagerState = rememberPagerState(
+        initialPage = imageIndex,
+        pageCount = { images.size },
+    )
+
     var isShowMenu by remember { mutableStateOf(false) }
     var isTopBarVisible by remember { mutableStateOf(true) }
 
@@ -133,7 +152,7 @@ private fun PostImageScreen(
                         modifier = Modifier
                             .align(Alignment.Center)
                             .fillMaxWidth(),
-                        item = postDetail.body.imageItems[index],
+                        item = images[index],
                         isViewer = true,
                         loading = { IndicatorPlaceHolder() },
                         page = GifPage(
@@ -164,7 +183,13 @@ private fun PostImageScreen(
         if (isShowMenu) {
             PostImageMenuDialog(
                 onClickDownload = {
-                    onClickDownload.invoke(listOf(postDetail.body.imageItems[pagerState.settledPage]))
+                    val image = images.getOrNull(pagerState.settledPage)
+
+                    if (image != null) {
+                        val selection = listOf(image)
+
+                        onClickDownload(selection)
+                    }
                 },
                 onClickAllDownload = { onClickDownload.invoke(postDetail.body.imageItems) },
                 onDismissRequest = { isShowMenu = false },

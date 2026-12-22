@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import kotlinx.collections.immutable.ImmutableList
+import me.matsumo.fanbox.core.model.ArticleImageOptions
 import me.matsumo.fanbox.core.model.Setting
 import me.matsumo.fanbox.core.model.fanbox.CreatorId
 import me.matsumo.fanbox.core.model.fanbox.Post
@@ -24,7 +25,7 @@ import me.matsumo.fanbox.core.resources.Res
 import me.matsumo.fanbox.core.resources.post_detail_unsupported_content
 import me.matsumo.fanbox.core.ui.component.AdultContentThumbnail
 import me.matsumo.fanbox.core.ui.component.PostItem
-import me.matsumo.fanbox.core.ui.extensition.LocalFanboxMetadata
+import me.matsumo.fanbox.feature.post.image.previewImage
 import org.jetbrains.compose.resources.stringResource
 import sh.calvin.autolinktext.rememberAutoLinkText
 
@@ -34,8 +35,7 @@ internal fun LazyListScope.postDetailArticleHeader(
     content: Body.Article,
     setting: Setting,
     bookmarkedPostIds: ImmutableList<PostId>,
-    isAdultContents: Boolean,
-    isAutoImagePreview: Boolean,
+    articleImages: ArticleImageOptions,
     onClickPost: (PostId) -> Unit,
     onClickPostLike: (PostId) -> Unit,
     onClickPostBookmark: (Post, Boolean) -> Unit,
@@ -51,8 +51,7 @@ internal fun LazyListScope.postDetailArticleHeader(
             content = content,
             setting = setting,
             bookmarkedPostIds = bookmarkedPostIds,
-            isAdultContents = isAdultContents,
-            isAutoImagePreview = isAutoImagePreview,
+            articleImages = articleImages,
             onClickPost = onClickPost,
             onClickPostLike = onClickPostLike,
             onClickPostBookmark = onClickPostBookmark,
@@ -70,8 +69,7 @@ private fun PostDetailArticleBlock(
     content: Body.Article,
     setting: Setting,
     bookmarkedPostIds: ImmutableList<PostId>,
-    isAdultContents: Boolean,
-    isAutoImagePreview: Boolean,
+    articleImages: ArticleImageOptions,
     onClickPost: (PostId) -> Unit,
     onClickPostLike: (PostId) -> Unit,
     onClickPostBookmark: (Post, Boolean) -> Unit,
@@ -81,8 +79,6 @@ private fun PostDetailArticleBlock(
     onClickDownload: (List<ImageItem>) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val metadata = LocalFanboxMetadata.current
-
     when (block) {
         is Block.Text -> {
             ArticleTextItem(
@@ -92,8 +88,7 @@ private fun PostDetailArticleBlock(
         }
 
         is Block.Image -> {
-            val shouldHideAdultContent = !setting.isAllowedShowAdultContents && metadata.context?.user?.showAdultContent == false && isAdultContents
-            if (shouldHideAdultContent) {
+            if (block.previewImage(articleImages) == null) {
                 AdultContentThumbnail(
                     modifier = modifier
                         .fillMaxWidth()
@@ -113,9 +108,9 @@ private fun PostDetailArticleBlock(
         }
 
         is Block.File -> {
-            val imageItem = block.item.asImageItem()
+            val imageItem = block.previewImage(articleImages)
 
-            if (isAutoImagePreview && imageItem != null) {
+            if (imageItem != null) {
                 PostDetailImageItem(
                     modifier = modifier,
                     item = imageItem,

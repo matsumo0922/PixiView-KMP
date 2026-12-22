@@ -70,6 +70,7 @@ import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import me.matsumo.fanbox.core.common.util.format
+import me.matsumo.fanbox.core.model.ArticleImageOptions
 import me.matsumo.fanbox.core.model.BillingReferrer
 import me.matsumo.fanbox.core.model.Destination
 import me.matsumo.fanbox.core.model.ScreenState
@@ -98,6 +99,7 @@ import me.matsumo.fanbox.core.ui.ads.BannerAdView
 import me.matsumo.fanbox.core.ui.ads.NativeAdView
 import me.matsumo.fanbox.core.ui.appName
 import me.matsumo.fanbox.core.ui.extensition.FadePlaceHolder
+import me.matsumo.fanbox.core.ui.extensition.LocalFanboxMetadata
 import me.matsumo.fanbox.core.ui.extensition.NavigatorExtension
 import me.matsumo.fanbox.core.ui.extensition.OverlayText
 import me.matsumo.fanbox.core.ui.extensition.ToastExtension
@@ -122,6 +124,7 @@ import me.matsumo.fanbox.feature.post.detail.items.postDetailTagsSection
 import me.matsumo.fanbox.feature.post.gif.GifPage
 import me.matsumo.fanbox.feature.post.gif.LocalGifList
 import me.matsumo.fanbox.feature.post.gif.LocalGifPage
+import me.matsumo.fanbox.feature.post.image.viewerIndex
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
@@ -282,6 +285,15 @@ private fun PostDetailPager(
     }
 }
 
+private fun PostDetailUiState.articleImageOptions(showAdultContent: Boolean?): ArticleImageOptions {
+    val hideImageBlocks = !setting.isAllowedShowAdultContents && showAdultContent == false && postDetail.hasAdultContent
+
+    return ArticleImageOptions(
+        isAutoImagePreview = setting.isAutoImagePreview,
+        hideImageBlocks = hideImageBlocks,
+    )
+}
+
 @Composable
 private fun PostDetailView(
     navigatorExtension: NavigatorExtension,
@@ -312,8 +324,11 @@ private fun PostDetailView(
     ) { uiState ->
         if ((screenState as? ScreenState.Idle)?.data === uiState) TrackPost(uiState.postDetail)
 
+        val articleImages = uiState.articleImageOptions(LocalFanboxMetadata.current.context?.user?.showAdultContent)
+
         PostDetailScreen(
             modifier = Modifier.fillMaxSize(),
+            articleImages = articleImages,
             revealState = revealState,
             shouldShowReveal = shouldShowReveal,
             postDetail = uiState.postDetail,
@@ -351,8 +366,16 @@ private fun PostDetailView(
             },
             onClickCreator = { navigateTo(Destination.CreatorTop(it, false)) },
             onClickImage = { item ->
-                uiState.postDetail.body.imageItems.indexOf(item).let { index ->
-                    navigateTo(Destination.PostImage(postId, index))
+                val index = uiState.postDetail.body.viewerIndex(item, articleImages)
+
+                if (index != null) {
+                    val destination = Destination.PostImage(
+                        postId = postId,
+                        index = index,
+                        articleImages = articleImages,
+                    )
+
+                    navigateTo(destination)
                 }
             },
             onClickFile = {
@@ -409,6 +432,7 @@ private fun PostDetailView(
 @Composable
 private fun PostDetailScreen(
     revealState: RevealState,
+    articleImages: ArticleImageOptions,
     postDetail: PostDetail,
     comments: PageOffsetInfo<Comment>,
     creatorDetail: CreatorDetail,
@@ -494,6 +518,7 @@ private fun PostDetailScreen(
             }
 
             postDetailItems(
+                articleImages = articleImages,
                 post = postDetail,
                 setting = setting,
                 bookmarkedPostIds = bookmarkedPostIds,
