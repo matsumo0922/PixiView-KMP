@@ -10,6 +10,7 @@ import kotlinx.coroutines.launch
 import me.matsumo.fanbox.core.common.util.recordDiagnostic
 import me.matsumo.fanbox.core.common.util.setCrashReportKey
 import me.matsumo.fanbox.core.logs.category.GuestLog
+import me.matsumo.fanbox.core.logs.logger.ApplicationVisibility
 import me.matsumo.fanbox.core.logs.logger.LogConfigurator
 import me.matsumo.fanbox.core.logs.logger.send
 import me.matsumo.fanbox.core.model.GuestSource
@@ -53,11 +54,17 @@ internal class GuestEventReporter(private val scope: CoroutineScope) {
 
     // guest はログの送信先の設定より先にロードされうる。設定前に送ると失敗するため、設定を待ってから送る。
     private fun reportLoaded(version: String) {
+        val trigger = when (ApplicationVisibility.foreground) {
+            true -> "foreground"
+            false -> "background"
+            null -> null
+        }
+
         setCrashReportKey("guestBundleVersion", version)
 
         scope.launch {
             LogConfigurator.isConfigured.first { it }
-            GuestLog.loaded(version).send()
+            GuestLog.loaded(version = version, trigger = trigger).send()
         }
     }
 }

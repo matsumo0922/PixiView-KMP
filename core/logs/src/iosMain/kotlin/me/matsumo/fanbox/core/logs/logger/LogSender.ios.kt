@@ -22,17 +22,19 @@ fun registerAnalyticsReporter(reporter: AnalyticsReporter?) {
 /** iOS の Crashlytics に設定を登録し、Analytics にイベントを送信する。 */
 class LogSenderImpl : LogSender {
     override fun init(setting: Setting) {
-        analyticsReporter?.configure(
-            userId = setting.pixiViewId,
-            properties = setting.analyticsUserProperties(),
-        )
-
         for ((name, value) in setting.crashReportKeys()) {
             setCrashReportKey(
                 key = name,
                 value = value.toString(),
             )
         }
+    }
+
+    override fun updateProperties(setting: Setting) {
+        analyticsReporter?.configure(
+            userId = setting.pixiViewId,
+            properties = setting.analyticsUserProperties(),
+        )
     }
 
     override fun sendLog(log: JsonObject) {

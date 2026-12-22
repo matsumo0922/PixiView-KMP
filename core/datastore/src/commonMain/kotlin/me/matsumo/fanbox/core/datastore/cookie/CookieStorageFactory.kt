@@ -48,9 +48,18 @@ private fun reportMigrationEvent(event: CookieMigrationEvent) {
 
     Napier.i { "Cookie migration: $description" }
 
+    if (!event.isMigrationResult()) return
+
     SettingsLog.update(
+        source = "migration",
         propertyName = "cookie_migration",
         oldValue = "",
         newValue = description,
     ).send()
+}
+
+/** 移行結果と旧データの削除失敗を記録し、開始やログアウトの再開は除外する。 */
+internal fun CookieMigrationEvent.isMigrationResult(): Boolean = when (this) {
+    is CookieMigrationEvent.Succeeded, is CookieMigrationEvent.FallbackUsed, CookieMigrationEvent.CleanupPending -> true
+    is CookieMigrationEvent.Started, CookieMigrationEvent.LogoutResumed -> false
 }

@@ -71,6 +71,7 @@ import shared
         case .notDetermined:
             Task {
                 do {
+                    runtime.requested(settings: false)
                     _ = try await center.requestAuthorization(options: [.alert, .sound])
                 } catch {
                     log.error("permission failed code=\((error as NSError).code, privacy: .public)")
@@ -83,6 +84,7 @@ import shared
             else { path = UIApplication.openSettingsURLString }
             guard let url = URL(string: path) else { return readPermission(completed: true) }
             waitingForSettings = true
+            runtime.requested(settings: true)
             UIApplication.shared.open(url) { [weak self] success in
                 if !success { self?.activated() }
             }

@@ -100,7 +100,9 @@ class AnalyticsEventTest {
         )) {
             assertEquals(
                 expected = setOf(name),
-                actual = enabled.analyticsUserProperties().filterValues { it == "true" }.keys,
+                actual = enabled.analyticsUserProperties()
+                    .filterValues { it == "true" }
+                    .keys,
             )
         }
     }

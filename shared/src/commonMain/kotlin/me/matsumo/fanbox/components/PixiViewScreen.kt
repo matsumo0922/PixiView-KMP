@@ -266,6 +266,8 @@ private fun HandleBillingRetentionPrompt(
         navigator.navigate(
             Destination.BillingRetentionBottomSheet(
                 isAnnualOfferShown = uiState.setting.shouldShowBillingRetentionAnnualOffer,
+                planType = uiState.setting.plusPlanType.name,
+                detectedAt = uiState.setting.plusUnsubscribeDetectedAtMillis,
             ),
         )
     }

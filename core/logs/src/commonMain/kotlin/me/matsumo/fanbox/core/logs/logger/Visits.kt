@@ -1,14 +1,22 @@
 package me.matsumo.fanbox.core.logs.logger
 
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import me.matsumo.fanbox.core.logs.category.ScreenLog
 
 /** 現在の画面と直近の訪問をメインスレッドで管理する。ID は比較だけに使用する。 */
 class Visits {
     private var previous: String? = null
+    private val current = MutableStateFlow(0L)
+    val sequence = current.asStateFlow()
+    private val prompts = mutableSetOf<String>()
+
     var route = "unknown"
         private set
     var referrer = "unknown"
         private set
+
+    fun claimPrompt(screen: String): Boolean = route == screen && prompts.add(screen)
 
     fun enter(
         host: String,
@@ -22,6 +30,8 @@ class Visits {
         previous = key
         referrer = route
         route = screen
+        prompts.clear()
+        current.value++
 
         return true
     }

@@ -17,7 +17,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import me.matsumo.fanbox.core.logs.category.SettingsLog
-import me.matsumo.fanbox.core.logs.logger.LogConfigurator
 import me.matsumo.fanbox.core.logs.logger.send
 import me.matsumo.fanbox.core.model.FanboxDownloadItems.Item.Type
 import okio.Path.Companion.toPath
@@ -95,9 +94,8 @@ class DownloadDirectory internal constructor(private val type: Type, private val
             isSelected = token != null,
         ) ?: return
 
-        if (!LogConfigurator.isConfigured.value) return
-
         SettingsLog.update(
+            source = "manual",
             propertyName = when (type) {
                 Type.Image -> "imageDirectory"
                 Type.File -> "attachmentDirectory"

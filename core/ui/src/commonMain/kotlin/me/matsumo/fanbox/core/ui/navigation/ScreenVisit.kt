@@ -15,6 +15,7 @@ import androidx.lifecycle.Lifecycle.State
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
 import androidx.navigation3.runtime.NavEntryDecorator
+import me.matsumo.fanbox.core.logs.category.BillingLog
 import me.matsumo.fanbox.core.logs.category.ErrorsLog
 import me.matsumo.fanbox.core.logs.category.PopLog
 import me.matsumo.fanbox.core.logs.category.PostsLog
@@ -38,9 +39,21 @@ private val LocalActiveVisit = compositionLocalOf { false }
 @Composable
 internal fun rememberVisitDecorator(navigator: PixiViewNavigator): NavEntryDecorator<DestinationKey> = remember(navigator) {
     NavEntryDecorator { entry ->
-        val top = navigator.backStack.lastOrNull()?.takeIf { it.id == entry.contentKey }
+        val key = navigator.backStack.lastOrNull { it.id == entry.contentKey }
+        val top = key?.takeIf { it == navigator.backStack.lastOrNull() }
 
-        EntryVisit(top) { entry.Content() }
+        EntryVisit(top) {
+            val destination = key?.destination
+
+            if (destination is Destination.BillingRetentionBottomSheet) {
+                RetentionVisit(
+                    destination = destination,
+                    confirmed = LocalActiveVisit.current,
+                )
+            }
+
+            entry.Content()
+        }
     }
 }
 
@@ -192,4 +205,20 @@ private fun Destination.screenClass() = when (this) {
     is Destination.BillingPlusBottomSheet -> "BillingPlusBottomSheet"
     is Destination.BillingRetentionBottomSheet -> "BillingRetentionBottomSheet"
     is Destination.Empty -> null
+}
+
+@Composable
+private fun RetentionVisit(destination: Destination.BillingRetentionBottomSheet, confirmed: Boolean) {
+    var reported by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(destination, confirmed) {
+        if (!confirmed || reported) return@LaunchedEffect
+
+        reported = true
+        BillingLog.retentionPromptShown(
+            planType = destination.planType,
+            unsubscribeDetectedAtMillis = destination.detectedAt,
+            isAnnualOfferShown = destination.isAnnualOfferShown,
+        ).send()
+    }
 }

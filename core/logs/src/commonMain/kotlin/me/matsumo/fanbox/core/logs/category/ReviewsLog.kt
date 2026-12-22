@@ -25,11 +25,12 @@ sealed interface ReviewsLog : LogCategory {
         }
     }
 
-    /** Android で launchReviewFlow が完了したときのログ。API はレビューの有無を返さないため、ユーザーがレビューを書いたことは表さない */
-    class Reviewed internal constructor() : ReviewsLog {
+    /** Android の launchReviewFlow 終端ごと。事前取得の失敗や未終了を除外。投稿の有無は表さない。 */
+    class FlowCompleted internal constructor(result: String) : ReviewsLog {
         override val properties: JsonObject = buildJsonObject {
             put("event_category", "reviews")
-            put("event_name", "reviewed")
+            put("event_name", "flow_completed")
+            put("result", result)
         }
     }
 
@@ -40,7 +41,7 @@ sealed interface ReviewsLog : LogCategory {
         // Android と iOS でレビュー依頼の対象を判定したときのログ。iOS では表示や完了を観測できないため、このイベントだけを送る。ダウンロード予約が空から空でない状態に変わったときに 1 回送る
         fun tryRequestReview(isEligible: Boolean) = TryRequestReview(isEligible)
 
-        // Android で launchReviewFlow が完了したときのログ。API はレビューの有無を返さないため、ユーザーがレビューを書いたことは表さない
-        fun reviewed() = Reviewed()
+        // Android の launchReviewFlow 終端ごと。事前取得の失敗や未終了を除外。投稿の有無は表さない。
+        fun flowCompleted(result: String) = FlowCompleted(result)
     }
 }

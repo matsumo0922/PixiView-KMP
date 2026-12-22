@@ -17,8 +17,44 @@ sealed interface AdsLog : LogCategory {
         }
     }
 
+    /** リワード案内が表示されたとき、ダイアログごとに一度。回転と広告からの復帰は除外。 */
+    class RewardPromptShown internal constructor(referrer: String) : AdsLog {
+        override val properties: JsonObject = buildJsonObject {
+            put("event_category", "ads")
+            put("event_name", "reward_prompt_shown")
+            put("referrer", referrer)
+        }
+    }
+
+    /** 案内の選択操作ごと。広告終了後の自動処理と再描画を除外。入口は ads_reward_prompt_shown で判定する。 */
+    class RewardPromptSelected internal constructor(type: String) : AdsLog {
+        override val properties: JsonObject = buildJsonObject {
+            put("event_category", "ads")
+            put("event_name", "reward_prompt_selected")
+            put("type", type)
+        }
+    }
+
+    /** 受理された表示要求の最初の終端だけ。期限切れ、事前読込失敗、重複 callback を除外。入口は ads_reward_prompt_shown で判定する。 */
+    class RewardResult internal constructor(result: String) : AdsLog {
+        override val properties: JsonObject = buildJsonObject {
+            put("event_category", "ads")
+            put("event_name", "reward_result")
+            put("result", result)
+        }
+    }
+
     companion object {
         // 投稿詳細を閉じたときに、インタースティシャル広告の表示条件を満たし、表示を試みたときのログ。試みるたびに 1 回送る。表示できたときは、表示が始まった時点で送る
         fun interstitialShowAttempted(result: String, isRetry: Boolean) = InterstitialShowAttempted(result, isRetry)
+
+        // リワード案内が表示されたとき、ダイアログごとに一度。回転と広告からの復帰は除外。
+        fun rewardPromptShown(referrer: String) = RewardPromptShown(referrer)
+
+        // 案内の選択操作ごと。広告終了後の自動処理と再描画を除外。入口は ads_reward_prompt_shown で判定する。
+        fun rewardPromptSelected(type: String) = RewardPromptSelected(type)
+
+        // 受理された表示要求の最初の終端だけ。期限切れ、事前読込失敗、重複 callback を除外。入口は ads_reward_prompt_shown で判定する。
+        fun rewardResult(result: String) = RewardResult(result)
     }
 }

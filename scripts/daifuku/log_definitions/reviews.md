@@ -13,5 +13,8 @@ Android と iOS でレビュー依頼の対象を判定したときのログ。i
 - is_eligible: !boolean
   - 起動回数が 3 回以上か。API の呼び出しや表示の成否は表さない
 
-## reviewed
-Android で launchReviewFlow が完了したときのログ。API はレビューの有無を返さないため、ユーザーがレビューを書いたことは表さない
+## flow_completed
+Android の launchReviewFlow 終端ごと。事前取得の失敗や未終了を除外。投稿の有無は表さない。
+
+- result: !string 100
+  - success / failed

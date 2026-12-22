@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import me.matsumo.fanbox.core.billing.BillingClient
 import me.matsumo.fanbox.core.billing.BillingPurchaseResult
+import me.matsumo.fanbox.core.billing.restoreLabel
 import me.matsumo.fanbox.core.common.util.suspendRunCatching
 import me.matsumo.fanbox.core.logs.category.BillingLog
 import me.matsumo.fanbox.core.logs.logger.send
@@ -259,7 +260,13 @@ class BillingViewModel(
 
     private fun handleRestore() {
         viewModelScope.launch {
-            val result = suspendRunCatching { billingClient.restore() }.getOrElse { inactivePlusStatus() }
+            val restored = suspendRunCatching { billingClient.restore() }.getOrNull()
+            val result = restored ?: inactivePlusStatus()
+
+            BillingLog.restoreResult(
+                referrer = referrer,
+                result = restoreLabel(restored?.isActive),
+            ).send()
 
             if (result.isActive) {
                 lastPurchaseResult = PaywallPurchaseResult.RESTORED

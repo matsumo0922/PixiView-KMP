@@ -51,7 +51,7 @@ private class StoredCheckState(scope: Scope) : NewContentCheckState {
         return settings.withPixiViewId(setting)
     }
 
-    override suspend fun configure(setting: Setting) = LogConfigurator.configure(setting)
+    override suspend fun configure(setting: Setting) = LogConfigurator.configureBackground(setting)
     override suspend fun hasSession() = cookies.hasStoredSession()
     override suspend fun lastSeen(type: NewContentType) = records.getLastSeenCreatedAt(type)
 

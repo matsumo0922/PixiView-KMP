@@ -118,7 +118,7 @@ class BillingClient(val pixiViewConfig: PixiViewConfig, val ioDispatcher: Corout
         )
     }
 
-    suspend fun restore(): BillingPlusStatus = withContext(ioDispatcher) {
+    suspend fun restore(): BillingPlusStatus? = withContext(ioDispatcher) {
         val customerInfo = suspendCancellableCoroutine<CustomerInfo?> { continuation ->
             Purchases.sharedInstance.restorePurchases(
                 onSuccess = {
@@ -133,7 +133,7 @@ class BillingClient(val pixiViewConfig: PixiViewConfig, val ioDispatcher: Corout
         }
         val availablePackages = getAvailablePackages()
 
-        return@withContext customerInfo?.toBillingPlusStatus(availablePackages) ?: inactivePlusStatus()
+        return@withContext customerInfo?.toBillingPlusStatus(availablePackages)
     }
 
     /** 現在の Offering のプランを返す。Offering がないか、パッケージがない場合は null を返す。 */
@@ -202,14 +202,6 @@ class BillingClient(val pixiViewConfig: PixiViewConfig, val ioDispatcher: Corout
             planType = planType,
         )
     }
-
-    private fun inactivePlusStatus(): BillingPlusStatus = BillingPlusStatus(
-        isActive = false,
-        isTrial = false,
-        willRenew = false,
-        unsubscribeDetectedAtMillis = null,
-        planType = BillingPlan.Type.UNKNOWN,
-    )
 
     private fun StoreProduct.getTrialPeriod(): BillingTrialPeriod? {
         val freePhase = subscriptionOptions?.freeTrial?.freePhase ?: return null
@@ -343,4 +335,11 @@ private fun PackageType.toBillingPlanType(): BillingPlan.Type = when (this) {
     PackageType.MONTHLY -> BillingPlan.Type.MONTHLY
     PackageType.ANNUAL -> BillingPlan.Type.ANNUAL
     else -> BillingPlan.Type.UNKNOWN
+}
+
+/** SDK の取得失敗を契約の失効と区別する。 */
+fun restoreLabel(active: Boolean?): String = when (active) {
+    null -> "failed"
+    true -> "restored"
+    false -> "inactive"
 }

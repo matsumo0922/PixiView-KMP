@@ -125,7 +125,7 @@ sealed interface BillingLog : LogCategory {
         }
     }
 
-    /** 解約予約ユーザー向けリテンション UI を表示したときのログ */
+    /** 解約抑止シートの表示確定時に entry ごとに一度。遷移要求、再描画、回転を除外。 */
     class RetentionPromptShown internal constructor(
         planType: String,
         unsubscribeDetectedAtMillis: Long?,
@@ -165,6 +165,18 @@ sealed interface BillingLog : LogCategory {
         }
     }
 
+    /** 復元の SDK 呼出結果が確定した試行ごと。未確定の離脱は除外。 */
+    class RestoreResult internal constructor(referrer: String, result: String) : BillingLog {
+        override val properties: JsonObject = buildJsonObject {
+            put("event_category", "billing")
+            put("event_name", "restore_result")
+            put("referrer", referrer)
+            put("result", result)
+        }
+    }
+
+    // 関数数: 同一カテゴリのイベントの生成関数を 1 つの companion object にまとめるため。
+    @Suppress("TooManyFunctions")
     companion object {
         // Plus 課金画面を開き、プランの取得が終わったときのログ。課金画面を 1 回開くごとに 1 回送る
         // 引数の数: 集計に使うパラメータを、Firebase Analytics の 1 つのイベントにまとめて送るため
@@ -256,7 +268,7 @@ sealed interface BillingLog : LogCategory {
             lastPurchaseResult = lastPurchaseResult,
         )
 
-        // 解約予約ユーザー向けリテンション UI を表示したときのログ
+        // 解約抑止シートの表示確定時に entry ごとに一度。遷移要求、再描画、回転を除外。
         fun retentionPromptShown(
             planType: String,
             unsubscribeDetectedAtMillis: Long?,
@@ -275,5 +287,11 @@ sealed interface BillingLog : LogCategory {
 
         // リテンション UI を閉じたときのログ
         fun retentionPromptDismissed(reason: String) = RetentionPromptDismissed(reason)
+
+        // 復元の SDK 呼出結果が確定した試行ごと。未確定の離脱は除外。
+        fun restoreResult(referrer: String, result: String) = RestoreResult(
+            referrer = referrer,
+            result = result,
+        )
     }
 }

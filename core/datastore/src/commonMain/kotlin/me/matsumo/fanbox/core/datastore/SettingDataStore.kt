@@ -1,5 +1,6 @@
 package me.matsumo.fanbox.core.datastore
 
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
@@ -108,18 +109,36 @@ class SettingDataStore(
         return completed
     }
 
-    private fun directoryState(directory: String) = if (directory.isBlank()) "unset" else "set"
+    /** 変更前の値は edit 内で取得し、コミット成功後にだけ差分を送る。 */
+    private suspend fun commit(
+        properties: List<KProperty1<Setting, *>>,
+        source: String,
+        change: (MutablePreferences) -> Unit,
+    ) {
+        var previous = Setting.default()
+        val saved = settingPreference.edit {
+            previous = it.deserialize(formatter, Setting.serializer(), Setting.default())
+            change(it)
+        }
+        val current = saved.deserialize(formatter, Setting.serializer(), Setting.default())
+
+        for (property in properties) {
+            settingChange(
+                property = property,
+                previous = previous,
+                current = current,
+                source = source,
+            )?.send()
+        }
+    }
 
     suspend fun setAgreedPrivacyPolicy(isAgreed: Boolean) = withContext(ioDispatcher) {
         if (setting.first().isAgreedPrivacyPolicy == isAgreed) return@withContext
 
-        SettingsLog.update(
-            propertyName = "isAgreedPrivacyPolicy",
-            oldValue = setting.first().isAgreedPrivacyPolicy.toString(),
-            newValue = isAgreed.toString(),
-        ).send()
-
-        settingPreference.edit {
+        commit(
+            properties = listOf(Setting::isAgreedPrivacyPolicy),
+            source = "manual",
+        ) {
             it[booleanPreferencesKey(Setting::isAgreedPrivacyPolicy.name)] = isAgreed
         }
     }
@@ -127,13 +146,10 @@ class SettingDataStore(
     suspend fun setAgreedTermsOfService(isAgreed: Boolean) = withContext(ioDispatcher) {
         if (setting.first().isAgreedTermsOfService == isAgreed) return@withContext
 
-        SettingsLog.update(
-            propertyName = "isAgreedTermsOfService",
-            oldValue = setting.first().isAgreedTermsOfService.toString(),
-            newValue = isAgreed.toString(),
-        ).send()
-
-        settingPreference.edit {
+        commit(
+            properties = listOf(Setting::isAgreedTermsOfService),
+            source = "manual",
+        ) {
             it[booleanPreferencesKey(Setting::isAgreedTermsOfService.name)] = isAgreed
         }
     }
@@ -141,13 +157,10 @@ class SettingDataStore(
     suspend fun setThemeConfig(themeConfig: ThemeConfig) = withContext(ioDispatcher) {
         if (setting.first().themeConfig == themeConfig) return@withContext
 
-        SettingsLog.update(
-            propertyName = "themeConfig",
-            oldValue = setting.first().themeConfig.name,
-            newValue = themeConfig.name,
-        ).send()
-
-        settingPreference.edit {
+        commit(
+            properties = listOf(Setting::themeConfig),
+            source = "manual",
+        ) {
             it[stringPreferencesKey(Setting::themeConfig.name)] = themeConfig.name
         }
     }
@@ -155,13 +168,10 @@ class SettingDataStore(
     suspend fun setThemeColorConfig(themeColorConfig: ThemeColorConfig) = withContext(ioDispatcher) {
         if (setting.first().themeColorConfig == themeColorConfig) return@withContext
 
-        SettingsLog.update(
-            propertyName = "themeColorConfig",
-            oldValue = setting.first().themeColorConfig.name,
-            newValue = themeColorConfig.name,
-        ).send()
-
-        settingPreference.edit {
+        commit(
+            properties = listOf(Setting::themeColorConfig),
+            source = "manual",
+        ) {
             it[stringPreferencesKey(Setting::themeColorConfig.name)] = themeColorConfig.name
         }
     }
@@ -169,13 +179,10 @@ class SettingDataStore(
     suspend fun setTranslateLanguage(code: String) = withContext(ioDispatcher) {
         if (setting.first().translateLanguage == code) return@withContext
 
-        SettingsLog.update(
-            propertyName = "translateLanguage",
-            oldValue = setting.first().translateLanguage,
-            newValue = code,
-        ).send()
-
-        settingPreference.edit {
+        commit(
+            properties = listOf(Setting::translateLanguage),
+            source = "manual",
+        ) {
             it[stringPreferencesKey(Setting::translateLanguage.name)] = code
         }
     }
@@ -183,13 +190,10 @@ class SettingDataStore(
     suspend fun setDownloadFileType(downloadFileType: DownloadFileType) = withContext(ioDispatcher) {
         if (setting.first().downloadFileType == downloadFileType) return@withContext
 
-        SettingsLog.update(
-            propertyName = "downloadFileType",
-            oldValue = setting.first().downloadFileType.name,
-            newValue = downloadFileType.name,
-        ).send()
-
-        settingPreference.edit {
+        commit(
+            properties = listOf(Setting::downloadFileType),
+            source = "manual",
+        ) {
             it[stringPreferencesKey(Setting::downloadFileType.name)] = downloadFileType.name
         }
     }
@@ -197,13 +201,10 @@ class SettingDataStore(
     suspend fun setImageSaveDirectory(directory: String) = withContext(ioDispatcher) {
         if (setting.first().imageSaveDirectory == directory) return@withContext
 
-        SettingsLog.update(
-            propertyName = "imageSaveDirectory",
-            oldValue = directoryState(setting.first().imageSaveDirectory),
-            newValue = directoryState(directory),
-        ).send()
-
-        settingPreference.edit {
+        commit(
+            properties = listOf(Setting::imageSaveDirectory),
+            source = "manual",
+        ) {
             it[stringPreferencesKey(Setting::imageSaveDirectory.name)] = directory
         }
     }
@@ -211,13 +212,10 @@ class SettingDataStore(
     suspend fun setFileSaveDirectory(directory: String) = withContext(ioDispatcher) {
         if (setting.first().fileSaveDirectory == directory) return@withContext
 
-        SettingsLog.update(
-            propertyName = "fileSaveDirectory",
-            oldValue = directoryState(setting.first().fileSaveDirectory),
-            newValue = directoryState(directory),
-        ).send()
-
-        settingPreference.edit {
+        commit(
+            properties = listOf(Setting::fileSaveDirectory),
+            source = "manual",
+        ) {
             it[stringPreferencesKey(Setting::fileSaveDirectory.name)] = directory
         }
     }
@@ -225,13 +223,10 @@ class SettingDataStore(
     suspend fun setPostSaveDirectory(directory: String) = withContext(ioDispatcher) {
         if (setting.first().postSaveDirectory == directory) return@withContext
 
-        SettingsLog.update(
-            propertyName = "postSaveDirectory",
-            oldValue = directoryState(setting.first().postSaveDirectory),
-            newValue = directoryState(directory),
-        ).send()
-
-        settingPreference.edit {
+        commit(
+            properties = listOf(Setting::postSaveDirectory),
+            source = "manual",
+        ) {
             it[stringPreferencesKey(Setting::postSaveDirectory.name)] = directory
         }
     }
@@ -239,13 +234,10 @@ class SettingDataStore(
     suspend fun setFirstLaunchTime(time: Long) = withContext(ioDispatcher) {
         if (setting.first().firstLaunchTime == time) return@withContext
 
-        SettingsLog.update(
-            propertyName = "firstLaunchTime",
-            oldValue = setting.first().firstLaunchTime.toString(),
-            newValue = time.toString(),
-        ).send()
-
-        settingPreference.edit {
+        commit(
+            properties = listOf(Setting::firstLaunchTime),
+            source = "default",
+        ) {
             val key = longPreferencesKey(Setting::firstLaunchTime.name)
             val firstRecord = it[key] == null && it[stringPreferencesKey(Setting::pixiViewId.name)].isNullOrBlank()
 
@@ -257,13 +249,10 @@ class SettingDataStore(
     suspend fun setUseDynamicColor(useDynamicColor: Boolean) = withContext(ioDispatcher) {
         if (setting.first().isUseDynamicColor == useDynamicColor) return@withContext
 
-        SettingsLog.update(
-            propertyName = "isUseDynamicColor",
-            oldValue = setting.first().isUseDynamicColor.toString(),
-            newValue = useDynamicColor.toString(),
-        ).send()
-
-        settingPreference.edit {
+        commit(
+            properties = listOf(Setting::isUseDynamicColor),
+            source = "manual",
+        ) {
             it[booleanPreferencesKey(Setting::isUseDynamicColor.name)] = useDynamicColor
         }
     }
@@ -271,13 +260,10 @@ class SettingDataStore(
     suspend fun setUseAppLock(isAppLock: Boolean) = withContext(ioDispatcher) {
         if (setting.first().isUseAppLock == isAppLock) return@withContext
 
-        SettingsLog.update(
-            propertyName = "isUseAppLock",
-            oldValue = setting.first().isUseAppLock.toString(),
-            newValue = isAppLock.toString(),
-        ).send()
-
-        settingPreference.edit {
+        commit(
+            properties = listOf(Setting::isUseAppLock),
+            source = "manual",
+        ) {
             it[booleanPreferencesKey(Setting::isUseAppLock.name)] = isAppLock
         }
     }
@@ -285,13 +271,10 @@ class SettingDataStore(
     suspend fun setUseGridMode(isGridMode: Boolean) = withContext(ioDispatcher) {
         if (setting.first().isUseGridMode == isGridMode) return@withContext
 
-        SettingsLog.update(
-            propertyName = "isUseGridMode",
-            oldValue = setting.first().isUseGridMode.toString(),
-            newValue = isGridMode.toString(),
-        ).send()
-
-        settingPreference.edit {
+        commit(
+            properties = listOf(Setting::isUseGridMode),
+            source = "manual",
+        ) {
             it[booleanPreferencesKey(Setting::isUseGridMode.name)] = isGridMode
         }
     }
@@ -299,27 +282,24 @@ class SettingDataStore(
     suspend fun setUseInfinityPostDetail(isUseInfinityPostDetail: Boolean) = withContext(ioDispatcher) {
         if (setting.first().isUseInfinityPostDetail == isUseInfinityPostDetail) return@withContext
 
-        SettingsLog.update(
-            propertyName = "isUseInfinityPostDetail",
-            oldValue = setting.first().isUseInfinityPostDetail.toString(),
-            newValue = isUseInfinityPostDetail.toString(),
-        ).send()
-
-        settingPreference.edit {
+        commit(
+            properties = listOf(Setting::isUseInfinityPostDetail),
+            source = "manual",
+        ) {
             it[booleanPreferencesKey(Setting::isUseInfinityPostDetail.name)] = isUseInfinityPostDetail
         }
     }
 
-    suspend fun setFollowTabDefaultHome(isFollowTabDefaultHome: Boolean) = withContext(ioDispatcher) {
+    suspend fun setFollowTabDefaultHome(
+        isFollowTabDefaultHome: Boolean,
+        isDefault: Boolean = false,
+    ) = withContext(ioDispatcher) {
         if (setting.first().isDefaultFollowTabInHome == isFollowTabDefaultHome) return@withContext
 
-        SettingsLog.update(
-            propertyName = "isDefaultFollowTabInHome",
-            oldValue = setting.first().isDefaultFollowTabInHome.toString(),
-            newValue = isFollowTabDefaultHome.toString(),
-        ).send()
-
-        settingPreference.edit {
+        commit(
+            properties = listOf(Setting::isDefaultFollowTabInHome),
+            source = if (isDefault) "default" else "manual",
+        ) {
             it[booleanPreferencesKey(Setting::isDefaultFollowTabInHome.name)] = isFollowTabDefaultHome
         }
     }
@@ -327,13 +307,10 @@ class SettingDataStore(
     suspend fun setHideAdultContents(isHideAdultContents: Boolean) = withContext(ioDispatcher) {
         if (setting.first().isHideAdultContents == isHideAdultContents) return@withContext
 
-        SettingsLog.update(
-            propertyName = "isHideAdultContents",
-            oldValue = setting.first().isHideAdultContents.toString(),
-            newValue = isHideAdultContents.toString(),
-        ).send()
-
-        settingPreference.edit {
+        commit(
+            properties = listOf(Setting::isHideAdultContents),
+            source = "manual",
+        ) {
             it[booleanPreferencesKey(Setting::isHideAdultContents.name)] = isHideAdultContents
         }
     }
@@ -341,13 +318,10 @@ class SettingDataStore(
     suspend fun setOverrideAdultContents(isOverrideAdultContents: Boolean) = withContext(ioDispatcher) {
         if (setting.first().isOverrideAdultContents == isOverrideAdultContents) return@withContext
 
-        SettingsLog.update(
-            propertyName = "isOverrideAdultContents",
-            oldValue = setting.first().isOverrideAdultContents.toString(),
-            newValue = isOverrideAdultContents.toString(),
-        ).send()
-
-        settingPreference.edit {
+        commit(
+            properties = listOf(Setting::isOverrideAdultContents),
+            source = "manual",
+        ) {
             it[booleanPreferencesKey(Setting::isOverrideAdultContents.name)] = isOverrideAdultContents
         }
     }
@@ -355,13 +329,10 @@ class SettingDataStore(
     suspend fun setAutoImagePreview(isAutoImagePreview: Boolean) = withContext(ioDispatcher) {
         if (setting.first().isAutoImagePreview == isAutoImagePreview) return@withContext
 
-        SettingsLog.update(
-            propertyName = "isAutoImagePreview",
-            oldValue = setting.first().isAutoImagePreview.toString(),
-            newValue = isAutoImagePreview.toString(),
-        ).send()
-
-        settingPreference.edit {
+        commit(
+            properties = listOf(Setting::isAutoImagePreview),
+            source = "manual",
+        ) {
             it[booleanPreferencesKey(Setting::isAutoImagePreview.name)] = isAutoImagePreview
         }
     }
@@ -377,13 +348,10 @@ class SettingDataStore(
 
         if (oldValue == value) return@withContext
 
-        SettingsLog.update(
-            propertyName = property.name,
-            oldValue = oldValue.toString(),
-            newValue = value.toString(),
-        ).send()
-
-        settingPreference.edit {
+        commit(
+            properties = listOf(property),
+            source = "manual",
+        ) {
             it[booleanPreferencesKey(property.name)] = value
         }
     }
@@ -412,13 +380,10 @@ class SettingDataStore(
     suspend fun setTestUser(isTestUser: Boolean) = withContext(ioDispatcher) {
         if (setting.first().isTestUser == isTestUser) return@withContext
 
-        SettingsLog.update(
-            propertyName = "isTestUser",
-            oldValue = setting.first().isTestUser.toString(),
-            newValue = isTestUser.toString(),
-        ).send()
-
-        settingPreference.edit {
+        commit(
+            properties = listOf(Setting::isTestUser),
+            source = "manual",
+        ) {
             it[booleanPreferencesKey(Setting::isTestUser.name)] = isTestUser
         }
     }
@@ -426,13 +391,10 @@ class SettingDataStore(
     suspend fun setHideRestricted(isHideRestricted: Boolean) = withContext(ioDispatcher) {
         if (setting.first().isHideRestricted == isHideRestricted) return@withContext
 
-        SettingsLog.update(
-            propertyName = "isHideRestricted",
-            oldValue = setting.first().isHideRestricted.toString(),
-            newValue = isHideRestricted.toString(),
-        ).send()
-
-        settingPreference.edit {
+        commit(
+            properties = listOf(Setting::isHideRestricted),
+            source = "manual",
+        ) {
             it[booleanPreferencesKey(Setting::isHideRestricted.name)] = isHideRestricted
         }
     }
@@ -440,65 +402,29 @@ class SettingDataStore(
     suspend fun setDeveloperMode(isDeveloperMode: Boolean) = withContext(ioDispatcher) {
         if (setting.first().isDeveloperMode == isDeveloperMode) return@withContext
 
-        SettingsLog.update(
-            propertyName = "isDeveloperMode",
-            oldValue = setting.first().isDeveloperMode.toString(),
-            newValue = isDeveloperMode.toString(),
-        ).send()
-
-        settingPreference.edit {
+        commit(
+            properties = listOf(Setting::isDeveloperMode),
+            source = "manual",
+        ) {
             it[booleanPreferencesKey(Setting::isDeveloperMode.name)] = isDeveloperMode
         }
     }
 
     suspend fun setPlusStatus(plusStatusUpdate: SettingPlusStatusUpdate) = withContext(ioDispatcher) {
-        val currentSetting = setting.first()
-
         if (!plusStatusUpdate.hasChanged) return@withContext
-
-        if (plusStatusUpdate.isPlusModeChanged) {
-            SettingsLog.update(
-                propertyName = "isPlusMode",
-                oldValue = currentSetting.isPlusMode.toString(),
-                newValue = plusStatusUpdate.isPlusMode.toString(),
-            ).send()
-        }
-
-        if (plusStatusUpdate.isPlusTrialChanged) {
-            SettingsLog.update(
-                propertyName = "isPlusTrial",
-                oldValue = currentSetting.isPlusTrial.toString(),
-                newValue = plusStatusUpdate.isPlusTrial.toString(),
-            ).send()
-        }
-
-        if (plusStatusUpdate.isPlusSubscriptionSetToCancelChanged) {
-            SettingsLog.update(
-                propertyName = "isPlusSubscriptionSetToCancel",
-                oldValue = currentSetting.isPlusSubscriptionSetToCancel.toString(),
-                newValue = plusStatusUpdate.isPlusSubscriptionSetToCancel.toString(),
-            ).send()
-        }
-
-        if (plusStatusUpdate.plusUnsubscribeDetectedAtMillisChanged) {
-            SettingsLog.update(
-                propertyName = "plusUnsubscribeDetectedAtMillis",
-                oldValue = currentSetting.plusUnsubscribeDetectedAtMillis.toString(),
-                newValue = plusStatusUpdate.plusUnsubscribeDetectedAtMillis.toString(),
-            ).send()
-        }
-
-        if (plusStatusUpdate.plusPlanTypeChanged) {
-            SettingsLog.update(
-                propertyName = "plusPlanType",
-                oldValue = currentSetting.plusPlanType.name,
-                newValue = plusStatusUpdate.plusPlanType.name,
-            ).send()
-        }
 
         val unsubscribeDetectedAtMillis = plusStatusUpdate.plusUnsubscribeDetectedAtMillis
 
-        settingPreference.edit {
+        commit(
+            properties = listOf(
+                Setting::isPlusMode,
+                Setting::isPlusTrial,
+                Setting::isPlusSubscriptionSetToCancel,
+                Setting::plusUnsubscribeDetectedAtMillis,
+                Setting::plusPlanType,
+            ),
+            source = "sync",
+        ) {
             it[booleanPreferencesKey(Setting::isPlusMode.name)] = plusStatusUpdate.isPlusMode
             it[booleanPreferencesKey(Setting::isPlusTrial.name)] = plusStatusUpdate.isPlusTrial
             it[booleanPreferencesKey(Setting::isPlusSubscriptionSetToCancel.name)] = plusStatusUpdate.isPlusSubscriptionSetToCancel
@@ -615,3 +541,28 @@ private const val KEY_LAST_POP_SUCCESS_EPOCH_MILLIS = "last_pop_success_epoch_mi
 private const val KEY_FORCE_POP_RELOGIN_COUNT = "force_pop_relogin_count"
 private const val KEY_FORCE_POP_LOGIN_COMPLETED_EPOCH_MILLIS = "force_pop_login_completed_epoch_millis"
 private const val KEY_PENDING_FIRST_POP_AFTER_RELOGIN = "is_pending_first_pop_after_relogin"
+
+internal fun settingChange(
+    property: KProperty1<Setting, *>,
+    previous: Setting,
+    current: Setting,
+    source: String,
+): SettingsLog? {
+    val before = property.get(previous)
+    val after = property.get(current)
+
+    if (before == after) return null
+
+    return SettingsLog.update(
+        propertyName = property.name,
+        oldValue = property.logValue(before),
+        newValue = property.logValue(after),
+        source = source,
+    )
+}
+
+private fun KProperty1<Setting, *>.logValue(value: Any?): String = when {
+    name.endsWith("SaveDirectory") -> if (value.toString().isBlank()) "unset" else "set"
+    value is Enum<*> -> value.name
+    else -> value.toString()
+}

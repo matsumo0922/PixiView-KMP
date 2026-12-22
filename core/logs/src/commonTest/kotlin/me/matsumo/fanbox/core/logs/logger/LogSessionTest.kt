@@ -19,6 +19,8 @@ class LogSessionTest {
             current = setting
         }
 
+        override fun updateProperties(setting: Setting) = Unit
+
         override fun sendLog(log: JsonObject) {
             events.add(current)
         }
@@ -43,6 +45,7 @@ class LogSessionTest {
         session.configure(initial)
         session.send(log)
         session.configure(updated)
+        session.configureBackground(initial)
         session.send(log)
 
         assertEquals(

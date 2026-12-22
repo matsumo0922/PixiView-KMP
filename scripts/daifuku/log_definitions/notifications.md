@@ -26,15 +26,23 @@
   - タップした通知の新着メッセージの件数。メッセージごとの通知は 1、グループの親の通知は表示中のメッセージごとの通知の件数
 
 ## permission_prompt_shown
-通知の権限の案内を表示したときのログ。ダイアログは表示するたびに、通知タブの案内は通知タブを開くたびに 1 回送る。通知タブの案内は、画面の回転などで Activity が作り直されたときにも送り直す
+案内の表示ごと。ダイアログとタブ・設定の訪問を単位とし、同じ訪問中の再構成、回転、スクロールによる再入場を除外。
 
 - referrer: !string 100
-  - 案内の種類（dialog、notify_tab）
+  - 案内の種類（dialog、notify_tab、settings）
 
 ## permission_result
-通知の権限の案内から、許可を求めた結果が分かったときのログ。Android 13 以上は権限のダイアログの結果、端末の設定画面を開いたときは画面に戻った時点の状態を送る
+権限操作ごとに OS の回答または設定画面からの復帰時の実効状態を一度送る。要求のない再読は除外
 
 - referrer: !string 100
-  - 案内の種類（dialog、notify_tab）
+  - 案内の種類（dialog、notify_tab、settings）
 - is_success: !boolean
   - 通知が許可されたか
+
+## permission_requested
+OS ダイアログまたは設定画面を呼び出した操作ごと。再読のみの場合は除外。
+
+- referrer: !string 100
+  - dialog / notify_tab / settings
+- type: !string 100
+  - dialog / settings

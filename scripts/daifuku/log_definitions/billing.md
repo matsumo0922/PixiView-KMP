@@ -88,7 +88,7 @@ Plus 課金画面を開き、プランの取得が終わったときのログ。
   - 閉じる前の最後の購入の結果。none（購入を開始していない）、pending（結果が出る前に閉じた）、cancelled、failed、restored（購入の復元で Plus が有効になった）
 
 ## retention_prompt_shown
-解約予約ユーザー向けリテンション UI を表示したときのログ
+解約抑止シートの表示確定時に entry ごとに一度。遷移要求、再描画、回転を除外。
 
 - plan_type: !string 100
   - RevenueCat から判定した契約プラン
@@ -108,3 +108,11 @@ Plus 課金画面を開き、プランの取得が終わったときのログ。
 
 - reason: !string 100
   - UI を閉じた操作
+
+## restore_result
+復元の SDK 呼出結果が確定した試行ごと。未確定の離脱は除外。
+
+- referrer: !string 100
+  - 課金画面の流入元
+- result: !string 100
+  - restored / inactive / failed

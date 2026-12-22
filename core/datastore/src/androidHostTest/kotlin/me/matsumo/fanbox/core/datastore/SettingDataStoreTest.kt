@@ -37,6 +37,20 @@ class SettingDataStoreTest : PreferenceHelper {
     fun tearDown() = scope.cancel()
 
     @Test
+    fun equalSnapshotsAreSilentAndFolderValuesAreMasked() {
+        val before = Setting.default().copy(imageSaveDirectory = "private-one")
+        val after = before.copy(imageSaveDirectory = "private-two")
+        val field = Setting::imageSaveDirectory
+
+        assertTrue(settingChange(field, before, before, "manual") == null)
+
+        val change = checkNotNull(settingChange(field, before, after, "manual"))
+
+        assertTrue("private" !in change.properties.toString())
+        assertEquals("\"manual\"", change.properties["source"].toString())
+    }
+
+    @Test
     fun screenAndBackgroundUseTheSamePersistedId() = runBlocking {
         val store = SettingDataStore(
             preferenceHelper = this@SettingDataStoreTest,

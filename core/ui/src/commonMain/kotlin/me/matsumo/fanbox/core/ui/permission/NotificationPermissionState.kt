@@ -1,7 +1,12 @@
 package me.matsumo.fanbox.core.ui.permission
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import me.matsumo.fanbox.core.logs.logger.visits
+import me.matsumo.fanbox.core.ui.navigation.LocalUnlocked
 
 /**
  * 通知を表示できるかと、通知の許可を求める操作。
@@ -35,3 +40,18 @@ interface NotificationPermissionState {
 /** 通知の権限の状態を保持する。[referrer] は案内の種類（dialog、notify_tab、settings）で、ログに付ける。 */
 @Composable
 expect fun rememberNotificationPermissionState(referrer: String): NotificationPermissionState
+
+/** 画面の訪問中に案内行が実際に可視になった最初の一回だけを数える。 */
+@Composable
+fun PermissionPromptExposure(
+    permission: NotificationPermissionState,
+    screen: String,
+    visible: Boolean,
+) {
+    val visit by visits.sequence.collectAsStateWithLifecycle()
+    val ready = visible && LocalUnlocked.current
+
+    LaunchedEffect(visit, ready) {
+        if (ready && visits.claimPrompt(screen)) permission.reportPromptShown()
+    }
+}
