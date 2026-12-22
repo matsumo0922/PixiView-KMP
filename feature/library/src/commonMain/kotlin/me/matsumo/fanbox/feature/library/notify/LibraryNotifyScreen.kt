@@ -15,8 +15,12 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.onVisibilityChanged
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.LoadState
 import app.cash.paging.compose.LazyPagingItems
@@ -35,7 +39,7 @@ import me.matsumo.fanbox.core.ui.component.PixiViewTopBar
 import me.matsumo.fanbox.core.ui.extensition.LocalNavigationType
 import me.matsumo.fanbox.core.ui.extensition.PixiViewNavigationType
 import me.matsumo.fanbox.core.ui.extensition.drawVerticalScrollbar
-import me.matsumo.fanbox.core.ui.permission.permissionExposure
+import me.matsumo.fanbox.core.ui.permission.PermissionPromptExposure
 import me.matsumo.fanbox.core.ui.permission.rememberNotificationPermissionState
 import me.matsumo.fanbox.core.ui.view.PagingErrorSection
 import me.matsumo.fanbox.feature.library.notify.items.LibraryNotifyBellItem
@@ -109,10 +113,18 @@ private fun LibraryNotifyScreen(
                 // 新着投稿の通知の設定によらず、権限がない間は表示する。
                 if (notificationPermission.isResolved && !notificationPermission.isGranted) {
                     item(key = "notification-permission") {
+                        var visible by remember { mutableStateOf(false) }
+
+                        PermissionPromptExposure(
+                            permission = notificationPermission,
+                            screen = "LibraryNotify",
+                            visible = visible,
+                        )
+
                         LibraryNotifyPermissionItem(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .permissionExposure(notificationPermission, "LibraryNotify"),
+                                .onVisibilityChanged(minFractionVisible = 0f) { visible = it },
                             onClickRequest = notificationPermission::request,
                             opensSettings = notificationPermission.opensSettings,
                         )

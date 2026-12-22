@@ -16,13 +16,13 @@
   - 案内を表示した画面の固定名（CreatorTop など）
 
 ## reward_prompt_selected
-案内の選択操作ごと。広告終了後の自動処理と再描画を除外。
+案内の選択操作ごと。広告終了後の自動処理と再描画を除外。入口は ads_reward_prompt_shown で判定する。
 
 - type: !string 100
   - watch / plus / close
 
 ## reward_result
-受理された表示要求の最初の終端だけ。期限切れ、事前読込失敗、重複 callback を除外。
+受理された表示要求の最初の終端だけ。期限切れ、事前読込失敗、重複 callback を除外。入口は ads_reward_prompt_shown で判定する。
 
 - result: !string 100
   - earned / not_earned / show_failed

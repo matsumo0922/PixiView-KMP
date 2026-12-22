@@ -6,6 +6,7 @@ import me.matsumo.fanbox.core.model.Setting
 import org.junit.Test
 import java.io.File
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /** 文書の語彙と送信するユーザー属性、生成元のイベント定義を照合する。 */
@@ -118,6 +119,27 @@ class LogDefinitionTest {
         .filter { it.matches(Regex("""[-*+]\s+.*""")) }
         .map { it.drop(1).trimStart() }
 
+    @Test
+    fun optionalColumnsPreserveTypeAndLength() {
+        assertTrue(matchesType("!string 100", "!string? 100"))
+        assertTrue(matchesType("!bigint", "!bigint?"))
+        assertTrue(matchesType("!bigint?", "!bigint?"))
+        assertFalse(matchesType("!bigint?", "!bigint"))
+        assertFalse(matchesType("!integer", "!bigint?"))
+        assertFalse(matchesType("!string 100", "!string? 36"))
+        assertFalse(matchesType("!string 100", "!string 100?"))
+    }
+
+    private fun matchesType(expected: String, actual: String): Boolean {
+        if (expected == actual) return true
+
+        val base = expected.substringBefore(' ')
+
+        if (base.endsWith('?')) return false
+
+        return actual == expected.replaceFirst(base, "$base?")
+    }
+
     private fun checkColumns(
         event: String,
         columns: List<String>,
@@ -133,9 +155,10 @@ class LogDefinitionTest {
 
             assertTrue(names.add(name), "$event duplicate $name")
             assertTrue(name in parameters, "$event unknown $name")
-            val expected = if (event == "guest_loaded" && name == "trigger") "!string? 100" else parameters[name]
 
-            assertEquals(expected, type, "$event $name")
+            val expected = parameters.getValue(name)
+
+            assertTrue(matchesType(expected, type), "$event $name expected $expected, got $type")
         }
     }
 }

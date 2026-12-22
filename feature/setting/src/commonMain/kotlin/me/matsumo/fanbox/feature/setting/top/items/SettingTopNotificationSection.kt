@@ -3,7 +3,12 @@ package me.matsumo.fanbox.feature.setting.top.items
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onVisibilityChanged
 import me.matsumo.fanbox.core.model.Setting
 import me.matsumo.fanbox.core.resources.Res
 import me.matsumo.fanbox.core.resources.ios_notification_explanation
@@ -20,7 +25,7 @@ import me.matsumo.fanbox.core.ui.component.SettingSwitchItem
 import me.matsumo.fanbox.core.ui.component.SettingTextItem
 import me.matsumo.fanbox.core.ui.extensition.Platform
 import me.matsumo.fanbox.core.ui.extensition.currentPlatform
-import me.matsumo.fanbox.core.ui.permission.permissionExposure
+import me.matsumo.fanbox.core.ui.permission.PermissionPromptExposure
 import me.matsumo.fanbox.core.ui.permission.rememberNotificationPermissionState
 
 @Composable
@@ -76,8 +81,16 @@ private fun PermissionItem(modifier: Modifier = Modifier) {
     )
 
     if (permission.isResolved && !permission.isGranted) {
+        var visible by remember { mutableStateOf(false) }
+
+        PermissionPromptExposure(
+            permission = permission,
+            screen = "SettingTop",
+            visible = visible,
+        )
+
         SettingTextItem(
-            modifier = modifier.permissionExposure(permission, "SettingTop"),
+            modifier = modifier.onVisibilityChanged(minFractionVisible = 0f) { visible = it },
             title = if (permission.opensSettings) Res.string.ios_notification_settings else Res.string.notification_permission_request_button,
             description = Res.string.ios_notification_explanation,
             onClick = permission::request,

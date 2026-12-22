@@ -4,11 +4,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.onVisibilityChanged
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import me.matsumo.fanbox.core.logs.logger.visits
 import me.matsumo.fanbox.core.ui.navigation.LocalUnlocked
@@ -48,14 +43,15 @@ expect fun rememberNotificationPermissionState(referrer: String): NotificationPe
 
 /** 画面の訪問中に案内行が実際に可視になった最初の一回だけを数える。 */
 @Composable
-fun Modifier.permissionExposure(permission: NotificationPermissionState, screen: String): Modifier {
+fun PermissionPromptExposure(
+    permission: NotificationPermissionState,
+    screen: String,
+    visible: Boolean,
+) {
     val visit by visits.sequence.collectAsStateWithLifecycle()
-    var visible by remember { mutableStateOf(false) }
     val ready = visible && LocalUnlocked.current
 
     LaunchedEffect(visit, ready) {
         if (ready && visits.claimPrompt(screen)) permission.reportPromptShown()
     }
-
-    return onVisibilityChanged(minFractionVisible = 0f) { visible = it }
 }

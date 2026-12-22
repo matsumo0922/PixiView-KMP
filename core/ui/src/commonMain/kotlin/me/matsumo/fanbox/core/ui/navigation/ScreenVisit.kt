@@ -39,9 +39,21 @@ private val LocalActiveVisit = compositionLocalOf { false }
 @Composable
 internal fun rememberVisitDecorator(navigator: PixiViewNavigator): NavEntryDecorator<DestinationKey> = remember(navigator) {
     NavEntryDecorator { entry ->
-        val top = navigator.backStack.lastOrNull()?.takeIf { it.id == entry.contentKey }
+        val key = navigator.backStack.lastOrNull { it.id == entry.contentKey }
+        val top = key?.takeIf { it == navigator.backStack.lastOrNull() }
 
-        EntryVisit(top) { entry.Content() }
+        EntryVisit(top) {
+            val destination = key?.destination
+
+            if (destination is Destination.BillingRetentionBottomSheet) {
+                RetentionVisit(
+                    destination = destination,
+                    confirmed = LocalActiveVisit.current,
+                )
+            }
+
+            entry.Content()
+        }
     }
 }
 
@@ -68,8 +80,6 @@ private fun EntryVisit(key: DestinationKey?, content: @Composable () -> Unit) {
         if (screen != "Library") visitScreen(host = "entry", entry = key.id, screen = screen)
         confirmed = true
     }
-
-    RetentionVisit(key?.destination, confirmed)
 
     CompositionLocalProvider(
         LocalCurrentEntry provides key,
@@ -198,12 +208,11 @@ private fun Destination.screenClass() = when (this) {
 }
 
 @Composable
-private fun RetentionVisit(destination: Destination?, confirmed: Boolean) {
+private fun RetentionVisit(destination: Destination.BillingRetentionBottomSheet, confirmed: Boolean) {
     var reported by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(destination, confirmed) {
         if (!confirmed || reported) return@LaunchedEffect
-        if (destination !is Destination.BillingRetentionBottomSheet) return@LaunchedEffect
 
         reported = true
         BillingLog.retentionPromptShown(
