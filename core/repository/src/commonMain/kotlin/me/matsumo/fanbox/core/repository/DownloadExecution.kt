@@ -91,6 +91,7 @@ internal class DownloadRun(val key: String, private val session: DownloadSession
     private val phase = MutableStateFlow(Phase.Receiving)
     private val cancelled = MutableStateFlow(false)
 
+    val outcome = MutableStateFlow(DownloadOutcome())
     val progress = DownloadProgress(session.progress::advance)
     val isCancelled: Boolean get() = cancelled.value
     var isClaimed = false

@@ -6,6 +6,6 @@
 - screen_route: !string 100
   - 遷移先の画面。エラー表示先の固定名または startup
 - error_kind: !string 100
-  - ログイン確認不能の理由（FanboxErrorKind）。全画面エラーは FanboxErrorKind または session_unreadable / unknown
+  - 表示したエラーの FanboxErrorKind または session_unreadable / unknown
 - is_retry: !boolean
-  - 同種操作の再試行か
+  - エラーから再試行した後、内容の表示に成功する前の失敗か

@@ -13,11 +13,12 @@ interface DownloadPostsRepository {
 
     fun cancelDownload(key: String)
 
-    fun requestDownloadPost(post: Post, isIgnoreFiles: Boolean)
+    fun requestDownloadPosts(posts: List<Post>, isIgnoreFiles: Boolean)
     fun requestDownloadImages(
         postId: PostId,
         title: String,
         images: List<PostDetail.ImageItem>,
+        fromViewer: Boolean = false,
     )
     fun requestDownloadFiles(
         postId: PostId,

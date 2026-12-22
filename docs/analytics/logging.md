@@ -26,13 +26,11 @@ standard は screen_view 専用の標準パラメータ。追加登録は不要�
 | user | is_plus | !boolean | Plus契約モード（isPlusMode） | true | user |
 | user | is_developer | !boolean | 開発者モード（isDeveloperMode） | true | user |
 | user | is_tester | !boolean | テスト利用者（isTestUser） | true | user |
-| event | screen_name | !string 100 | 画面の固定名 | post_detail | standard |
-| event | screen_class | !string 100 | 画面の固定クラス名 | PostDetail | standard |
 | event | comment_id | !string 100 | 対象コメントのID | 123 | BQ |
 | event | count | !integer | 端末での強制再ログインの累計回数 | 2 | metric |
 | event | days_since_first_launch | !integer | 初回起動からの経過日数（未記録は-1） | 12 | dimension |
 | event | elapsed_ms | !bigint | PoP試行の所要ミリ秒 | 378 | metric |
-| event | elapsed_s | !integer | WebViewでのPoP完了までの秒数 | 5 | metric |
+| event | elapsed_s | !integer | WebViewでのPoP完了までの秒数。保存受付から全 request 終端までの秒数 | 5 | metric |
 | event | end_at | !string 100 | オンボーディング終了日時 | 2026-01-01T12:01:00Z | BQ |
 | event | endpoint | !string 100 | PoP要求を受けたAPI名 | post.info | dimension |
 | event | error_code | !string 100 | PoPの拒否理由または鍵操作のエラーコード | force_refresh | dimension |
@@ -40,6 +38,7 @@ standard は screen_view 専用の標準パラメータ。追加登録は不要�
 | event | error_type | !string 100 | 購入失敗の種別 | StoreProblemError | dimension |
 | event | extension | !string 100 | 保存対象の拡張子 | jpg | dimension |
 | event | failure | !string 100 | PoP手続きの失敗理由 | challenge_missing | dimension |
+| event | failure_count | !integer | 最終失敗 item 数 | 2 | metric |
 | event | has_app_key | !boolean | アプリの鍵ストアにPoP鍵が存在するか | true | dimension |
 | event | has_trial | !boolean | 対象プランに無料体験があるか | true | dimension |
 | event | initial_plan | !string 100 | 課金画面の初期選択プラン | monthly | dimension |
@@ -54,9 +53,8 @@ standard は screen_view 専用の標準パラメータ。追加登録は不要�
 | event | is_retry | !boolean | 同種操作の再試行か | true | dimension |
 | event | is_success | !boolean | 操作がイベント固有の成功条件を満たすか | true | dimension |
 | event | is_trial_offered | !boolean | 取得したプランに無料体験の選択肢があるか | false | dimension |
-| event | item_id | !string 100 | ダウンロード対象のID | 456 | BQ |
 | event | key_state | !string 100 | PoP鍵の状態 | loaded | dimension |
-| event | last_host | !string 100 | ログイン画面の最終ホスト | www.fanbox.cc | dimension |
+| event | last_host | !string 100 | ログイン画面の最終ホスト。www.fanbox.cc / fanbox.cc / creator.fanbox.cc / accounts.pixiv.net / www.pixiv.net / other | www.fanbox.cc | dimension |
 | event | last_path | !string 100 | PoP完了直前の既知パス | /pop | dimension |
 | event | last_purchase_result | !string 100 | 課金画面を閉じる直前の購入結果 | cancelled | dimension |
 | event | login_result | !string 100 | ログイン確認結果 | logged_in | dimension |
@@ -70,6 +68,7 @@ standard は screen_view 専用の標準パラメータ。追加登録は不要�
 | event | offer_type | !string 100 | バナーの特典種別 | free_trial | dimension |
 | event | offering_id | !string 100 | RevenueCatのOffering識別子 | default | dimension |
 | event | old_value | !string 100 | 変更前の設定値 | false | BQ |
+| event | operation_id | !string 100 | 保存操作ごとのランダム値。終了後は再利用しない | UUID | BQ |
 | event | parent_comment_id | !string 100 | 返信先コメントのID | 234 | BQ |
 | event | plan | !string 100 | 選択または購入対象のプラン | annual | dimension |
 | event | plan_type | !string 100 | 判定した契約種別 | MONTHLY | dimension |
@@ -79,20 +78,24 @@ standard は screen_view 専用の標準パラメータ。追加登録は不要�
 | event | post_id | !string 100 | 対象投稿のID | 123 | BQ |
 | event | property_name | !string 100 | 変更対象の設定名 | isPlusMode | dimension |
 | event | reason | !string 100 | 画面を閉じた操作またはPoP遷移理由 | rejected | dimension |
-| event | referrer | !string 100 | 遷移元または表示契機の画面。投稿表示は直前の固定画面名、通知指定先は notification、履歴なしは unknown | Home | dimension |
+| event | referrer | !string 100 | 遷移元または表示契機の画面。投稿表示は直前の固定画面名、通知指定先は notification、履歴なしは unknown。操作では開始画面の固定名 | Home | dimension |
+| event | request_count | !integer | 操作で受理した request 数 | 2 | metric |
 | event | required | !string 100 | 403応答が要求するPoP種別 | register | dimension |
-| event | result | !string 100 | イベントごとの処理結果。ログイン終端は success / rejected / session_unreadable / save_failed / cancelled / unverified、投稿表示は viewable / restricted | shown | dimension |
+| event | result | !string 100 | イベントごとの処理結果。ログイン終端は success / rejected / session_unreadable / save_failed / cancelled / unverified、投稿表示は viewable / restricted。検索は found / empty / error、発見は ready / partial / empty / error、保存は success / partial / failed / cancelled / interrupted / empty | shown | dimension |
 | event | retry_status | !integer | 再送時のHTTPステータス（応答なしは0） | 200 | dimension |
 | event | root_comment_id | !string 100 | スレッドの先頭コメントID | 123 | BQ |
+| event | screen_class | !string 100 | 画面の固定クラス名 | PostDetail | standard |
+| event | screen_name | !string 100 | 画面の固定名 | post_detail | standard |
 | event | screen_route | !string 100 | 遷移先の画面。エラー表示先の固定名または startup | Home | dimension |
-| event | source | !string 100 | PoP遷移を検知した箇所 | interceptor | dimension |
+| event | source | !string 100 | PoP遷移を検知した箇所。保存元は creator_bulk / post_detail / image_viewer | interceptor | dimension |
 | event | start_at | !string 100 | オンボーディング開始日時 | 2026-01-01T12:00:00Z | BQ |
 | event | stay_time | !bigint | アプリ表示から停止までの秒数 | 45 | metric |
 | event | steps | !string 100 | PoPの処理順とHTTPステータス | challenge:200,register:200 | dimension |
+| event | success_count | !integer | 最終保存成功 item 数 | 2 | metric |
 | event | trigger | !string 100 | ログイン確認の契機。前面化は normal / notification / deep_link | redirect | dimension |
-| event | type | !string 100 | 保存対象種別またはPoP成功からの経過区分。投稿形式は article / image / file / text / html / video / unknown | image | dimension |
+| event | type | !string 100 | 保存対象種別またはPoP成功からの経過区分。投稿形式は article / image / file / text / html / video / unknown。反応は add / remove / follow / unfollow、検索は creator / tag / creator_posts、発見は simplified / normal、保存は image / file / whole_post、リンクは plan / support / other | image | dimension |
 | event | unsubscribe_detected_at_millis | !bigint? | 解約検知のUnix時刻（ミリ秒） | 1767225600000 | BQ |
-| event | url | !string 100 | クエリとフラグメントを除く外部リンク | https://example.org/help | BQ |
+| event | url | !string 100 | 許可ホストと固定パターンのみ。未知は other | https://www.fanbox.cc/@creator/plans | BQ |
 | event | version | !string 100 | bundleのビルド元のコミットまたはローカル識別子 | local | dimension |
 
 ## 上限と登録
@@ -160,3 +163,5 @@ GROUP BY event_name, platform, version, model, plus, referrer;
 ```
 
 `is_developer` と `is_tester` も同様にユーザー属性を優先する。数値に見える `post_id` などは上の `referrer` と同様に複数の型を参照する。数値として記録された先頭ゼロは復元できない。旧形式の文字列 `"null"` と欠損を同一視する項目は `NULLIF` で正規化する。ID の欠損行はイベント数に含み、ID 数からは除外する。
+
+投稿のいいね、コメントの送信・いいね・削除はアプリの版と `is_success` の有無で分離し、成否のないタップは成功率の分母から除外する。保存操作数は `posts_download_finished`、個別結果は `posts_download` で集計する。

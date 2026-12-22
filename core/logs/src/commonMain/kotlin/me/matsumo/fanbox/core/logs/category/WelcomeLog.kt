@@ -32,7 +32,7 @@ sealed interface WelcomeLog : LogCategory {
         }
     }
 
-    /** WebView のログイン画面を閉じたときのログ */
+    /** WebView の表示期間が終了したときに一度。閲覧中のページ移動は除外。 */
     class WebLoginClosed internal constructor(
         lastHost: String,
         isLoggedIn: Boolean,
@@ -179,7 +179,7 @@ sealed interface WelcomeLog : LogCategory {
             errorKind = errorKind,
         )
 
-        // WebView のログイン画面を閉じたときのログ
+        // WebView の表示期間が終了したときに一度。閲覧中のページ移動は除外。
         fun webLoginClosed(
             lastHost: String,
             isLoggedIn: Boolean,

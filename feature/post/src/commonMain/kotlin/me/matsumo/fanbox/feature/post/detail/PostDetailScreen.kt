@@ -70,8 +70,6 @@ import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import me.matsumo.fanbox.core.common.util.format
-import me.matsumo.fanbox.core.logs.category.PostsLog
-import me.matsumo.fanbox.core.logs.logger.send
 import me.matsumo.fanbox.core.model.BillingReferrer
 import me.matsumo.fanbox.core.model.Destination
 import me.matsumo.fanbox.core.model.ScreenState
@@ -331,35 +329,18 @@ private fun PostDetailView(
             onClickCommentsTranslate = viewModel::translate,
             onClickPost = { navigateTo(Destination.PostDetail(it, Destination.PostDetail.PagingType.Unknown)) },
             onClickPostLike = {
-                PostsLog.like(postId.value).send()
                 viewModel.postLike(it)
             },
             onClickPostBookmark = viewModel::postBookmark,
             onClickCommentLoadMore = viewModel::loadMoreComment,
             onClickCommentLike = {
-                PostsLog.likeComment(
-                    postId = postId.value,
-                    commentId = it.value,
-                ).send()
-
                 viewModel.commentLike(it)
             },
             onClickCommentReply = { body, parent, root ->
-                PostsLog.comment(
-                    postId = postId.value,
-                    parentCommentId = parent.value,
-                    rootCommentId = root.value,
-                ).send()
-
                 viewModel.commentReply(postId, body, parent, root)
             },
             onClickCommentDelete = {
                 navigateToCommentDeleteDialog.invoke(SimpleAlertContents.CommentDelete) {
-                    PostsLog.deleteComment(
-                        postId = postId.value,
-                        commentId = it.value,
-                    ).send()
-
                     viewModel.commentDelete(postId, it)
                 }
             },

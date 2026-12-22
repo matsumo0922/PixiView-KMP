@@ -215,7 +215,7 @@ class PostDetailViewModel(
     fun commentLike(commentId: CommentId) {
         viewModelScope.launch {
             suspendRunCatching {
-                fanboxRepository.likeComment(commentId)
+                fanboxRepository.likeComment(postId, commentId)
             }
         }
     }
@@ -256,7 +256,7 @@ class PostDetailViewModel(
         viewModelScope.launch {
             (screenState.value as? ScreenState.Idle)?.also { data ->
                 _screenState.value = suspendRunCatching {
-                    fanboxRepository.deleteComment(commentId)
+                    fanboxRepository.deleteComment(postId, commentId)
                     fanboxRepository.getPostComment(postId)
                 }.fold(
                     onSuccess = {

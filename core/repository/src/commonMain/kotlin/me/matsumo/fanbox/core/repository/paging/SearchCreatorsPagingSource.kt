@@ -6,7 +6,11 @@ import me.matsumo.fanbox.core.common.util.suspendRunCatching
 import me.matsumo.fanbox.core.model.fanbox.CreatorDetail
 import me.matsumo.fanbox.core.repository.FanboxRepository
 
-class SearchCreatorsPagingSource(private val fanboxRepository: FanboxRepository, private val query: String) : PagingSource<Int, CreatorDetail>() {
+class SearchCreatorsPagingSource(
+    private val fanboxRepository: FanboxRepository,
+    private val query: String,
+    private val onResult: (String) -> Unit,
+) : PagingSource<Int, CreatorDetail>() {
 
     override val keyReuseSupported: Boolean = true
 
@@ -14,6 +18,8 @@ class SearchCreatorsPagingSource(private val fanboxRepository: FanboxRepository,
         fanboxRepository.getCreatorFromQuery(query, params.key ?: 0)
     }.fold(
         onSuccess = {
+            if (params is LoadParams.Refresh) onResult(if (it.contents.isEmpty()) "empty" else "found")
+
             LoadResult.Page(
                 data = it.contents,
                 nextKey = it.nextPage,
@@ -21,6 +27,8 @@ class SearchCreatorsPagingSource(private val fanboxRepository: FanboxRepository,
             )
         },
         onFailure = {
+            if (params is LoadParams.Refresh) onResult("error")
+
             LoadResult.Error(it)
         },
     )

@@ -11,6 +11,7 @@ class SearchPostsPagingSource(
     private val fanboxRepository: FanboxRepository,
     private val creatorId: CreatorId?,
     private val tag: String,
+    private val onResult: (String) -> Unit,
 ) : PagingSource<Int, Post>() {
 
     override val keyReuseSupported: Boolean = true
@@ -19,6 +20,8 @@ class SearchPostsPagingSource(
         fanboxRepository.getPostFromQuery(tag, creatorId, params.key ?: 0)
     }.fold(
         onSuccess = {
+            if (params is LoadParams.Refresh) onResult(if (it.contents.isEmpty()) "empty" else "found")
+
             LoadResult.Page(
                 data = it.contents,
                 nextKey = it.nextPage,
@@ -26,6 +29,8 @@ class SearchPostsPagingSource(
             )
         },
         onFailure = {
+            if (params is LoadParams.Refresh) onResult("error")
+
             LoadResult.Error(it)
         },
     )

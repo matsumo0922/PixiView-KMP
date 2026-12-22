@@ -39,7 +39,12 @@ class PostImageViewModel(private val fanboxRepository: FanboxRepository, private
         title: String,
         imageItems: List<PostDetail.ImageItem>,
     ) {
-        downloadPostsRepository.requestDownloadImages(postId, title, imageItems)
+        downloadPostsRepository.requestDownloadImages(
+            postId = postId,
+            title = title,
+            images = imageItems,
+            fromViewer = true,
+        )
     }
 }
 

@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import me.matsumo.fanbox.core.common.util.suspendRunCatching
+import me.matsumo.fanbox.core.logs.logger.SearchResults
 import me.matsumo.fanbox.core.model.Destination.PostDetail.PagingType
 import me.matsumo.fanbox.core.model.Setting
 import me.matsumo.fanbox.core.model.fanbox.CreatorDetail
@@ -59,15 +60,23 @@ class PostSearchViewModel(private val settingRepository: SettingRepository, priv
         }
     }
 
+    private val results = SearchResults()
+
     fun search(query: PostSearchQuery) {
         viewModelScope.launch { performSearch(query) }
     }
 
     private suspend fun performSearch(query: PostSearchQuery) {
+        val type = if (query.mode == PostSearchMode.Tag) "tag" else "creator"
+        val finish = results.begin(type)
+
         suspendRunCatching {
             updateSearchQuery(query)
-            updateSearchResults(query)
-        }.onFailure { clearSearchResults() }
+            updateSearchResults(query, finish)
+        }.onFailure {
+            finish("error")
+            clearSearchResults()
+        }
     }
 
     private suspend fun updateSearchQuery(query: PostSearchQuery) {
@@ -77,12 +86,15 @@ class PostSearchViewModel(private val settingRepository: SettingRepository, priv
         )
     }
 
-    private suspend fun updateSearchResults(query: PostSearchQuery) {
+    private suspend fun updateSearchResults(query: PostSearchQuery, finish: (String) -> Unit) {
         when (query.mode) {
             PostSearchMode.Creator -> {
                 _uiState.value = uiState.value.copy(
                     suggestTags = fanboxRepository.getTagFromQuery(query.creatorQuery.orEmpty()),
-                    creatorPaging = fanboxRepository.getCreatorsFromQueryPager(query.creatorQuery.orEmpty()),
+                    creatorPaging = fanboxRepository.getCreatorsFromQueryPager(
+                        query = query.creatorQuery.orEmpty(),
+                        onResult = finish,
+                    ),
                 )
             }
 
@@ -94,6 +106,7 @@ class PostSearchViewModel(private val settingRepository: SettingRepository, priv
                         source = fanboxRepository.getPostsFromQueryPager(
                             query = query.tag.orEmpty(),
                             creatorId = query.creatorId,
+                            onResult = finish,
                         ),
                     ),
                 )
