@@ -3,6 +3,7 @@ package me.matsumo.fanbox.core.datastore
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import io.github.aakira.napier.Napier
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -10,6 +11,9 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
+import me.matsumo.fanbox.core.logs.category.PostsLog
+import me.matsumo.fanbox.core.logs.logger.send
+import me.matsumo.fanbox.core.logs.logger.visits
 import me.matsumo.fankt.fanbox.domain.model.FanboxPost
 import me.matsumo.fankt.fanbox.domain.model.id.FanboxPostId
 
@@ -27,20 +31,42 @@ class BookmarkDataStore(preferenceHelper: PreferenceHelper, ioDispatcher: Corout
         }
     }
 
-    suspend fun save(post: FanboxPost) {
-        cookiePreference.edit {
-            it[stringPreferencesKey(post.id.value)] = Json.encodeToString(FanboxPost.serializer(), post)
+    suspend fun save(post: FanboxPost) = change(post, true)
+
+    suspend fun remove(post: FanboxPost) = change(post, false)
+
+    private suspend fun change(post: FanboxPost, add: Boolean) {
+        val origin = visits.route
+        val key = stringPreferencesKey(post.id.value)
+        var changed = true
+
+        try {
+            cookiePreference.edit {
+                changed = it.contains(key) != add
+                if (add) it[key] = Json.encodeToString(FanboxPost.serializer(), post) else it.remove(key)
+            }
+        } catch (exception: Throwable) {
+            if (changed && exception !is CancellationException) logChange(post, add, origin, false)
+            throw exception
         }
+
+        if (changed) logChange(post, add, origin, true)
 
         notify()
     }
 
-    suspend fun remove(post: FanboxPost) {
-        cookiePreference.edit {
-            it.remove(stringPreferencesKey(post.id.value))
-        }
-
-        notify()
+    private fun logChange(
+        post: FanboxPost,
+        add: Boolean,
+        origin: String,
+        success: Boolean,
+    ) {
+        PostsLog.bookmark(
+            postId = post.id.value,
+            type = if (add) "add" else "remove",
+            isSuccess = success,
+            referrer = origin,
+        ).send()
     }
 
     suspend fun clear() {

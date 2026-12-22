@@ -89,9 +89,10 @@ class CreatorPostsDownloadViewModel(
     fun download() {
         val data = (screenState.value as? ScreenState.Idle)?.data ?: return
 
-        for (post in data.targetPosts) {
-            downloadPostsRepository.requestDownloadPost(post.post, data.isIgnoreFiles)
-        }
+        downloadPostsRepository.requestDownloadPosts(
+            posts = data.targetPosts.map { it.post },
+            isIgnoreFiles = data.isIgnoreFiles,
+        )
     }
 
     fun updateIgnoreKeyword(ignoreKeyword: String) {

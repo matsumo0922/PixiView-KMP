@@ -17,10 +17,10 @@
   - 確かめられなかった理由（FanboxErrorKind の名前）。確かめられた場合は空文字
 
 ## web_login_closed
-WebView のログイン画面を閉じたときのログ
+WebView の表示期間が終了したときに一度。閲覧中のページ移動は除外。
 
 - last_host: !string 100
-  - 最後に読み込んだページのホスト。読み込んでいない場合は空文字
+  - 最後の許可ホストの固定ラベル。未知と未読込は other
 - is_logged_in: !boolean
   - ログインできたかどうか
 - is_forced: !boolean

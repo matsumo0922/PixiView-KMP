@@ -15,7 +15,7 @@ class OpenUrlLogTest {
         )
 
         assertEquals(
-            expected = "https://example.org/a%3Fb",
+            expected = "other",
             actual = log.properties.getValue("url").jsonPrimitive.content,
         )
         assertEquals(
@@ -37,12 +37,26 @@ class OpenUrlLogTest {
         )
 
         assertEquals(
-            expected = "https://example.org/page",
+            expected = "other",
             actual = log.properties.getValue("url").jsonPrimitive.content,
         )
         assertEquals(
             expected = "true",
             actual = log.properties.getValue("is_success").jsonPrimitive.content,
         )
+    }
+
+    @Test
+    fun fixedLabelsOnly() {
+        val log = openUrlLog(
+            url = "https://www.fanbox.cc/@private/plans/123?secret",
+            referrer = "home",
+            isSuccess = true,
+        )
+
+        assertEquals("plan", log.properties.getValue("type").jsonPrimitive.content)
+        assertEquals("https://www.fanbox.cc/@creator/plans", log.properties.getValue("url").jsonPrimitive.content)
+        assertEquals("other", analyticsHost("https://www.fanbox.cc.evil.org/"))
+        assertEquals("creator.fanbox.cc", analyticsHost("https://private.fanbox.cc/"))
     }
 }

@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -14,6 +15,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.matsumo.fanbox.core.common.util.suspendRunCatching
+import me.matsumo.fanbox.core.logs.logger.SearchResults
 import me.matsumo.fanbox.core.model.Destination
 import me.matsumo.fanbox.core.model.ScreenState
 import me.matsumo.fanbox.core.model.Setting
@@ -26,6 +28,7 @@ import me.matsumo.fanbox.core.model.toScreenStateError
 import me.matsumo.fanbox.core.model.updateWhenIdle
 import me.matsumo.fanbox.core.repository.FanboxRepository
 import me.matsumo.fanbox.core.repository.SettingRepository
+import kotlin.time.Duration.Companion.milliseconds
 
 class PostByCreatorSearchViewModel(
     destination: Destination.PostByCreatorSearch,
@@ -36,6 +39,7 @@ class PostByCreatorSearchViewModel(
 
     private val creatorId = destination.creatorId
 
+    private val results = SearchResults()
     private val allPosts = MutableSharedFlow<List<Post>>(replay = 1)
     private val _query = MutableStateFlow("")
     private val _screenState = MutableStateFlow<ScreenState<PostByCreatorSearchUiState>>(ScreenState.Loading)
@@ -53,8 +57,16 @@ class PostByCreatorSearchViewModel(
             query.collectLatest { query ->
                 val searchedPosts = if (query.isBlank()) emptyList() else searchPosts(query)
                 _screenState.updateWhenIdle { it.copy(searchedPosts = searchedPosts) }
+                if (query.isNotBlank()) reportSearch(searchedPosts)
             }
         }
+    }
+
+    private suspend fun reportSearch(posts: List<Post>) {
+        val finish = results.begin("creator_posts")
+
+        delay(350.milliseconds)
+        finish(if (posts.isEmpty()) "empty" else "found")
     }
 
     fun fetch() {

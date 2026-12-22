@@ -9,6 +9,9 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import me.matsumo.fanbox.core.common.util.suspendRunCatching
+import me.matsumo.fanbox.core.logs.category.DiscoveryLog
+import me.matsumo.fanbox.core.logs.logger.discoveryResult
+import me.matsumo.fanbox.core.logs.logger.send
 import me.matsumo.fanbox.core.model.ScreenState
 import me.matsumo.fanbox.core.model.Setting
 import me.matsumo.fanbox.core.model.fanbox.CreatorDetail
@@ -53,10 +56,16 @@ class LibraryDiscoveryViewModel(private val settingRepository: SettingRepository
     }
 
     private suspend fun loadCreators(): LibraryDiscoveryUiState {
+        val simplified = fanboxRepository.libraryAccount.mode.value?.simplified == true
         val following = suspendRunCatching { fanboxRepository.getFollowingCreators() }
         val recommended = suspendRunCatching { fanboxRepository.getRecommendedCreators() }
         val pixiv = suspendRunCatching { fanboxRepository.getFollowingPixivCreators() }
         val failed = following.isFailure || recommended.isFailure || pixiv.isFailure
+
+        DiscoveryLog.results(
+            type = if (simplified) "simplified" else "normal",
+            result = discoveryResult(listOf(following, recommended, pixiv)),
+        ).send()
 
         return LibraryDiscoveryUiState(
             setting = settingRepository.setting.first(),

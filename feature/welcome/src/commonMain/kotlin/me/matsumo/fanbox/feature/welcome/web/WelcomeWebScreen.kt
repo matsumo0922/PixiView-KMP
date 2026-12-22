@@ -69,6 +69,7 @@ import me.matsumo.fanbox.core.resources.welcome_login_title
 import me.matsumo.fanbox.core.resources.welcome_login_web_help
 import me.matsumo.fanbox.core.ui.component.PixiViewTopBar
 import me.matsumo.fanbox.core.ui.extensition.ToastExtension
+import me.matsumo.fanbox.core.ui.extensition.analyticsHost
 import me.matsumo.fanbox.core.ui.pop.POP_INDEXED_DB_CHECK_SCRIPT
 import me.matsumo.fanbox.core.ui.pop.POP_OBSERVER_ORIGIN
 import me.matsumo.fanbox.core.ui.pop.PopObserverEvent
@@ -213,7 +214,7 @@ internal fun WelcomeWebScreen(
     DisposableEffect(Unit) {
         onDispose {
             popTracker.reportClosed(
-                lastHost = webViewState.lastLoadedUrl?.urlHost().orEmpty(),
+                lastHost = analyticsHost(webViewState.lastLoadedUrl),
                 isLoggedIn = isLoggedIn,
             )
         }

@@ -31,6 +31,8 @@ class LogDefinitionTest {
             .listFiles { file -> file.extension == "md" }
             .orEmpty()
 
+        assertTrue("item_id" !in parameters)
+        assertEquals("BQ", vocabulary.single { it[1] == "operation_id" }.last())
         assertTrue(definitions.isNotEmpty())
         assertTrue(vocabulary.count { it.last() == "dimension" } <= 50)
         assertTrue(vocabulary.count { it.last() == "metric" } <= 50)

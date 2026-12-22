@@ -7,6 +7,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
+import me.matsumo.fanbox.core.logs.category.PostsLog
 import me.matsumo.fanbox.core.model.DownloadFileType
 import me.matsumo.fanbox.core.model.FanboxDownloadItems.Item
 import me.matsumo.fanbox.core.model.FanboxDownloadItems.Item.Type
@@ -52,6 +53,7 @@ class InterruptedQueueTest {
             actual = queue.discards,
         )
 
+        assertEquals(0, queue.events.filterIsInstance<PostsLog.DownloadFinished>().size)
         queue.execution.resumed.complete(Unit)
         advanceTimeBy(1100.milliseconds)
 
@@ -60,6 +62,8 @@ class InterruptedQueueTest {
             actual = queue.saved,
         )
         assertEquals(3, queue.transfers)
+        assertEquals(2, queue.events.filterIsInstance<PostsLog.DownloadRequested>().size)
+        assertEquals(2, queue.events.filterIsInstance<PostsLog.DownloadFinished>().size)
     }
 
     @Test
@@ -320,7 +324,9 @@ class InterruptedQueueTest {
         private var shouldPause = false
         private val postId = PostId("post")
         private lateinit var firstKey: String
+        val events = mutableListOf<PostsLog>()
         private val repository = DownloadPostsRepositoryImpl(
+            operations = DownloadOperations(events::add),
             storage = this,
             getPostDetail = { detail() },
             download = { _, _, _ -> error("unexpected network") },

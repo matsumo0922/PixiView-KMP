@@ -10,6 +10,7 @@ import kotlinx.collections.immutable.PersistentMap
 import kotlinx.collections.immutable.minus
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.plus
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -45,6 +46,9 @@ import me.matsumo.fanbox.core.datastore.BookmarkDataStore
 import me.matsumo.fanbox.core.datastore.OldCookieDataStore
 import me.matsumo.fanbox.core.datastore.SettingDataStore
 import me.matsumo.fanbox.core.datastore.cookie.MigratingFanboxCookieStorage
+import me.matsumo.fanbox.core.logs.category.CreatorsLog
+import me.matsumo.fanbox.core.logs.logger.send
+import me.matsumo.fanbox.core.logs.logger.visits
 import me.matsumo.fanbox.core.model.FanboxErrorKind
 import me.matsumo.fanbox.core.model.FanboxForbiddenReason
 import me.matsumo.fanbox.core.model.GuestSource
@@ -271,9 +275,13 @@ interface FanboxRepository {
     fun getPostsFromQueryPager(
         query: String,
         creatorId: CreatorId? = null,
+        onResult: (String) -> Unit,
     ): Flow<PagingData<Post>>
 
-    fun getCreatorsFromQueryPager(query: String): Flow<PagingData<CreatorDetail>>
+    fun getCreatorsFromQueryPager(
+        query: String,
+        onResult: (String) -> Unit,
+    ): Flow<PagingData<CreatorDetail>>
 
     suspend fun getFollowingCreators(): List<CreatorDetail>
     suspend fun getFollowingPixivCreators(): List<CreatorDetail>
@@ -303,7 +311,7 @@ interface FanboxRepository {
     ): PageNumberInfo<Bell>
 
     suspend fun likePost(postId: PostId)
-    suspend fun likeComment(commentId: CommentId)
+    suspend fun likeComment(postId: PostId, commentId: CommentId)
 
     suspend fun addComment(
         postId: PostId,
@@ -312,7 +320,7 @@ interface FanboxRepository {
         parentCommentId: CommentId? = null,
     )
 
-    suspend fun deleteComment(commentId: CommentId)
+    suspend fun deleteComment(postId: PostId, commentId: CommentId)
 
     suspend fun followCreator(creatorUserId: UserId)
     suspend fun unfollowCreator(creatorUserId: UserId)
@@ -912,22 +920,20 @@ class FanboxRepositoryImpl(
             .flow
     }
 
-    override fun getPostsFromQueryPager(query: String, creatorId: CreatorId?): Flow<PagingData<Post>> = Pager(
-        config = PagingConfig(pageSize = 10),
-        initialKey = null,
-        pagingSourceFactory = {
-            SearchPostsPagingSource(this, creatorId, query)
-        },
+    override fun getPostsFromQueryPager(
+        query: String,
+        creatorId: CreatorId?,
+        onResult: (String) -> Unit,
+    ): Flow<PagingData<Post>> = searchPostsPager(
+        query = query,
+        creatorId = creatorId,
+        onResult = onResult,
     )
-        .flow
 
-    override fun getCreatorsFromQueryPager(query: String): Flow<PagingData<CreatorDetail>> = Pager(
-        config = PagingConfig(pageSize = 10),
-        initialKey = null,
-        pagingSourceFactory = {
-            SearchCreatorsPagingSource(this, query)
-        },
-    ).flow
+    override fun getCreatorsFromQueryPager(
+        query: String,
+        onResult: (String) -> Unit,
+    ): Flow<PagingData<CreatorDetail>> = searchCreatorsPager(query, onResult)
 
     override suspend fun getFollowingCreators(): List<CreatorDetail> = withSessionCheck {
         fanbox.getFollowingCreators(::recordSchemaMismatch)
@@ -1001,12 +1007,16 @@ class FanboxRepositoryImpl(
         ).toPageNumberInfo { it.toBell() }
     }
 
-    override suspend fun likePost(postId: PostId) = withSessionCheck {
-        fanbox.likePost(postId.toFanboxPostId())
+    override suspend fun likePost(postId: PostId) = PostAction(postId).like {
+        withSessionCheck {
+            fanbox.likePost(postId.toFanboxPostId())
+        }
     }
 
-    override suspend fun likeComment(commentId: CommentId) = withSessionCheck {
-        fanbox.likeComment(commentId.toFanboxCommentId())
+    override suspend fun likeComment(postId: PostId, commentId: CommentId) = PostAction(postId, commentId).likeComment {
+        withSessionCheck {
+            fanbox.likeComment(commentId.toFanboxCommentId())
+        }
     }
 
     override suspend fun addComment(
@@ -1014,17 +1024,25 @@ class FanboxRepositoryImpl(
         comment: String,
         rootCommentId: CommentId?,
         parentCommentId: CommentId?,
-    ) = withSessionCheck {
-        fanbox.addComment(
-            postId = postId.toFanboxPostId(),
-            rootCommentId = rootCommentId?.toFanboxCommentId(),
-            parentCommentId = parentCommentId?.toFanboxCommentId(),
-            body = comment,
-        )
+    ) = PostAction(
+        postId = postId,
+        parent = parentCommentId,
+        root = rootCommentId,
+    ).comment {
+        withSessionCheck {
+            fanbox.addComment(
+                postId = postId.toFanboxPostId(),
+                rootCommentId = rootCommentId?.toFanboxCommentId(),
+                parentCommentId = parentCommentId?.toFanboxCommentId(),
+                body = comment,
+            )
+        }
     }
 
-    override suspend fun deleteComment(commentId: CommentId) = withSessionCheck {
-        fanbox.deleteComment(commentId.toFanboxCommentId())
+    override suspend fun deleteComment(postId: PostId, commentId: CommentId) = PostAction(postId, commentId).deleteComment {
+        withSessionCheck {
+            fanbox.deleteComment(commentId.toFanboxCommentId())
+        }
     }
 
     override suspend fun followCreator(creatorUserId: UserId) = changeFollowState(creatorUserId, isFollowed = true) {
@@ -1052,6 +1070,8 @@ class FanboxRepositoryImpl(
         isFollowed: Boolean,
         request: suspend () -> Unit,
     ) = followChangeMutex.withLock {
+        val origin = visits.route
+        val type = if (isFollowed) "follow" else "unfollow"
         val previous = _followStates.value[creatorUserId]
 
         recordFollowState(creatorUserId, isFollowed)
@@ -1060,11 +1080,24 @@ class FanboxRepositoryImpl(
             libraryAccount.changeFollow(isFollowed) { withSessionCheck(request) }
         } catch (exception: Throwable) {
             _followStates.update { states -> previous?.let { states + (creatorUserId to it) } ?: (states - creatorUserId) }
+
+            if (exception !is CancellationException) {
+                CreatorsLog.follow(
+                    type = type,
+                    isSuccess = false,
+                    referrer = origin,
+                ).send()
+            }
             throw exception
         }
 
         // 通信中に届いた取得結果が、変更前の状態で上書きしていることがあるため、成功した状態を書き直す
         recordFollowState(creatorUserId, isFollowed)
+        CreatorsLog.follow(
+            type = type,
+            isSuccess = true,
+            referrer = origin,
+        ).send()
     }
 
     override suspend fun blockCreator(creatorId: CreatorId) {
@@ -1122,3 +1155,36 @@ suspend fun MigratingFanboxCookieStorage.hasStoredSession(): Boolean {
 
 /** [fanbox] と、その生成に使った guest の配信先。 */
 private class ChanneledFanbox(val channel: GuestChannel, val fanbox: Fanbox)
+
+private fun FanboxRepository.searchPostsPager(
+    query: String,
+    creatorId: CreatorId?,
+    onResult: (String) -> Unit,
+): Flow<PagingData<Post>> = Pager(
+    config = PagingConfig(pageSize = 10),
+    initialKey = null,
+    pagingSourceFactory = {
+        SearchPostsPagingSource(
+            fanboxRepository = this,
+            creatorId = creatorId,
+            tag = query,
+            onResult = onResult,
+        )
+    },
+)
+    .flow
+
+private fun FanboxRepository.searchCreatorsPager(
+    query: String,
+    onResult: (String) -> Unit,
+): Flow<PagingData<CreatorDetail>> = Pager(
+    config = PagingConfig(pageSize = 10),
+    initialKey = null,
+    pagingSourceFactory = {
+        SearchCreatorsPagingSource(
+            fanboxRepository = this,
+            query = query,
+            onResult = onResult,
+        )
+    },
+).flow

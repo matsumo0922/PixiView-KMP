@@ -10,6 +10,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -63,6 +64,7 @@ internal class DownloadPostsRepositoryImpl<T : Any>(
     parallelism: Int?,
     private val execution: DownloadExecution,
     private val reportFailure: (Throwable) -> Unit = ::recordException,
+    private val operations: DownloadOperations = DownloadOperations(),
     private val logDownload: (Item, Boolean) -> Unit = ::sendDownloadLog,
 ) : DownloadPostsRepository {
     private val semaphore = parallelism?.let { Semaphore(it) }
@@ -146,6 +148,8 @@ internal class DownloadPostsRepositoryImpl<T : Any>(
                 RunResult.Completed, RunResult.Stopped -> Unit
             }
 
+            recordOutcome(run, result)
+
             if (!run.isClaimed) session.progress.start(null)
 
             if (run.isClaimed && session.isOpen) {
@@ -158,6 +162,18 @@ internal class DownloadPostsRepositoryImpl<T : Any>(
         } finally {
             running.value = null
         }
+    }
+
+    private fun recordOutcome(run: DownloadRun, result: RunResult) {
+        if (!run.isClaimed) return
+        if (result == RunResult.Retry && !run.isCancelled) return
+
+        val outcome = run.outcome.value.copy(
+            cancelled = result == RunResult.Stopped || result == RunResult.Retry,
+            interrupted = result == RunResult.Interrupted || result == RunResult.Partial,
+        )
+
+        operations.finish(run.key, outcome)
     }
 
     private fun requeue(request: FanboxDownloadItems, run: DownloadRun) {
@@ -189,6 +205,7 @@ internal class DownloadPostsRepositoryImpl<T : Any>(
         } catch (exception: CancellationException) {
             throw exception
         } catch (exception: Throwable) {
+            run.outcome.update { it.copy(unresolved = true) }
             reportDownloadFailure(exception)
             Napier.e(exception) { "Failed to process download request" }
         }
@@ -286,6 +303,10 @@ internal class DownloadPostsRepositoryImpl<T : Any>(
     }
 
     private fun logResult(item: Item, success: Boolean) {
+        running.value?.outcome?.update {
+            if (success) it.copy(saved = it.saved + 1) else it.copy(failed = it.failed + 1)
+        }
+
         attempt("Failed to log download") { logDownload(item, success) }
     }
 
@@ -342,28 +363,46 @@ internal class DownloadPostsRepositoryImpl<T : Any>(
 
     override fun cancelDownload(key: String) {
         running.value?.takeIf { it.key == key }?.cancelRetry()
-        pending.update { posts -> posts.filter { it.key != key } }
+        val previous = pending.getAndUpdate { posts -> posts.filter { it.key != key } }
+
+        if (previous.any { it.key == key }) operations.finish(key, DownloadOutcome(cancelled = true))
     }
 
     override fun requestDownloadPost(post: Post, isIgnoreFiles: Boolean) {
-        enqueue(
-            postId = post.id,
-            title = post.title,
-            items = emptyList(),
-            type = RequestType.WholePost(post, isIgnoreFiles),
+        requestDownloadPosts(listOf(post), isIgnoreFiles)
+    }
+
+    override fun requestDownloadPosts(posts: List<Post>, isIgnoreFiles: Boolean) {
+        val requests = posts.map { post ->
+            FanboxDownloadItems(
+                postId = post.id,
+                title = post.title,
+                items = emptyList(),
+                requestType = RequestType.WholePost(post, isIgnoreFiles),
+                key = Uuid.random().toHexString(),
+            )
+        }
+
+        operations.accept(
+            keys = requests.map { it.key },
+            source = "creator_bulk",
+            type = "whole_post",
         )
+        pending.update { it + requests }
     }
 
     override fun requestDownloadImages(
         postId: PostId,
         title: String,
         images: List<ImageItem>,
+        fromViewer: Boolean,
     ) {
         enqueue(
             postId = postId,
             title = title,
             items = images.mapIndexed(::imageItem),
             type = RequestType.Image,
+            source = if (fromViewer) "image_viewer" else "post_detail",
         )
     }
 
@@ -377,6 +416,7 @@ internal class DownloadPostsRepositoryImpl<T : Any>(
             title = title,
             items = files.map(::fileItem),
             type = RequestType.File,
+            source = "post_detail",
         )
     }
 
@@ -385,6 +425,7 @@ internal class DownloadPostsRepositoryImpl<T : Any>(
         title: String,
         items: List<Item>,
         type: RequestType,
+        source: String,
     ) {
         val request = FanboxDownloadItems(
             postId = postId,
@@ -394,6 +435,11 @@ internal class DownloadPostsRepositoryImpl<T : Any>(
             key = Uuid.random().toHexString(),
         )
 
+        operations.accept(
+            keys = listOf(request.key),
+            source = source,
+            type = if (type == RequestType.Image) "image" else "file",
+        )
         pending.update { it + request }
     }
 
@@ -431,9 +477,8 @@ private fun Item.downloadUrl(fileType: DownloadFileType): String = if (extension
 
 private fun sendDownloadLog(item: Item, success: Boolean) {
     PostsLog.download(
-        type = "unknown",
+        type = item.type.name.lowercase(),
         postId = item.postId.value,
-        itemId = item.name,
         extension = item.extension,
         isSuccess = success,
     ).send()
