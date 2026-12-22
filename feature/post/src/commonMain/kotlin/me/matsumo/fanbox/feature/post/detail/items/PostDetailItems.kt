@@ -5,6 +5,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import kotlinx.collections.immutable.ImmutableList
+import me.matsumo.fanbox.core.model.ArticleImageOptions
 import me.matsumo.fanbox.core.model.Setting
 import me.matsumo.fanbox.core.model.fanbox.CreatorId
 import me.matsumo.fanbox.core.model.fanbox.Post
@@ -16,6 +17,7 @@ import me.matsumo.fanbox.core.model.fanbox.PostId
 @Suppress("LongParameterList")
 internal fun LazyListScope.postDetailItems(
     post: PostDetail,
+    articleImages: ArticleImageOptions,
     setting: Setting,
     bookmarkedPostIds: ImmutableList<PostId>,
     onClickPost: (PostId) -> Unit,
@@ -31,8 +33,7 @@ internal fun LazyListScope.postDetailItems(
             postDetailArticleHeader(
                 content = content,
                 setting = setting,
-                isAdultContents = post.hasAdultContent,
-                isAutoImagePreview = setting.isAutoImagePreview,
+                articleImages = articleImages,
                 bookmarkedPostIds = bookmarkedPostIds,
                 onClickPost = onClickPost,
                 onClickPostLike = onClickPostLike,

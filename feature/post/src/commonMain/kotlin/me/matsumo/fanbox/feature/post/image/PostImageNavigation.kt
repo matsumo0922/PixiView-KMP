@@ -9,8 +9,7 @@ fun EntryProviderScope<Destination>.postImageEntry(navigateTo: (Destination) -> 
     entry<Destination.PostImage> { destination ->
         PostImageRoute(
             modifier = Modifier.fillMaxSize(),
-            postId = destination.postId,
-            postImageIndex = destination.index,
+            destination = destination,
             navigateTo = navigateTo,
             terminate = terminate,
         )
