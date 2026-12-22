@@ -17,6 +17,7 @@ import me.matsumo.fanbox.core.repository.pop.classifyPopAttemptForFallback
 import me.matsumo.fanbox.core.repository.pop.probeErrorCode
 import me.matsumo.fanbox.core.repository.pop.probeStepsLabel
 import me.matsumo.fanbox.feature.welcome.LoginCheckTrigger
+import me.matsumo.fanbox.feature.welcome.login.LoginAttempt
 import me.matsumo.fanbox.feature.welcome.sendLoginChecked
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
@@ -25,6 +26,20 @@ import kotlin.time.TimeSource
 import com.multiplatform.webview.cookie.Cookie as WebViewCookie
 
 class WelcomeWebViewModel(private val fanboxRepository: FanboxRepository, private val settingRepository: SettingRepository) : ViewModel() {
+
+    private var attempt: LoginAttempt? = null
+
+    fun startAttempt(forced: Boolean) {
+        if (attempt == null) attempt = LoginAttempt("web", forced)
+    }
+
+    fun saved() {
+        attempt?.finish("success")
+    }
+
+    override fun onCleared() {
+        attempt?.finish("cancelled")
+    }
 
     /**
      * Cookie を保存する。保存できた場合だけ true を返す。

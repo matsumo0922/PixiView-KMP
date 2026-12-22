@@ -13,7 +13,20 @@ sealed interface ScreenState<out T> {
         val message: StringResource,
         val retryTitle: StringResource? = null,
         val title: StringResource? = null,
-    ) : ScreenState<Nothing>
+        val kind: String = "unknown",
+        val popRequired: String? = null,
+    ) : ScreenState<Nothing> {
+        var reported = false
+            private set
+
+        fun claim(): Boolean {
+            if (reported) return false
+
+            reported = true
+
+            return true
+        }
+    }
 
     data class Idle<T>(var data: T) : ScreenState<T>
 }

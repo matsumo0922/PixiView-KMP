@@ -82,11 +82,26 @@ class SettingDataStore(
         val stored = settingPreference.edit { preferences ->
             if (preferences[key].isNullOrBlank()) {
                 preferences[key] = Uuid.random().toString()
+                if (setting.firstLaunchTime < 0L) preferences[booleanPreferencesKey(Setting::onboardingPending.name)] = true
             }
         }
         val id = checkNotNull(stored[key])
 
         return setting.copy(pixiViewId = id)
+    }
+
+    /** ID 発行時に追加したフラグだけを消費する。既存 ID での更新と再認証は対象外。 */
+    suspend fun completeOnboarding(): Boolean {
+        var completed = false
+
+        val key = booleanPreferencesKey(Setting::onboardingPending.name)
+
+        settingPreference.edit {
+            completed = it[key] == true
+            if (completed) it.remove(key)
+        }
+
+        return completed
     }
 
     private fun directoryState(directory: String) = if (directory.isBlank()) "unset" else "set"

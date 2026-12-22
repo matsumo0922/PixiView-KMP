@@ -13,7 +13,6 @@ import dev.icerock.moko.permissions.PermissionsController
 import dev.icerock.moko.permissions.compose.BindEffect
 import dev.icerock.moko.permissions.compose.PermissionsControllerFactory
 import dev.icerock.moko.permissions.compose.rememberPermissionsControllerFactory
-import me.matsumo.fanbox.core.common.util.format
 import me.matsumo.fanbox.core.logs.category.WelcomeLog
 import me.matsumo.fanbox.core.logs.logger.send
 import me.matsumo.fanbox.core.model.Destination
@@ -26,7 +25,6 @@ import me.matsumo.fanbox.core.ui.view.simpleAlertDialogEntry
 import me.matsumo.fanbox.feature.welcome.login.welcomeLoginEntry
 import me.matsumo.fanbox.feature.welcome.top.welcomeTopEntry
 import me.matsumo.fanbox.feature.welcome.web.welcomeWebEntry
-import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 
 @OptIn(ExperimentalTime::class)
@@ -49,8 +47,6 @@ fun WelcomeNavHost(
     }
     val navigator = rememberPixiViewNavigator(startDestination)
 
-    val onboardingStartTime = Clock.System.now()
-
     CompositionLocalProvider(LocalSnackbarHostState provides snackbarHostState) {
         Scaffold(
             modifier = modifier,
@@ -67,7 +63,7 @@ fun WelcomeNavHost(
                 entryProvider = destinationEntryProvider {
                     welcomeTopEntry(
                         navigateToWelcomeLogin = {
-                            WelcomeLog.firstOpen().send()
+                            WelcomeLog.termsAccepted().send()
                             navigator.navigate(Destination.WelcomeLogin)
                         },
                         navigateToSetting = navigateToSetting,
@@ -75,17 +71,7 @@ fun WelcomeNavHost(
 
                     welcomeLoginEntry(
                         navigateToLoginScreen = { navigator.navigate(Destination.WelcomeWeb) },
-                        navigateToHome = {
-                            val onboardingEndTime = Clock.System.now()
-
-                            WelcomeLog.completedOnboarding(
-                                startAt = onboardingStartTime.format("%Y-%m-%d %H:%M:%S"),
-                                endAt = onboardingEndTime.format("%Y-%m-%d %H:%M:%S"),
-                                neededTime = onboardingEndTime.epochSeconds - onboardingStartTime.epochSeconds,
-                            ).send()
-
-                            onComplete.invoke()
-                        },
+                        navigateToHome = onComplete,
                         navigateToSetting = navigateToSetting,
                     )
 

@@ -28,8 +28,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import me.matsumo.fanbox.core.logs.category.WelcomeLog
-import me.matsumo.fanbox.core.logs.logger.send
 import me.matsumo.fanbox.core.resources.Res
 import me.matsumo.fanbox.core.resources.vec_welcome_plus
 import me.matsumo.fanbox.core.resources.welcome_login_button_login
@@ -92,7 +90,6 @@ internal fun WelcomeLoginScreen(
         ) { isLoggedIn ->
             if (isLoggedIn) {
                 LaunchedEffect(isLoggedIn) {
-                    WelcomeLog.loggedIn().send()
                     navigateToHome.invoke()
                 }
             }

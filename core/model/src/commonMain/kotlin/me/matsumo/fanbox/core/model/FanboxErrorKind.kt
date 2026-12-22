@@ -129,12 +129,14 @@ fun Throwable.toScreenStateError(
     fallbackMessage: StringResource = Res.string.error_network,
     fallbackRetryTitle: StringResource? = null,
 ): ScreenState.Error {
-    val message = toFanboxErrorKind().messageOrNull() ?: return ScreenState.Error(
+    val kind = toFanboxErrorKind()
+    val message = kind.messageOrNull() ?: return ScreenState.Error(
+        kind = kind.name,
         message = fallbackMessage,
         retryTitle = fallbackRetryTitle,
     )
 
-    return ScreenState.Error(message = message)
+    return ScreenState.Error(message = message, kind = kind.name)
 }
 
 /**

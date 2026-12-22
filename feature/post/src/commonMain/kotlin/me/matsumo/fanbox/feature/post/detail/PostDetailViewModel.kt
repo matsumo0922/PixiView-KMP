@@ -12,8 +12,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import me.matsumo.fanbox.core.common.util.recordException
 import me.matsumo.fanbox.core.common.util.suspendRunCatching
-import me.matsumo.fanbox.core.logs.category.PopLog
-import me.matsumo.fanbox.core.logs.logger.send
 import me.matsumo.fanbox.core.model.ScreenState
 import me.matsumo.fanbox.core.model.Setting
 import me.matsumo.fanbox.core.model.TranslationState
@@ -114,8 +112,8 @@ class PostDetailViewModel(
     private fun handleFetchFailure(failure: Throwable) {
         val popError = failure.popRequiredErrorOrNull()
         if (popError != null) {
-            PopLog.requiredShown(endpoint = "post.info", required = popError.popLabel()).send()
             _screenState.value = ScreenState.Error(
+                popRequired = popError.popLabel(),
                 title = Res.string.error_pop_required_title,
                 message = Res.string.error_pop_required_description,
             )

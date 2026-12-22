@@ -33,7 +33,7 @@ class LogSessionTest {
     }
 
     private suspend fun verifyDelivery(initial: Setting, updated: Setting) {
-        val log = ApplicationLog.open().properties
+        val log = ApplicationLog.open("normal").properties
 
         session.send(log)
 

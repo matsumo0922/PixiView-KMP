@@ -23,10 +23,9 @@ import androidx.navigation3.runtime.NavEntryDecorator
 import androidx.navigation3.runtime.rememberDecoratedNavEntries
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
-import me.matsumo.fanbox.core.logs.category.NavigationLog
-import me.matsumo.fanbox.core.logs.logger.send
 import me.matsumo.fanbox.core.model.Destination
 import me.matsumo.fanbox.core.ui.animation.NavigateAnimation
+import me.matsumo.fanbox.core.ui.navigation.LibraryVisit
 import me.matsumo.fanbox.feature.library.component.LibraryDestination
 import me.matsumo.fanbox.feature.library.component.visibleIn
 import me.matsumo.fanbox.feature.library.discovery.LibraryDiscoveryRoute
@@ -61,11 +60,6 @@ internal class LibraryTabState(
         get() = listOf(startTab, currentTab).distinct()
 
     fun select(tab: LibraryDestination) {
-        NavigationLog.navigate(
-            screenRoute = tab.route,
-            referrer = currentTab.route,
-        ).send()
-
         selectedTab = tab
     }
 
@@ -162,6 +156,8 @@ private fun libraryTabEntry(
     key = tab,
     contentKey = tab.name,
 ) {
+    LibraryVisit(tab.route)
+
     when (tab) {
         LibraryDestination.Home -> {
             LibraryHomeScreen(

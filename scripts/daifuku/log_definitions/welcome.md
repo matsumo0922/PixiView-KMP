@@ -1,26 +1,8 @@
 # Welcome
 アプリのウェルカムスクリーンに関するログ
 
-## first_open
-アプリを初めて開いたときのログ
-
-## logged_in
-ログインしたときのログ
-
 ## logged_out
 ログアウトしたときのログ
-
-## completed_onboarding
-オンボーディングを完了したときのログ
-
-- start_at: !string 100
-  - オンボーディングを開始した時間
-
-- end_at: !string 100
-  - オンボーディングを完了した時間
-
-- needed_time: !bigint
-  - オンボーディングにかかった時間 (秒)
 
 ## login_checked
 ログイン画面で、ログインできたかを確かめたときのログ
@@ -91,3 +73,34 @@ WebView のログイン画面を閉じたときのログ
   - /pop を通してから完了までにかかった秒数
 - login_result: !string 100
   - ログイン確認の結果。logged_in、logged_out、session_unreadable、unverified
+
+## terms_accepted
+規約同意を確定した操作ごと。表示や再描画では送信しない。
+
+## login_started
+Web への進入または手入力確定ごと。試行中の再描画、入力欄表示と保存済みの認証確認を除外。
+
+- method: !string 100
+  - ログイン方法。web / session_id
+- is_forced: !boolean
+  - 強制PoPログインまたはその直後の初回試行か。ログイン試行の開始時に固定
+
+## login_finished
+試行の最初の終端だけ。手入力の保存・確認結果、Web の保存成功または明示離脱が対象。継続中の失敗と再構成を除外。
+
+- method: !string 100
+  - ログイン方法。web / session_id
+- is_forced: !boolean
+  - 強制PoPログインまたはその直後の初回試行か。ログイン試行の開始時に固定
+- result: !string 100
+  - success / rejected / session_unreadable / save_failed / cancelled / unverified
+
+## completed_onboarding
+初回インストール後の本体表示を永続化したときに一度。更新と再認証を除外し、開始不明なら開始欄は空で所要秒数を省略。
+
+- start_at: !string 100
+  - オンボーディング開始日時
+- end_at: !string 100
+  - オンボーディング終了日時
+- needed_time: !bigint?
+  - オンボーディング所要秒数

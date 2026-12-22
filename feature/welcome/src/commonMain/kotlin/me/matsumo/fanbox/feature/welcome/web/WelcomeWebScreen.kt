@@ -123,6 +123,7 @@ internal fun WelcomeWebScreen(
     suspend fun completeLoginIfValid(loginState: LoginState) {
         val isSaved = loginState is LoginState.LoggedIn && viewModel.saveCookies(currentCookies)
         if (isSaved) {
+            viewModel.saved()
             isLoggedIn = true
             viewModel.onLoginCompleted(
                 isForcedPop = popTracker.isForced,
@@ -202,6 +203,7 @@ internal fun WelcomeWebScreen(
 
     LaunchedEffect(true) {
         val forced = viewModel.isForcePopLoginPending()
+        viewModel.startAttempt(forced)
         popTracker.initialize(isForced = forced, hasAppKey = viewModel.hasPopKey())
         navigateToLoginAlert.invoke(if (forced) SimpleAlertContents.LoginForPop else SimpleAlertContents.Login)
         withContext(Dispatchers.Main) { WebViewCookieManager().removeAllCookies() }

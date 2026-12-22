@@ -43,6 +43,7 @@ data class Setting(
     val plusPlanType: BillingPlan.Type,
     val plusRetentionPromptLastShownAtMillis: Long,
     val plusRetentionPromptLastShownUnsubscribeDetectedAtMillis: Long?,
+    val onboardingPending: Boolean = false,
 ) {
     /** Plus として扱う機能を利用できるかどうか。 */
     val hasPrivilege get() = isPlusMode || isDeveloperMode

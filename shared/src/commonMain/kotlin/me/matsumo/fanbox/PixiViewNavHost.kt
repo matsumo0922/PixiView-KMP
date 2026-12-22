@@ -71,6 +71,7 @@ internal fun PixiViewNavHost(
 
     HandleDeepLink(
         onDeepLink = navigator::navigate,
+        onNotification = navigator::navigateFromNotification,
         onOpenLibraryMessage = {
             navigator.backToRoot()
             openLibraryMessageRequests.trySend(Unit)
@@ -300,6 +301,7 @@ private fun EntryProviderScope<Destination>.applySettingsDestinations(
 @Composable
 expect fun HandleDeepLink(
     onDeepLink: (Destination) -> Unit,
+    onNotification: (Destination) -> Unit,
     onOpenLibraryMessage: () -> Unit,
 )
 

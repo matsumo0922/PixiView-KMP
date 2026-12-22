@@ -55,6 +55,8 @@ class SettingDataStoreTest : PreferenceHelper {
         val id = screen.await().pixiViewId
 
         assertTrue(id.isNotBlank())
+        assertTrue(store.completeOnboarding())
+        assertTrue(!store.completeOnboarding())
         assertEquals(
             expected = id,
             actual = background.await().pixiViewId,

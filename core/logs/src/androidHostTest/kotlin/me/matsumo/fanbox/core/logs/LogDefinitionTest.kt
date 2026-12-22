@@ -58,8 +58,9 @@ class LogDefinitionTest {
         val limit = if (user) 24 else 40
         val name = row[1]
         val type = row[2]
-        val treatments = if (user) setOf("user") else setOf("dimension", "metric", "BQ")
+        val treatments = if (user) setOf("user") else setOf("dimension", "metric", "BQ", "standard")
 
+        assertEquals(name in setOf("screen_name", "screen_class"), row.last() == "standard")
         checkName(name, limit)
         assertTrue(type in setOf("!boolean", "!integer", "!bigint", "!bigint?", "!string 100"), name)
         assertTrue(row.last() in treatments, name)
@@ -83,6 +84,9 @@ class LogDefinitionTest {
             val event = file.nameWithoutExtension + "_" + section.substringBefore('\n').trim()
 
             checkName(event, 40)
+            val standard = columns(section).map { it.substringBefore(':') }.intersect(setOf("screen_name", "screen_class"))
+
+            assertEquals(if (event == "screen_view") 2 else 0, standard.size)
             checkColumns(event, columns(section), parameters)
         }
     }

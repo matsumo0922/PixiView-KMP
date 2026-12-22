@@ -74,6 +74,7 @@ import me.matsumo.fanbox.core.logs.category.PostsLog
 import me.matsumo.fanbox.core.logs.logger.send
 import me.matsumo.fanbox.core.model.BillingReferrer
 import me.matsumo.fanbox.core.model.Destination
+import me.matsumo.fanbox.core.model.ScreenState
 import me.matsumo.fanbox.core.model.Setting
 import me.matsumo.fanbox.core.model.SimpleAlertContents
 import me.matsumo.fanbox.core.model.TranslationState
@@ -106,6 +107,8 @@ import me.matsumo.fanbox.core.ui.extensition.fanboxHeader
 import me.matsumo.fanbox.core.ui.extensition.marquee
 import me.matsumo.fanbox.core.ui.extensition.padding
 import me.matsumo.fanbox.core.ui.extensition.revealByStep
+import me.matsumo.fanbox.core.ui.navigation.LocalSettledPage
+import me.matsumo.fanbox.core.ui.navigation.TrackPost
 import me.matsumo.fanbox.core.ui.theme.bold
 import me.matsumo.fanbox.core.ui.theme.center
 import me.matsumo.fanbox.core.ui.view.LoadingView
@@ -209,6 +212,7 @@ internal fun PostDetailRoute(
                 CompositionLocalProvider(
                     LocalUriHandler provides handler,
                     LocalGifPage provides page,
+                    LocalSettledPage provides (page.isSettledPage && !page.isScrolling),
                 ) {
                     PostDetailView(
                         modifier = Modifier.fillMaxSize(),
@@ -308,6 +312,8 @@ private fun PostDetailView(
         retryAction = viewModel::fetch,
         terminate = { terminate.invoke() },
     ) { uiState ->
+        if ((screenState as? ScreenState.Idle)?.data === uiState) TrackPost(uiState.postDetail)
+
         PostDetailScreen(
             modifier = Modifier.fillMaxSize(),
             revealState = revealState,

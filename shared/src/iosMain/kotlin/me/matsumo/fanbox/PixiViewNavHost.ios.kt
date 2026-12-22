@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import me.matsumo.fanbox.core.logs.category.NotificationsLog
+import me.matsumo.fanbox.core.logs.logger.ApplicationVisibility
 import me.matsumo.fanbox.core.logs.logger.LogConfigurator
 import me.matsumo.fanbox.core.logs.logger.send
 import me.matsumo.fanbox.core.model.Destination
@@ -40,6 +41,8 @@ fun openNotification(
 
     if (!iosNotificationAccess.accept(eventId, request)) return
 
+    ApplicationVisibility.incoming(true)
+
     val log = if (kind == "post") NotificationsLog.newPostTapped(1) else NotificationsLog.newMessageTapped(1)
 
     reportingScope.launch {
@@ -56,12 +59,13 @@ internal actual fun onNotificationLogout() {
 @Composable
 actual fun HandleDeepLink(
     onDeepLink: (Destination) -> Unit,
+    onNotification: (Destination) -> Unit,
     onOpenLibraryMessage: () -> Unit,
 ) {
     ObserveIosAdConsent()
     RequestIosNotificationPermission()
 
-    val navigate by rememberUpdatedState(onDeepLink)
+    val navigate by rememberUpdatedState(onNotification)
     val openMessage by rememberUpdatedState(onOpenLibraryMessage)
 
     LaunchedEffect(Unit) {

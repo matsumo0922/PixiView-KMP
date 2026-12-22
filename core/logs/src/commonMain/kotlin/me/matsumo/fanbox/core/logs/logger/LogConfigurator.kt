@@ -1,5 +1,6 @@
 package me.matsumo.fanbox.core.logs.logger
 
+import io.github.aakira.napier.Napier
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.getAndUpdate
@@ -34,7 +35,12 @@ internal class LogSession(private val sender: () -> LogSender) {
     fun send(log: JsonObject) {
         val previous = pending.getAndUpdate { it?.plus(log) }
 
-        if (previous == null) sender().sendLog(log)
+        if (previous == null) deliver(log)
+    }
+
+    private fun deliver(log: JsonObject) {
+        runCatching { sender().sendLog(log) }
+            .onFailure { Napier.w { "Analytics delivery failed" } }
     }
 
     suspend fun configure(setting: Setting) = configuration.withLock {
@@ -46,7 +52,7 @@ internal class LogSession(private val sender: () -> LogSender) {
 
         val destination = sender()
         destination.init(setting)
-        pending.getAndUpdate { null }?.forEach(destination::sendLog)
+        pending.getAndUpdate { null }?.forEach(::deliver)
 
         configured.value = true
     }
