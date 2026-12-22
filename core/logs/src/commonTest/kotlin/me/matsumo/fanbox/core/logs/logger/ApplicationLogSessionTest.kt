@@ -106,6 +106,26 @@ class ApplicationLogSessionTest {
         assertStayTime(events[3], 3L)
     }
 
+    @Test
+    fun rotationPreservesStayAndBackgroundEndsSession() {
+        val session = ForegroundSession(::start)
+        configured.value = true
+
+        session.start()
+        clock.advanceTimeBy(2.seconds)
+        session.stop(true)
+        session.start()
+        assertEquals(1, events.size)
+
+        clock.advanceTimeBy(3.seconds)
+        session.stop(false)
+        assertStayTime(events.last(), 5L)
+
+        session.start()
+        assertEquals(3, events.size)
+        session.stop(false)
+    }
+
     private fun start(): () -> Unit = scope.startApplicationLogging(
         isConfigured = configured,
         timeSource = clock.timeSource,

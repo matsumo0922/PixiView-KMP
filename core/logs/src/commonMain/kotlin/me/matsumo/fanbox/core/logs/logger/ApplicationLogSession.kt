@@ -65,3 +65,19 @@ object ApplicationVisibility {
         foreground = false
     }
 }
+
+/** Activity の構成変更を跨いで同じ ViewModel に前面期間を保持する。 */
+class ForegroundSession(private val begin: () -> () -> Unit) {
+    private var close: (() -> Unit)? = null
+
+    fun start() {
+        if (close == null) close = begin()
+    }
+
+    fun stop(changingConfiguration: Boolean) {
+        if (changingConfiguration) return
+
+        close?.invoke()
+        close = null
+    }
+}

@@ -108,6 +108,16 @@ class MainActivity :
         if (savedInstanceState == null) handleNotificationTap(intent)
     }
 
+    override fun onStart() {
+        super.onStart()
+        viewModel.foregroundSession.start()
+    }
+
+    override fun onStop() {
+        viewModel.foregroundSession.stop(isChangingConfigurations)
+        super.onStop()
+    }
+
     override fun onNewIntent(intent: Intent) {
         // super が呼ぶ画面の deep link の処理より先に、通知の intent から開く画面の要求を取り出す。
         recordOrigin(intent)

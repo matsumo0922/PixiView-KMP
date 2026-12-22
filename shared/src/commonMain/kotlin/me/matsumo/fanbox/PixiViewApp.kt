@@ -94,12 +94,12 @@ fun PixiViewApp(
         }
     }
 
-    LifecycleStartEffect(
-        key1 = Unit,
-    ) {
-        val stopLogging = scope.startApplicationLogging()
+    if (currentPlatform != Platform.Android) {
+        LifecycleStartEffect(Unit) {
+            val stopLogging = scope.startApplicationLogging()
 
-        onStopOrDispose { stopLogging() }
+            onStopOrDispose { stopLogging() }
+        }
     }
 
     BindBiometryAuthenticatorEffect(biometryAuthenticator)

@@ -9,6 +9,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import me.matsumo.fanbox.core.common.util.suspendRunCatching
+import me.matsumo.fanbox.core.logs.logger.ForegroundSession
+import me.matsumo.fanbox.core.logs.logger.startApplicationLogging
 import me.matsumo.fanbox.core.model.Setting
 import me.matsumo.fanbox.core.repository.SettingRepository
 import me.matsumo.fanbox.feature.service.NewContentCheckScheduler
@@ -17,6 +19,7 @@ class MainViewModel(
     settingRepository: SettingRepository,
     private val newContentCheckScheduler: NewContentCheckScheduler,
 ) : ViewModel() {
+    val foregroundSession = ForegroundSession { viewModelScope.startApplicationLogging() }
 
     val setting = settingRepository.setting
 
