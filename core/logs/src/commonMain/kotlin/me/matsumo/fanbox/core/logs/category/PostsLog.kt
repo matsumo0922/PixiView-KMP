@@ -70,6 +70,23 @@ sealed interface PostsLog : LogCategory {
         }
     }
 
+    /** 表示可能になった確定ページごと。詳細 entry 内で直近と一致する再描画と先読み、移動中を除外。別ページ経由の再訪は再計上。 */
+    class Viewed internal constructor(
+        postId: String,
+        referrer: String,
+        type: String,
+        result: String,
+    ) : PostsLog {
+        override val properties: JsonObject = buildJsonObject {
+            put("event_category", "posts")
+            put("event_name", "viewed")
+            put("post_id", postId)
+            put("referrer", referrer)
+            put("type", type)
+            put("result", result)
+        }
+    }
+
     companion object {
         // 投稿のアイテムごとに受信失敗時または保存結果の確定時に 1 回送信するログ。中断したアイテムは送信しない。
         fun download(
@@ -110,6 +127,19 @@ sealed interface PostsLog : LogCategory {
         fun deleteComment(postId: String, commentId: String) = DeleteComment(
             postId = postId,
             commentId = commentId,
+        )
+
+        // 表示可能になった確定ページごと。詳細 entry 内で直近と一致する再描画と先読み、移動中を除外。別ページ経由の再訪は再計上。
+        fun viewed(
+            postId: String,
+            referrer: String,
+            type: String,
+            result: String,
+        ) = Viewed(
+            postId = postId,
+            referrer = referrer,
+            type = type,
+            result = result,
         )
     }
 }

@@ -23,10 +23,9 @@ import androidx.navigation3.runtime.NavEntryDecorator
 import androidx.navigation3.runtime.rememberDecoratedNavEntries
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
-import me.matsumo.fanbox.core.logs.category.NavigationLog
-import me.matsumo.fanbox.core.logs.logger.send
 import me.matsumo.fanbox.core.model.Destination
 import me.matsumo.fanbox.core.ui.animation.NavigateAnimation
+import me.matsumo.fanbox.core.ui.navigation.LibraryVisit
 import me.matsumo.fanbox.feature.library.component.LibraryDestination
 import me.matsumo.fanbox.feature.library.component.visibleIn
 import me.matsumo.fanbox.feature.library.discovery.LibraryDiscoveryRoute
@@ -61,11 +60,6 @@ internal class LibraryTabState(
         get() = listOf(startTab, currentTab).distinct()
 
     fun select(tab: LibraryDestination) {
-        NavigationLog.navigate(
-            screenRoute = tab.route,
-            referrer = currentTab.route,
-        ).send()
-
         selectedTab = tab
     }
 
@@ -119,6 +113,7 @@ internal fun LibraryNavHost(
     navigateTo: (Destination) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val currentTab by rememberUpdatedState(tabState.currentTab)
     val currentOpenDrawer by rememberUpdatedState(openDrawer)
     val currentNavigateTo by rememberUpdatedState(navigateTo)
 
@@ -130,6 +125,7 @@ internal fun LibraryNavHost(
             entryProvider = { key ->
                 libraryTabEntry(
                     tab = key,
+                    selected = { currentTab },
                     openDrawer = { currentOpenDrawer() },
                     navigateTo = { currentNavigateTo(it) },
                     messageReloadKey = { tabState.messageReloadKey },
@@ -155,6 +151,7 @@ private fun libraryTabTransition(): ContentTransform = ContentTransform(
 
 private fun libraryTabEntry(
     tab: LibraryDestination,
+    selected: () -> LibraryDestination,
     openDrawer: () -> Unit,
     navigateTo: (Destination) -> Unit,
     messageReloadKey: () -> Int,
@@ -162,6 +159,8 @@ private fun libraryTabEntry(
     key = tab,
     contentKey = tab.name,
 ) {
+    LibraryVisit(tab = tab.route, selected = selected().route)
+
     when (tab) {
         LibraryDestination.Home -> {
             LibraryHomeScreen(

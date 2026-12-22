@@ -46,3 +46,15 @@
   - 投稿のID
 - comment_id: !string 100
   - コメントのID
+
+## viewed
+表示可能になった確定ページごと。詳細 entry 内で直近と一致する再描画と先読み、移動中を除外。別ページ経由の再訪は再計上。
+
+- post_id: !string 100
+  - 対象投稿のID
+- referrer: !string 100
+  - 遷移元または表示契機の画面。投稿表示は直前の固定画面名、通知指定先は notification、履歴なしは unknown
+- type: !string 100
+  - article / image / file / text / html / video / unknown
+- result: !string 100
+  - viewable / restricted

@@ -13,6 +13,8 @@ Android と iOS は同じ定義から生成したイベントを `LogConfigurato
 
 ## 語彙の原本
 
+standard は screen_view 専用の標準パラメータ。追加登録は不要。
+
 この表を `LogDefinitionTest` が読み取る。1 行につき 1 項目とし、列の順序を維持する。`dimension` はイベント単位のカスタムディメンション、`metric` はカスタム指標、`user` はユーザー単位のカスタムディメンションとして登録する区分。`BQ` は BigQuery だけで分析し、GA4 にはカスタム定義を登録しない。いずれも Firebase に送信するため、`BQ` でも機密情報を記録しない。
 
 - `!integer` と `!bigint` は Kotlin の Int と Long。SDK には Long、BigQuery には `int_value` として渡る。`?` は省略可能で、null の項目は送らない。`!boolean` は文字列 `true` または `false` に変換する。
@@ -24,15 +26,17 @@ Android と iOS は同じ定義から生成したイベントを `LogConfigurato
 | user | is_plus | !boolean | Plus契約モード（isPlusMode） | true | user |
 | user | is_developer | !boolean | 開発者モード（isDeveloperMode） | true | user |
 | user | is_tester | !boolean | テスト利用者（isTestUser） | true | user |
+| event | screen_name | !string 100 | 画面の固定名 | post_detail | standard |
+| event | screen_class | !string 100 | 画面の固定クラス名 | PostDetail | standard |
 | event | comment_id | !string 100 | 対象コメントのID | 123 | BQ |
 | event | count | !integer | 端末での強制再ログインの累計回数 | 2 | metric |
 | event | days_since_first_launch | !integer | 初回起動からの経過日数（未記録は-1） | 12 | dimension |
 | event | elapsed_ms | !bigint | PoP試行の所要ミリ秒 | 378 | metric |
 | event | elapsed_s | !integer | WebViewでのPoP完了までの秒数 | 5 | metric |
-| event | end_at | !string 100 | オンボーディング終了日時 | 2026-01-01 12:01:00 | BQ |
+| event | end_at | !string 100 | オンボーディング終了日時 | 2026-01-01T12:01:00Z | BQ |
 | event | endpoint | !string 100 | PoP要求を受けたAPI名 | post.info | dimension |
 | event | error_code | !string 100 | PoPの拒否理由または鍵操作のエラーコード | force_refresh | dimension |
-| event | error_kind | !string 100 | ログイン確認不能の理由（FanboxErrorKind） | Network | dimension |
+| event | error_kind | !string 100 | ログイン確認不能の理由（FanboxErrorKind）。全画面エラーは FanboxErrorKind または session_unreadable / unknown | Network | dimension |
 | event | error_type | !string 100 | 購入失敗の種別 | StoreProblemError | dimension |
 | event | extension | !string 100 | 保存対象の拡張子 | jpg | dimension |
 | event | failure | !string 100 | PoP手続きの失敗理由 | challenge_missing | dimension |
@@ -43,7 +47,7 @@ Android と iOS は同じ定義から生成したイベントを `LogConfigurato
 | event | is_annual_offer_shown | !boolean | 年額への変更導線を表示したか | true | dimension |
 | event | is_csrf_refreshed | !boolean | 手続き前に空のCSRFトークンを再取得したか | true | dimension |
 | event | is_eligible | !boolean | 起動回数が3回以上か | true | dimension |
-| event | is_forced | !boolean | 強制PoPログインまたはその直後の初回試行か | false | dimension |
+| event | is_forced | !boolean | 強制PoPログインまたはその直後の初回試行か。ログイン試行の開始時に固定 | false | dimension |
 | event | is_intro_offer_period | !boolean | 導入価格の提示期間内か | true | dimension |
 | event | is_logged_in | !boolean | ログインが成立したか | true | dimension |
 | event | is_plan_loaded | !boolean | プラン取得に成功したか | false | dimension |
@@ -57,10 +61,10 @@ Android と iOS は同じ定義から生成したイベントを `LogConfigurato
 | event | last_purchase_result | !string 100 | 課金画面を閉じる直前の購入結果 | cancelled | dimension |
 | event | login_result | !string 100 | ログイン確認結果 | logged_in | dimension |
 | event | message_count | !integer | 新着メッセージ数 | 3 | dimension |
-| event | method | !string 100 | ログイン方法 | web | dimension |
+| event | method | !string 100 | ログイン方法。web / session_id | web | dimension |
 | event | minutes_since_last_pop_success | !integer | 前回PoP成功からの経過分（未記録は-1） | 30 | metric |
 | event | mode | !string 100 | WebViewのPoPモード | verify | dimension |
-| event | needed_time | !bigint | オンボーディング所要秒数 | 60 | metric |
+| event | needed_time | !bigint? | オンボーディング所要秒数 | 60 | metric |
 | event | new_value | !string 100 | 変更後の設定値 | true | BQ |
 | event | offer_cycle | !integer | バナー提示の周期番号 | 2 | dimension |
 | event | offer_type | !string 100 | バナーの特典種別 | free_trial | dimension |
@@ -75,18 +79,18 @@ Android と iOS は同じ定義から生成したイベントを `LogConfigurato
 | event | post_id | !string 100 | 対象投稿のID | 123 | BQ |
 | event | property_name | !string 100 | 変更対象の設定名 | isPlusMode | dimension |
 | event | reason | !string 100 | 画面を閉じた操作またはPoP遷移理由 | rejected | dimension |
-| event | referrer | !string 100 | 遷移元または表示契機の画面 | Home | dimension |
+| event | referrer | !string 100 | 遷移元または表示契機の画面。投稿表示は直前の固定画面名、通知指定先は notification、履歴なしは unknown | Home | dimension |
 | event | required | !string 100 | 403応答が要求するPoP種別 | register | dimension |
-| event | result | !string 100 | イベントごとの処理結果 | shown | dimension |
+| event | result | !string 100 | イベントごとの処理結果。ログイン終端は success / rejected / session_unreadable / save_failed / cancelled / unverified、投稿表示は viewable / restricted | shown | dimension |
 | event | retry_status | !integer | 再送時のHTTPステータス（応答なしは0） | 200 | dimension |
 | event | root_comment_id | !string 100 | スレッドの先頭コメントID | 123 | BQ |
-| event | screen_route | !string 100 | 遷移先の画面 | Home | dimension |
+| event | screen_route | !string 100 | 遷移先の画面。エラー表示先の固定名または startup | Home | dimension |
 | event | source | !string 100 | PoP遷移を検知した箇所 | interceptor | dimension |
-| event | start_at | !string 100 | オンボーディング開始日時 | 2026-01-01 12:00:00 | BQ |
+| event | start_at | !string 100 | オンボーディング開始日時 | 2026-01-01T12:00:00Z | BQ |
 | event | stay_time | !bigint | アプリ表示から停止までの秒数 | 45 | metric |
 | event | steps | !string 100 | PoPの処理順とHTTPステータス | challenge:200,register:200 | dimension |
-| event | trigger | !string 100 | ログイン確認の契機 | redirect | dimension |
-| event | type | !string 100 | 保存対象種別またはPoP成功からの経過区分 | image | dimension |
+| event | trigger | !string 100 | ログイン確認の契機。前面化は normal / notification / deep_link | redirect | dimension |
+| event | type | !string 100 | 保存対象種別またはPoP成功からの経過区分。投稿形式は article / image / file / text / html / video / unknown | image | dimension |
 | event | unsubscribe_detected_at_millis | !bigint? | 解約検知のUnix時刻（ミリ秒） | 1767225600000 | BQ |
 | event | url | !string 100 | クエリとフラグメントを除く外部リンク | https://example.org/help | BQ |
 | event | version | !string 100 | bundleのビルド元のコミットまたはローカル識別子 | local | dimension |
@@ -106,7 +110,7 @@ Android と iOS は同じ定義から生成したイベントを `LogConfigurato
 1. 調べたい指標、分母、発火条件と 1 回の単位を確認する。自動収集項目と既存イベントで取得できる情報は再送しない。意味・単位・型が一致する語彙を再利用する。
 2. 表現できない場合だけ、この表に範囲、名前、型、意味、例、区分を追加する。GA4 で切り分ける少数の分類は dimension、合計や平均に使う量は metric、利用者の継続的な状態は user とする。登録枠、個人情報、値の種類数をレビューする。
 3. カテゴリの Markdown に見出し、説明、`- 名前: 型` とその説明を書く。廃止定義は `obsoleted/` に保存する。ユーザー属性は `Setting.analyticsUserProperties()` と照合する。
-4. リポジトリ直下で次を実行する。生成先の `core/logs/src/commonMain` と定義、テンプレートを同じ PR に含める。呼び出し側では例えば `ApplicationLog.open().send()` のように生成された関数を使う。
+4. リポジトリ直下で次を実行する。生成先の `core/logs/src/commonMain` と定義、テンプレートを同じ PR に含める。呼び出し側では例えば `ApplicationLog.open("normal").send()` のように生成された関数を使う。
 
 ```sh
 bundle install

@@ -53,6 +53,7 @@ fun PixiViewNavDisplay(
         entryDecorators = listOf(
             rememberSaveableStateHolderNavEntryDecorator<DestinationKey>(),
             rememberViewModelStoreNavEntryDecorator(),
+            rememberVisitDecorator(navigator),
         ) + entryDecorators,
         sceneStrategies = sceneStrategies,
         transitionSpec = { sharedAxisX(SlideDirection.Start, slideDistance) },

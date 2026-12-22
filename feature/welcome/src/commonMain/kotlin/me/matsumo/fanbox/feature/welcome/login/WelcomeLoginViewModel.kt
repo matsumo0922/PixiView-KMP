@@ -42,8 +42,12 @@ class WelcomeLoginViewModel(private val settingRepository: SettingRepository, pr
      */
     fun setSessionId(sessionId: String) {
         viewModelScope.launch {
+            val forced = suspendRunCatching { fanboxRepository.isForcePopLoginPending() }.getOrDefault(false)
+            val attempt = LoginAttempt("session_id", forced)
             val isSaved = suspendRunCatching { fanboxRepository.setSessionId(sessionId) }.isSuccess
-            val failureMessage = if (isSaved) checkLoggedIn(LoginCheckTrigger.Input) else Res.string.welcome_login_toast_failed
+            if (!isSaved) attempt.finish("save_failed")
+
+            val failureMessage = if (isSaved) checkLoggedIn(LoginCheckTrigger.Input, attempt) else Res.string.welcome_login_toast_failed
             if (failureMessage == null) completeForcePopLogin()
 
             if (failureMessage != null) {
@@ -83,10 +87,14 @@ class WelcomeLoginViewModel(private val settingRepository: SettingRepository, pr
      * テスト用のユーザーは確かめずにログイン中とみなす。[trigger] がある場合は、確かめた結果を記録する。
      * 画面を開いたときの確認は利用者のログイン操作ではないため、記録しない。
      */
-    private suspend fun checkLoggedIn(trigger: LoginCheckTrigger?): StringResource? {
+    private suspend fun checkLoggedIn(
+        trigger: LoginCheckTrigger?,
+        attempt: LoginAttempt? = null,
+    ): StringResource? {
         _screenState.value = ScreenState.Loading
 
         if (settingRepository.setting.first().isTestUser) {
+            attempt?.finish("success")
             _screenState.value = ScreenState.Idle(true)
             return null
         }
@@ -94,6 +102,14 @@ class WelcomeLoginViewModel(private val settingRepository: SettingRepository, pr
         val loginState = fanboxRepository.checkLoginState()
         val isLoggedIn = loginState is LoginState.LoggedIn
 
+        val result = when (loginState) {
+            is LoginState.LoggedIn -> "success"
+            LoginState.LoggedOut -> "rejected"
+            LoginState.SessionUnreadable -> "session_unreadable"
+            is LoginState.Unverified -> "unverified"
+        }
+
+        attempt?.finish(result)
         trigger?.let { loginState.sendLoginChecked(it) }
 
         if (isLoggedIn) setDefaultHomeTab()

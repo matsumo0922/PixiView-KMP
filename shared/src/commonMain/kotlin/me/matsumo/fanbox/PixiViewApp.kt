@@ -49,6 +49,7 @@ import me.matsumo.fanbox.core.ui.extensition.NavigatorExtension
 import me.matsumo.fanbox.core.ui.extensition.PixiViewNavigationType
 import me.matsumo.fanbox.core.ui.extensition.Platform
 import me.matsumo.fanbox.core.ui.extensition.currentPlatform
+import me.matsumo.fanbox.core.ui.navigation.LocalUnlocked
 import me.matsumo.fanbox.core.ui.theme.DarkDefaultColorScheme
 import me.matsumo.fanbox.core.ui.theme.LightDefaultColorScheme
 import me.matsumo.fanbox.core.ui.theme.PixiViewTheme
@@ -93,12 +94,12 @@ fun PixiViewApp(
         }
     }
 
-    LifecycleStartEffect(
-        key1 = Unit,
-    ) {
-        val stopLogging = scope.startApplicationLogging()
+    if (currentPlatform != Platform.Android) {
+        LifecycleStartEffect(Unit) {
+            val stopLogging = scope.startApplicationLogging()
 
-        onStopOrDispose { stopLogging() }
+            onStopOrDispose { stopLogging() }
+        }
     }
 
     BindBiometryAuthenticatorEffect(biometryAuthenticator)
@@ -134,20 +135,22 @@ fun PixiViewApp(
                 nativeViews = nativeViews,
             ) {
                 PixiViewBackground(Modifier) {
-                    PixiViewScreen(
-                        modifier = Modifier.fillMaxSize(),
-                        uiState = uiState,
-                        onRequestFirstLaunchFlag = viewModel::initFirstLaunchTime,
-                        onRequestUpdateState = viewModel::updateState,
-                        onRequestRelogin = viewModel::relogin,
-                        onBillingRetentionPromptShow = viewModel::recordBillingRetentionPromptShown,
-                        onPostDetailClose = {
-                            handlePostDetailClosedForInterstitialAd(
-                                viewModel = viewModel,
-                                interstitialAdState = interstitialAdState,
-                            )
-                        },
-                    )
+                    CompositionLocalProvider(LocalUnlocked provides !uiState.isAppLocked) {
+                        PixiViewScreen(
+                            modifier = Modifier.fillMaxSize(),
+                            uiState = uiState,
+                            onRequestFirstLaunchFlag = viewModel::initFirstLaunchTime,
+                            onRequestUpdateState = viewModel::updateState,
+                            onRequestRelogin = viewModel::relogin,
+                            onBillingRetentionPromptShow = viewModel::recordBillingRetentionPromptShown,
+                            onPostDetailClose = {
+                                handlePostDetailClosedForInterstitialAd(
+                                    viewModel = viewModel,
+                                    interstitialAdState = interstitialAdState,
+                                )
+                            },
+                        )
+                    }
 
                     AnimatedVisibility(
                         visible = uiState.isAppLocked,

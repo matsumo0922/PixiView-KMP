@@ -46,9 +46,11 @@ import org.koin.compose.koinInject
 @Composable
 actual fun HandleDeepLink(
     onDeepLink: (Destination) -> Unit,
+    onNotification: (Destination) -> Unit,
     onOpenLibraryMessage: () -> Unit,
 ) {
     val activity = LocalActivity.current as FragmentActivity
+    val currentNotification by rememberUpdatedState(onNotification)
     val currentOnDeepLink by rememberUpdatedState(onDeepLink)
     val currentOnOpenLibraryMessage by rememberUpdatedState(onOpenLibraryMessage)
     var isLaunchIntentHandled by rememberSaveable { mutableStateOf(false) }
@@ -76,7 +78,7 @@ actual fun HandleDeepLink(
     LaunchedEffect(Unit) {
         NotificationOpenRequests.requests.collect { request ->
             when (request) {
-                is NotificationOpenRequest.PostDetail -> deepLinkDestinationOf(request.url)?.let(currentOnDeepLink)
+                is NotificationOpenRequest.PostDetail -> deepLinkDestinationOf(request.url)?.let(currentNotification)
                 NotificationOpenRequest.LibraryMessage -> currentOnOpenLibraryMessage()
             }
         }

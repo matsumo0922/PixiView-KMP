@@ -40,6 +40,10 @@
         android:theme="@style/Theme.PixiView.Splash"
         tools:targetApi="tiramisu">
 
+        <meta-data
+            android:name="google_analytics_automatic_screen_reporting_enabled"
+            android:value="false" />
+
         <activity
             android:name=".MainActivity"
             android:launchMode="singleTop"

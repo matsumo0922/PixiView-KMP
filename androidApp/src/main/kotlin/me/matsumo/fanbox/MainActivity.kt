@@ -41,11 +41,14 @@ import kotlinx.serialization.json.put
 import me.matsumo.fanbox.core.common.util.suspendRunCatching
 import me.matsumo.fanbox.core.logs.category.NotificationsLog
 import me.matsumo.fanbox.core.logs.category.ReviewsLog
+import me.matsumo.fanbox.core.logs.logger.ApplicationVisibility
 import me.matsumo.fanbox.core.logs.logger.LogConfigurator
 import me.matsumo.fanbox.core.logs.logger.send
 import me.matsumo.fanbox.core.model.ThemeConfig
 import me.matsumo.fanbox.core.ui.ads.NativeAdsPreLoader
 import me.matsumo.fanbox.core.ui.theme.shouldUseDarkTheme
+import me.matsumo.fanbox.feature.service.EXTRA_NEW_MESSAGE_COUNT
+import me.matsumo.fanbox.feature.service.EXTRA_NEW_POST_COUNT
 import me.matsumo.fanbox.feature.service.NotificationOpenRequests
 import me.matsumo.fanbox.feature.service.consumeNewMessageNotificationTap
 import me.matsumo.fanbox.feature.service.consumeNewPostNotificationTap
@@ -68,6 +71,7 @@ class MainActivity :
     @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         val splashScreen = installSplashScreen()
+        if (savedInstanceState == null) recordOrigin(intent)
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
@@ -104,10 +108,27 @@ class MainActivity :
         if (savedInstanceState == null) handleNotificationTap(intent)
     }
 
+    override fun onStart() {
+        super.onStart()
+        viewModel.foregroundSession.start()
+    }
+
+    override fun onStop() {
+        viewModel.foregroundSession.stop(isChangingConfigurations)
+        super.onStop()
+    }
+
     override fun onNewIntent(intent: Intent) {
         // super が呼ぶ画面の deep link の処理より先に、通知の intent から開く画面の要求を取り出す。
+        recordOrigin(intent)
         handleNotificationTap(intent)
         super.onNewIntent(intent)
+    }
+
+    private fun recordOrigin(intent: Intent) {
+        val notification = intent.hasExtra(EXTRA_NEW_POST_COUNT) || intent.hasExtra(EXTRA_NEW_MESSAGE_COUNT)
+
+        if (notification || intent.data != null) ApplicationVisibility.incoming(notification)
     }
 
     private fun handleNotificationTap(intent: Intent) {

@@ -19,6 +19,7 @@ import kotlin.uuid.Uuid
 data class DestinationKey(
     val destination: Destination,
     val id: String,
+    val fromNotification: Boolean = false,
 ) : NavKey {
     companion object {
         /** [destination] に新しい [id] を振った [DestinationKey] を作る。 */

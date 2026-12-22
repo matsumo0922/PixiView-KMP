@@ -61,10 +61,10 @@ private fun String.limitLength(): String {
     return substring(0, end)
 }
 
-internal fun Setting.analyticsUserProperties(): Map<String, Boolean> = mapOf(
-    "is_plus" to isPlusMode,
-    "is_developer" to isDeveloperMode,
-    "is_tester" to isTestUser,
+internal fun Setting.analyticsUserProperties(): Map<String, String> = mapOf(
+    "is_plus" to isPlusMode.toString(),
+    "is_developer" to isDeveloperMode.toString(),
+    "is_tester" to isTestUser.toString(),
 )
 
 internal fun Setting.crashReportKeys(): Map<String, Any> = mapOf(

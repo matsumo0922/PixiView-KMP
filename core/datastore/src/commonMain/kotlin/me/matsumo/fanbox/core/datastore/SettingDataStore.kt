@@ -34,6 +34,7 @@ class SettingDataStore(
     private val formatter: Json,
     private val ioDispatcher: CoroutineDispatcher,
 ) {
+    private val pendingKey = booleanPreferencesKey(Setting::onboardingPending.name)
     private val libraryPreference by lazy { preferenceHelper.create(PreferencesName.LIBRARY_MODE) }
     private val settingPreference = preferenceHelper.create(PreferencesName.APP_SETTINGS)
 
@@ -82,11 +83,29 @@ class SettingDataStore(
         val stored = settingPreference.edit { preferences ->
             if (preferences[key].isNullOrBlank()) {
                 preferences[key] = Uuid.random().toString()
+                val firstLaunch = preferences[longPreferencesKey(Setting::firstLaunchTime.name)] ?: -1L
+
+                if (firstLaunch < 0L) preferences[pendingKey] = true
             }
         }
         val id = checkNotNull(stored[key])
 
-        return setting.copy(pixiViewId = id)
+        return setting.copy(
+            pixiViewId = id,
+            onboardingPending = stored[pendingKey] == true,
+        )
+    }
+
+    /** ID 発行時に追加したフラグだけを消費する。既存 ID での更新と再認証は対象外。 */
+    suspend fun completeOnboarding(): Boolean {
+        var completed = false
+
+        settingPreference.edit {
+            completed = it[pendingKey] == true
+            if (completed) it.remove(pendingKey)
+        }
+
+        return completed
     }
 
     private fun directoryState(directory: String) = if (directory.isBlank()) "unset" else "set"
@@ -227,7 +246,11 @@ class SettingDataStore(
         ).send()
 
         settingPreference.edit {
-            it[longPreferencesKey(Setting::firstLaunchTime.name)] = time
+            val key = longPreferencesKey(Setting::firstLaunchTime.name)
+            val firstRecord = it[key] == null && it[stringPreferencesKey(Setting::pixiViewId.name)].isNullOrBlank()
+
+            if (firstRecord) it[pendingKey] = true
+            it[key] = time
         }
     }
 

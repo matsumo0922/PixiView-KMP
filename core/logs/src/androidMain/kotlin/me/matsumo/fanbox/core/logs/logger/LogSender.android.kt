@@ -21,7 +21,7 @@ class LogSenderImpl(context: Context) : LogSender {
     override fun init(setting: Setting) {
         analytics.setUserId(setting.pixiViewId)
         for ((name, value) in setting.analyticsUserProperties()) {
-            analytics.setUserProperty(name, value.toString())
+            analytics.setUserProperty(name, value)
         }
 
         Firebase.crashlytics.setCustomKeys {

@@ -18,16 +18,18 @@ fun CoroutineScope.startApplicationLogging(
     timeSource: TimeSource = TimeSource.Monotonic,
     sendLog: (ApplicationLog) -> Unit = { it.send() },
 ): () -> Unit {
+    val trigger = ApplicationVisibility.begin()
     var openedAt: TimeMark? = null
     val pendingOpen = launch(start = CoroutineStart.UNDISPATCHED) {
         isConfigured.first { it }
         sendLog(
-            ApplicationLog.open(),
+            ApplicationLog.open(trigger),
         )
         openedAt = timeSource.markNow()
     }
 
     return {
+        ApplicationVisibility.end()
         pendingOpen.cancel()
         openedAt?.let { start ->
             val stayTime = start.elapsedNow().inWholeSeconds
@@ -37,5 +39,45 @@ fun CoroutineScope.startApplicationLogging(
             )
         }
         openedAt = null
+    }
+}
+
+/** 前面化の開始時にだけ契機を消費する。開始後に届いた通知は次回へ持ち越さない。 */
+object ApplicationVisibility {
+    private var pending = "normal"
+    var foreground: Boolean? = null
+        private set
+
+    fun incoming(notification: Boolean) {
+        if (foreground != true) pending = if (notification) "notification" else "deep_link"
+    }
+
+    internal fun begin(): String {
+        val trigger = pending
+
+        foreground = true
+        pending = "normal"
+
+        return trigger
+    }
+
+    internal fun end() {
+        foreground = false
+    }
+}
+
+/** Activity の構成変更を跨いで同じ ViewModel に前面期間を保持する。 */
+class ForegroundSession(private val begin: () -> () -> Unit) {
+    private var close: (() -> Unit)? = null
+
+    fun start() {
+        if (close == null) close = begin()
+    }
+
+    fun stop(changingConfiguration: Boolean) {
+        if (changingConfiguration) return
+
+        close?.invoke()
+        close = null
     }
 }

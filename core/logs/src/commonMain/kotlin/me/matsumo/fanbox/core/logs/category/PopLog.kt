@@ -57,7 +57,7 @@ sealed interface PopLog : LogCategory {
         }
     }
 
-    /** PoP が要る 403 により、認証が必要である旨のエラー画面を表示したときのログ */
+    /** 投稿詳細の PoP エラーが前面に出た世代ごと。先読みと同一世代の再描画を除外し、errors_shown には含めない。 */
     class RequiredShown internal constructor(endpoint: String, required: String) : PopLog {
         override val properties: JsonObject = buildJsonObject {
             put("event_category", "pop")
@@ -110,7 +110,7 @@ sealed interface PopLog : LogCategory {
             isRetry = isRetry,
         )
 
-        // PoP が要る 403 により、認証が必要である旨のエラー画面を表示したときのログ
+        // 投稿詳細の PoP エラーが前面に出た世代ごと。先読みと同一世代の再描画を除外し、errors_shown には含めない。
         fun requiredShown(endpoint: String, required: String) = RequiredShown(
             endpoint = endpoint,
             required = required,

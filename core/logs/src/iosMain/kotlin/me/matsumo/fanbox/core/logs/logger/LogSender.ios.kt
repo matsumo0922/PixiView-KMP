@@ -24,7 +24,7 @@ class LogSenderImpl : LogSender {
     override fun init(setting: Setting) {
         analyticsReporter?.configure(
             userId = setting.pixiViewId,
-            properties = setting.analyticsUserProperties().mapValues { it.value.toString() },
+            properties = setting.analyticsUserProperties(),
         )
 
         for ((name, value) in setting.crashReportKeys()) {

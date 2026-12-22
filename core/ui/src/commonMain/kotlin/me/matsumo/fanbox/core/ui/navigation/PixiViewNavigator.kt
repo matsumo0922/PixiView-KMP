@@ -28,6 +28,12 @@ class PixiViewNavigator(val backStack: NavBackStack<DestinationKey>) {
     val currentDestination: Destination
         get() = backStack.last().destination
 
+    fun navigateFromNotification(destination: Destination) {
+        val key = DestinationKey.of(destination)
+
+        backStack.add(key.copy(fromNotification = true))
+    }
+
     fun navigate(destination: Destination) {
         backStack.add(DestinationKey.of(destination))
     }
