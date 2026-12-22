@@ -26,12 +26,6 @@ standard は screen_view 専用の標準パラメータ。追加登録は不要�
 | user | is_plus | !boolean | Plus契約モード（isPlusMode） | true | user |
 | user | is_developer | !boolean | 開発者モード（isDeveloperMode） | true | user |
 | user | is_tester | !boolean | テスト利用者（isTestUser） | true | user |
-| event | operation_id | !string 100 | 保存操作ごとのランダム値。終了後は再利用しない | UUID | BQ |
-| event | failure_count | !integer | 最終失敗 item 数 | 2 | metric |
-| event | success_count | !integer | 最終保存成功 item 数 | 2 | metric |
-| event | request_count | !integer | 操作で受理した request 数 | 2 | metric |
-| event | screen_name | !string 100 | 画面の固定名 | post_detail | standard |
-| event | screen_class | !string 100 | 画面の固定クラス名 | PostDetail | standard |
 | event | comment_id | !string 100 | 対象コメントのID | 123 | BQ |
 | event | count | !integer | 端末での強制再ログインの累計回数 | 2 | metric |
 | event | days_since_first_launch | !integer | 初回起動からの経過日数（未記録は-1） | 12 | dimension |
@@ -44,6 +38,7 @@ standard は screen_view 専用の標準パラメータ。追加登録は不要�
 | event | error_type | !string 100 | 購入失敗の種別 | StoreProblemError | dimension |
 | event | extension | !string 100 | 保存対象の拡張子 | jpg | dimension |
 | event | failure | !string 100 | PoP手続きの失敗理由 | challenge_missing | dimension |
+| event | failure_count | !integer | 最終失敗 item 数 | 2 | metric |
 | event | has_app_key | !boolean | アプリの鍵ストアにPoP鍵が存在するか | true | dimension |
 | event | has_trial | !boolean | 対象プランに無料体験があるか | true | dimension |
 | event | initial_plan | !string 100 | 課金画面の初期選択プラン | monthly | dimension |
@@ -73,6 +68,7 @@ standard は screen_view 専用の標準パラメータ。追加登録は不要�
 | event | offer_type | !string 100 | バナーの特典種別 | free_trial | dimension |
 | event | offering_id | !string 100 | RevenueCatのOffering識別子 | default | dimension |
 | event | old_value | !string 100 | 変更前の設定値 | false | BQ |
+| event | operation_id | !string 100 | 保存操作ごとのランダム値。終了後は再利用しない | UUID | BQ |
 | event | parent_comment_id | !string 100 | 返信先コメントのID | 234 | BQ |
 | event | plan | !string 100 | 選択または購入対象のプラン | annual | dimension |
 | event | plan_type | !string 100 | 判定した契約種別 | MONTHLY | dimension |
@@ -83,15 +79,19 @@ standard は screen_view 専用の標準パラメータ。追加登録は不要�
 | event | property_name | !string 100 | 変更対象の設定名 | isPlusMode | dimension |
 | event | reason | !string 100 | 画面を閉じた操作またはPoP遷移理由 | rejected | dimension |
 | event | referrer | !string 100 | 遷移元または表示契機の画面。投稿表示は直前の固定画面名、通知指定先は notification、履歴なしは unknown。操作では開始画面の固定名 | Home | dimension |
+| event | request_count | !integer | 操作で受理した request 数 | 2 | metric |
 | event | required | !string 100 | 403応答が要求するPoP種別 | register | dimension |
 | event | result | !string 100 | イベントごとの処理結果。ログイン終端は success / rejected / session_unreadable / save_failed / cancelled / unverified、投稿表示は viewable / restricted。検索は found / empty / error、発見は ready / partial / empty / error、保存は success / partial / failed / cancelled / interrupted / empty | shown | dimension |
 | event | retry_status | !integer | 再送時のHTTPステータス（応答なしは0） | 200 | dimension |
 | event | root_comment_id | !string 100 | スレッドの先頭コメントID | 123 | BQ |
+| event | screen_class | !string 100 | 画面の固定クラス名 | PostDetail | standard |
+| event | screen_name | !string 100 | 画面の固定名 | post_detail | standard |
 | event | screen_route | !string 100 | 遷移先の画面。エラー表示先の固定名または startup | Home | dimension |
 | event | source | !string 100 | PoP遷移を検知した箇所。保存元は creator_bulk / post_detail / image_viewer | interceptor | dimension |
 | event | start_at | !string 100 | オンボーディング開始日時 | 2026-01-01T12:00:00Z | BQ |
 | event | stay_time | !bigint | アプリ表示から停止までの秒数 | 45 | metric |
 | event | steps | !string 100 | PoPの処理順とHTTPステータス | challenge:200,register:200 | dimension |
+| event | success_count | !integer | 最終保存成功 item 数 | 2 | metric |
 | event | trigger | !string 100 | ログイン確認の契機。前面化は normal / notification / deep_link | redirect | dimension |
 | event | type | !string 100 | 保存対象種別またはPoP成功からの経過区分。投稿形式は article / image / file / text / html / video / unknown。反応は add / remove / follow / unfollow、検索は creator / tag / creator_posts、発見は simplified / normal、保存は image / file / whole_post、リンクは plan / support / other | image | dimension |
 | event | unsubscribe_detected_at_millis | !bigint? | 解約検知のUnix時刻（ミリ秒） | 1767225600000 | BQ |

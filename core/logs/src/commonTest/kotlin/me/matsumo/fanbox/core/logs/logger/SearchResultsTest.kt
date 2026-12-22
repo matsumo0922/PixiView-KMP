@@ -8,6 +8,19 @@ import kotlin.test.assertTrue
 /** 検索の遅着、同じ世代の再取得、発見の失敗件数を検証する。 */
 class SearchResultsTest {
     @Test
+    fun referrerStableBeforeAndAfterConfirmation() {
+        val history = Visits()
+
+        history.enter("entry", "1", "PostDetail")
+        assertEquals("PostDetail", history.searchOrigin("tag"))
+        history.enter("entry", "2", "PostSearch")
+        assertEquals("PostDetail", history.searchOrigin("tag"))
+        assertEquals("PostSearch", history.searchOrigin("creator_posts"))
+        history.enter("entry", "3", "PostByCreatorSearch")
+        assertEquals("PostSearch", history.searchOrigin("creator_posts"))
+    }
+
+    @Test
     fun onlyCurrentResultOnce() {
         val logs = mutableListOf<SearchLog>()
         val results = SearchResults(logs::add)

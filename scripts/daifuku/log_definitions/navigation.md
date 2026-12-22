@@ -7,8 +7,8 @@
 - url: !string 100
   - 許可ホストと固定パターンのみ。未知は other
 - referrer: !string 100
-  - 遷移元または表示契機の画面。投稿表示は直前の固定画面名、通知指定先は notification、履歴なしは unknown。操作では開始画面の固定名
+  - 操作した画面の固定名（LibraryHome、PostDetail など）。履歴なしは unknown
 - is_success: !boolean
-  - 操作がイベント固有の成功条件を満たすか
+  - Android は起動処理が成功したか、iOS はアプリ内ブラウザの表示が完了したか、または OS が外部 URL を受理したか。ページの読み込み結果は含まない
 - type: !string 100
   - plan / support / other

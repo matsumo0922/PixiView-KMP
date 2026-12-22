@@ -83,7 +83,7 @@ Web への進入または手入力確定ごと。試行中の再描画、入力�
 - method: !string 100
   - ログイン方法。web / session_id
 - is_forced: !boolean
-  - 強制PoPログインまたはその直後の初回試行か。ログイン試行の開始時に固定
+  - 試行の開始時点で強制 PoP ログインが必要だったか
 
 ## login_finished
 試行の最初の終端だけ。手入力の保存・確認結果、Web の保存成功または明示離脱が対象。継続中の失敗と再構成を除外。
@@ -91,7 +91,7 @@ Web への進入または手入力確定ごと。試行中の再描画、入力�
 - method: !string 100
   - ログイン方法。web / session_id
 - is_forced: !boolean
-  - 強制PoPログインまたはその直後の初回試行か。ログイン試行の開始時に固定
+  - 試行の開始時点で強制 PoP ログインが必要だったか
 - result: !string 100
   - success / rejected / session_unreadable / save_failed / cancelled / unverified
 

@@ -5,7 +5,6 @@ import androidx.compose.runtime.Stable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.paging.PagingData
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -62,11 +61,9 @@ class PostSearchViewModel(private val settingRepository: SettingRepository, priv
     }
 
     private val results = SearchResults()
-    private var searchJob: Job? = null
 
     fun search(query: PostSearchQuery) {
-        searchJob?.cancel()
-        searchJob = viewModelScope.launch { performSearch(query) }
+        viewModelScope.launch { performSearch(query) }
     }
 
     private suspend fun performSearch(query: PostSearchQuery) {

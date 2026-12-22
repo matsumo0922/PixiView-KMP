@@ -7,7 +7,7 @@
 - post_id: !string 100
   - 対象投稿のID
 - referrer: !string 100
-  - 遷移元または表示契機の画面。投稿表示は直前の固定画面名、通知指定先は notification、履歴なしは unknown
+  - 初回は遷移元の固定名、通知指定先の初回は notification、ページ移動は PostDetail、履歴なしは unknown
 - type: !string 100
   - article / image / file / text / html / video / unknown
 - result: !string 100
@@ -19,9 +19,9 @@
 - post_id: !string 100
   - 対象投稿のID
 - is_success: !boolean
-  - 操作がイベント固有の成功条件を満たすか
+  - 投稿へのいいねの API が成功したか
 - referrer: !string 100
-  - 遷移元または表示契機の画面。投稿表示は直前の固定画面名、通知指定先は notification、履歴なしは unknown。操作では開始画面の固定名
+  - 操作した画面の固定名（LibraryHome、PostDetail など）。履歴なしは unknown
 
 ## like_comment
 コメントのいいねの API 終端ごと。内部再試行、取消と未確定のタップを除外。
@@ -31,9 +31,9 @@
 - comment_id: !string 100
   - 対象コメントのID
 - is_success: !boolean
-  - 操作がイベント固有の成功条件を満たすか
+  - コメントへのいいねの API が成功したか
 - referrer: !string 100
-  - 遷移元または表示契機の画面。投稿表示は直前の固定画面名、通知指定先は notification、履歴なしは unknown。操作では開始画面の固定名
+  - 操作した画面の固定名（LibraryHome、PostDetail など）。履歴なしは unknown
 
 ## comment
 コメント投稿の API 終端ごと。内部再試行、取消と未確定のタップを除外。
@@ -45,9 +45,9 @@
 - root_comment_id: !string 100
   - スレッドの先頭コメントID
 - is_success: !boolean
-  - 操作がイベント固有の成功条件を満たすか
+  - コメントの投稿 API が成功したか
 - referrer: !string 100
-  - 遷移元または表示契機の画面。投稿表示は直前の固定画面名、通知指定先は notification、履歴なしは unknown。操作では開始画面の固定名
+  - 操作した画面の固定名（LibraryHome、PostDetail など）。履歴なしは unknown
 
 ## delete_comment
 コメント削除の API 終端ごと。内部再試行、取消と未確定のタップを除外。
@@ -57,9 +57,9 @@
 - comment_id: !string 100
   - 対象コメントのID
 - is_success: !boolean
-  - 操作がイベント固有の成功条件を満たすか
+  - コメントの削除 API が成功したか
 - referrer: !string 100
-  - 遷移元または表示契機の画面。投稿表示は直前の固定画面名、通知指定先は notification、履歴なしは unknown。操作では開始画面の固定名
+  - 操作した画面の固定名（LibraryHome、PostDetail など）。履歴なしは unknown
 
 ## bookmark
 保存の確定または失敗ごと。同じ状態への保存と取消を除外。
@@ -69,9 +69,9 @@
 - type: !string 100
   - add / remove
 - is_success: !boolean
-  - 操作がイベント固有の成功条件を満たすか
+  - ブックマークの追加または削除を保存できたか
 - referrer: !string 100
-  - 遷移元または表示契機の画面。投稿表示は直前の固定画面名、通知指定先は notification、履歴なしは unknown。操作では開始画面の固定名
+  - 操作した画面の固定名（LibraryHome、PostDetail など）。履歴なしは unknown
 
 ## download
 item ごとの受信失敗または保存結果確定時。中断中の item と操作の合計を除外。
@@ -83,7 +83,7 @@ item ごとの受信失敗または保存結果確定時。中断中の item と
 - extension: !string 100
   - 保存対象の拡張子
 - is_success: !boolean
-  - 操作がイベント固有の成功条件を満たすか
+  - 受信と保存の両方に成功したか。同名衝突で保存できない場合も false
 
 ## download_requested
 待機列で受理した操作ごと。空の選択と再投入を除外。
@@ -109,6 +109,6 @@ item ごとの受信失敗または保存結果確定時。中断中の item と
 - failure_count: !integer
   - 最終失敗 item 数
 - elapsed_s: !integer
-  - WebViewでのPoP完了までの秒数。保存受付から全 request 終端までの秒数
+  - 保存受付から全 request 終端までの秒数
 - operation_id: !string 100
   - 保存操作ごとのランダム値。終了後は再利用しない

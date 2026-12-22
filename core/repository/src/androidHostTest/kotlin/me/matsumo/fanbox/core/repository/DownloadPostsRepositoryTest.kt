@@ -339,8 +339,8 @@ class DownloadPostsRepositoryTest {
         }
 
         suspend fun enqueueFailingPost() {
-            repository.requestDownloadPost(
-                post = post(),
+            repository.requestDownloadPosts(
+                posts = listOf(post()),
                 isIgnoreFiles = false,
             )
 

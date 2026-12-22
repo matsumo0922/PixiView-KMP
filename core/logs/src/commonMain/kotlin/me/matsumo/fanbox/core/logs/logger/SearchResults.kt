@@ -9,9 +9,11 @@ class SearchResults(
 ) {
     private val pending = MutableStateFlow<Any?>(null)
 
+    private val origins = mutableMapOf<String, String>()
+
     fun begin(type: String): (String) -> Unit {
         val token = Any()
-        val origin = visits.route
+        val origin = origins.getOrPut(type) { visits.searchOrigin(type) }
 
         pending.value = token
 
@@ -34,4 +36,10 @@ fun discoveryResult(lists: List<Result<List<*>>>): String = when {
     lists.any { it.isFailure } -> "partial"
     lists.all { it.getOrThrow().isEmpty() } -> "empty"
     else -> "ready"
+}
+
+internal fun Visits.searchOrigin(type: String): String {
+    val destination = if (type == "creator_posts") "PostByCreatorSearch" else "PostSearch"
+
+    return if (route == destination) referrer else route
 }

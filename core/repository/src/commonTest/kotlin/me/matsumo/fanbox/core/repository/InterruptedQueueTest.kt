@@ -348,8 +348,8 @@ class InterruptedQueueTest {
             shouldPause = true
 
             if (isWholePost) {
-                repository.requestDownloadPost(
-                    post = post(),
+                repository.requestDownloadPosts(
+                    posts = listOf(post()),
                     isIgnoreFiles = false,
                 )
             } else {

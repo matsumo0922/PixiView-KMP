@@ -14,7 +14,6 @@ interface DownloadPostsRepository {
     fun cancelDownload(key: String)
 
     fun requestDownloadPosts(posts: List<Post>, isIgnoreFiles: Boolean)
-    fun requestDownloadPost(post: Post, isIgnoreFiles: Boolean)
     fun requestDownloadImages(
         postId: PostId,
         title: String,

@@ -368,10 +368,6 @@ internal class DownloadPostsRepositoryImpl<T : Any>(
         if (previous.any { it.key == key }) operations.finish(key, DownloadOutcome(cancelled = true))
     }
 
-    override fun requestDownloadPost(post: Post, isIgnoreFiles: Boolean) {
-        requestDownloadPosts(listOf(post), isIgnoreFiles)
-    }
-
     override fun requestDownloadPosts(posts: List<Post>, isIgnoreFiles: Boolean) {
         val requests = posts.map { post ->
             FanboxDownloadItems(
