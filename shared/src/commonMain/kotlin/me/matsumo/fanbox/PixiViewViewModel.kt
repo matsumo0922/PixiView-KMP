@@ -21,8 +21,8 @@ import kotlinx.coroutines.launch
 import me.matsumo.fanbox.core.billing.BillingClient
 import me.matsumo.fanbox.core.common.util.suspendRunCatching
 import me.matsumo.fanbox.core.logs.category.AdsLog
-import me.matsumo.fanbox.core.logs.category.BillingLog
 import me.matsumo.fanbox.core.logs.logger.LogConfigurator
+import me.matsumo.fanbox.core.logs.logger.analyticsProfile
 import me.matsumo.fanbox.core.logs.logger.send
 import me.matsumo.fanbox.core.model.DownloadState
 import me.matsumo.fanbox.core.model.GuestSource
@@ -170,12 +170,6 @@ class PixiViewViewModel(
                 shownAtMillis = shownAtMillis,
                 unsubscribeDetectedAtMillis = setting.plusUnsubscribeDetectedAtMillis,
             )
-
-            BillingLog.retentionPromptShown(
-                planType = setting.plusPlanType.name,
-                unsubscribeDetectedAtMillis = setting.plusUnsubscribeDetectedAtMillis,
-                isAnnualOfferShown = setting.shouldShowBillingRetentionAnnualOffer,
-            ).send()
         }
     }
 
@@ -209,6 +203,7 @@ class PixiViewViewModel(
     private suspend fun markLoggedOut() {
         fanboxRepository.libraryAccount.bind(null)
         onNotificationLogout()
+        analyticsProfile.login(LoginState.LoggedOut)
         loginStateFlow.emit(LoginState.LoggedOut)
     }
 
@@ -236,6 +231,7 @@ class PixiViewViewModel(
 
         if (nextState is LoginState.LoggedIn) metadataFlow.value = nextState.metaData
 
+        analyticsProfile.login(checkedState)
         loginStateFlow.emit(nextState)
     }
 

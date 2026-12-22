@@ -115,7 +115,11 @@ sealed interface Destination {
 
     /** 解約予約ユーザー向けリテンション BottomSheet の遷移情報。 */
     @Serializable
-    data class BillingRetentionBottomSheet(val isAnnualOfferShown: Boolean) : Destination
+    data class BillingRetentionBottomSheet(
+        val isAnnualOfferShown: Boolean,
+        val planType: String = "unknown",
+        val detectedAt: Long? = null,
+    ) : Destination
 
     // Empty
 

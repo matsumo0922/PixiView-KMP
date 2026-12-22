@@ -8,6 +8,13 @@ import kotlin.test.assertNull
 class RewardAdShowStateTest {
 
     @Test
+    fun distinguishesFailureAndDismissal() {
+        assertEquals("show_failed", rewardLabel(earned = false, failed = true))
+        assertEquals("not_earned", rewardLabel(earned = false, failed = false))
+        assertEquals("earned", rewardLabel(earned = true, failed = false))
+    }
+
+    @Test
     fun completeByDismissalReturnsFalseWithoutReward() {
         val showState = RewardAdShowState()
 

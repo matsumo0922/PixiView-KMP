@@ -48,7 +48,10 @@ private fun reportMigrationEvent(event: CookieMigrationEvent) {
 
     Napier.i { "Cookie migration: $description" }
 
+    if (event !is CookieMigrationEvent.Succeeded) return
+
     SettingsLog.update(
+        source = "migration",
         propertyName = "cookie_migration",
         oldValue = "",
         newValue = description,

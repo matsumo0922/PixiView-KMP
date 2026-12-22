@@ -8,6 +8,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import me.matsumo.fanbox.core.logs.category.AdsLog
+import me.matsumo.fanbox.core.logs.logger.send
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
@@ -143,15 +145,35 @@ class RewardAdLoader(
         bridge.present(
             host = host,
             earned = state::recordRewardEarned,
-            dismissed = { complete(id, state.completeByDismissal()) },
-            failed = { complete(id, state.completeWithoutReward()) },
+            dismissed = {
+                complete(
+                    id = id,
+                    earned = state.completeByDismissal(),
+                    failed = false,
+                )
+            },
+            failed = {
+                complete(
+                    id = id,
+                    earned = state.completeWithoutReward(),
+                    failed = true,
+                )
+            },
         )
 
         return id
     }
 
-    private fun complete(id: Long, earned: Boolean?) {
+    private fun complete(
+        id: Long,
+        earned: Boolean?,
+        failed: Boolean,
+    ) {
         if (earned == null || id != requestId) return
+
+        AdsLog.rewardResult(
+            result = rewardLabel(earned, failed),
+        ).send()
 
         // 復元時に表示要求が孤立したと誤判定しないよう、表示中フラグより先に結果を更新する。
         result.value = RewardAdShowResult(id, earned)
@@ -162,4 +184,10 @@ class RewardAdLoader(
     fun consumeShowResult(showResult: RewardAdShowResult) {
         result.compareAndSet(showResult, null)
     }
+}
+
+internal fun rewardLabel(earned: Boolean, failed: Boolean): String = when {
+    failed -> "show_failed"
+    earned -> "earned"
+    else -> "not_earned"
 }

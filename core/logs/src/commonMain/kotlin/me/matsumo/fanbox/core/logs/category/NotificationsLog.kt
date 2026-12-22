@@ -43,7 +43,7 @@ sealed interface NotificationsLog : LogCategory {
         }
     }
 
-    /** 通知の権限の案内を表示したときのログ。ダイアログは表示するたびに、通知タブの案内は通知タブを開くたびに 1 回送る。通知タブの案内は、画面の回転などで Activity が作り直されたときにも送り直す */
+    /** 案内の表示ごと。ダイアログとタブ・設定の訪問を単位とし、同じ訪問中の再構成、回転、スクロールによる再入場を除外。 */
     class PermissionPromptShown internal constructor(referrer: String) : NotificationsLog {
         override val properties: JsonObject = buildJsonObject {
             put("event_category", "notifications")
@@ -52,13 +52,23 @@ sealed interface NotificationsLog : LogCategory {
         }
     }
 
-    /** 通知の権限の案内から、許可を求めた結果が分かったときのログ。Android 13 以上は権限のダイアログの結果、端末の設定画面を開いたときは画面に戻った時点の状態を送る */
+    /** 権限操作ごとに OS の回答または設定画面からの復帰時の実効状態を一度送る。要求のない再読は除外 */
     class PermissionResult internal constructor(referrer: String, isSuccess: Boolean) : NotificationsLog {
         override val properties: JsonObject = buildJsonObject {
             put("event_category", "notifications")
             put("event_name", "permission_result")
             put("referrer", referrer)
             put("is_success", isSuccess)
+        }
+    }
+
+    /** OS ダイアログまたは設定画面を呼び出した操作ごと。再読のみの場合は除外。 */
+    class PermissionRequested internal constructor(referrer: String, type: String) : NotificationsLog {
+        override val properties: JsonObject = buildJsonObject {
+            put("event_category", "notifications")
+            put("event_name", "permission_requested")
+            put("referrer", referrer)
+            put("type", type)
         }
     }
 
@@ -75,10 +85,16 @@ sealed interface NotificationsLog : LogCategory {
         // 新着メッセージの通知をタップしてアプリを開いたときのログ
         fun newMessageTapped(messageCount: Int) = NewMessageTapped(messageCount)
 
-        // 通知の権限の案内を表示したときのログ。ダイアログは表示するたびに、通知タブの案内は通知タブを開くたびに 1 回送る。通知タブの案内は、画面の回転などで Activity が作り直されたときにも送り直す
+        // 案内の表示ごと。ダイアログとタブ・設定の訪問を単位とし、同じ訪問中の再構成、回転、スクロールによる再入場を除外。
         fun permissionPromptShown(referrer: String) = PermissionPromptShown(referrer)
 
-        // 通知の権限の案内から、許可を求めた結果が分かったときのログ。Android 13 以上は権限のダイアログの結果、端末の設定画面を開いたときは画面に戻った時点の状態を送る
+        // 権限操作ごとに OS の回答または設定画面からの復帰時の実効状態を一度送る。要求のない再読は除外
         fun permissionResult(referrer: String, isSuccess: Boolean) = PermissionResult(referrer, isSuccess)
+
+        // OS ダイアログまたは設定画面を呼び出した操作ごと。再読のみの場合は除外。
+        fun permissionRequested(referrer: String, type: String) = PermissionRequested(
+            referrer = referrer,
+            type = type,
+        )
     }
 }

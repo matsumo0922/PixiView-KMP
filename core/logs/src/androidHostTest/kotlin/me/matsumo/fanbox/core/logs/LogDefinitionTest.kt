@@ -1,5 +1,6 @@
 package me.matsumo.fanbox.core.logs
 
+import me.matsumo.fanbox.core.logs.logger.Attribute
 import me.matsumo.fanbox.core.logs.logger.analyticsUserProperties
 import me.matsumo.fanbox.core.model.Setting
 import org.junit.Test
@@ -19,8 +20,25 @@ class LogDefinitionTest {
         val properties = Setting.default().analyticsUserProperties()
         val users = vocabularyFor("user")
 
+        val strings = Attribute.entries.associateBy { it.key }
+
         assertEquals(users.keys, properties.keys)
-        assertTrue(users.values.all { it == "!boolean" })
+
+        for ((name, value) in properties) {
+            val attribute = strings[name]
+
+            assertEquals(if (attribute == null) "!boolean" else "!string 36", users[name])
+            assertTrue(value.length <= 36)
+            assertTrue(value in (attribute?.options ?: setOf("true", "false")))
+        }
+
+        for (attribute in Attribute.entries) {
+            val row = vocabulary.single { it[1] == attribute.key }
+
+            assertEquals(attribute.options, row[3].split(" / ").toSet())
+            assertTrue(attribute.options.all { it.length in 1..36 })
+        }
+
         assertTrue(users.size <= 25)
     }
 
@@ -64,7 +82,9 @@ class LogDefinitionTest {
 
         assertEquals(name in setOf("screen_name", "screen_class"), row.last() == "standard")
         checkName(name, limit)
-        assertTrue(type in setOf("!boolean", "!integer", "!bigint", "!bigint?", "!string 100"), name)
+        val stringProperty = type == "!string 36" && user
+
+        assertTrue(stringProperty || type in setOf("!boolean", "!integer", "!bigint", "!bigint?", "!string 100"), name)
         assertTrue(row.last() in treatments, name)
 
         return name to type
@@ -113,7 +133,9 @@ class LogDefinitionTest {
 
             assertTrue(names.add(name), "$event duplicate $name")
             assertTrue(name in parameters, "$event unknown $name")
-            assertEquals(parameters[name], type, "$event $name")
+            val expected = if (event == "guest_loaded" && name == "trigger") "!string? 100" else parameters[name]
+
+            assertEquals(expected, type, "$event $name")
         }
     }
 }

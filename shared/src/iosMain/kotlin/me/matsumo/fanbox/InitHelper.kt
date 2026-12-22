@@ -12,8 +12,10 @@ import io.github.aakira.napier.Napier
 import kotlinx.cinterop.ExperimentalForeignApi
 import me.matsumo.fanbox.core.common.util.CrashReporter
 import me.matsumo.fanbox.core.common.util.registerCrashReporter
+import me.matsumo.fanbox.core.logs.category.PrivacyLog
 import me.matsumo.fanbox.core.logs.logger.AnalyticsReporter
 import me.matsumo.fanbox.core.logs.logger.registerAnalyticsReporter
+import me.matsumo.fanbox.core.logs.logger.send
 import me.matsumo.fanbox.core.repository.ContinuedDownload
 import me.matsumo.fanbox.core.repository.registerContinuedDownload
 import me.matsumo.fanbox.core.ui.ads.InterstitialBridge
@@ -101,4 +103,8 @@ fun initCoil() {
             .crossfade(true)
             .build()
     }
+}
+
+fun reportConsent(trigger: String, result: String) {
+    PrivacyLog.consentResult(trigger = trigger, result = result).send()
 }

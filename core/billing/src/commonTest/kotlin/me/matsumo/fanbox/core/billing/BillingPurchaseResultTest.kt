@@ -11,6 +11,13 @@ import kotlin.test.assertEquals
 class BillingPurchaseResultTest {
 
     @Test
+    fun restoreDistinguishesInactiveSubscriptionFromFailure() {
+        assertEquals("restored", restoreLabel(true))
+        assertEquals("inactive", restoreLabel(false))
+        assertEquals("failed", restoreLabel(null))
+    }
+
+    @Test
     fun toBillingPurchaseResultReturnsCancelledWhenUserCancelled() {
         val exception = PurchasesTransactionException(
             purchasesError = PurchasesError(PurchasesErrorCode.PurchaseCancelledError),

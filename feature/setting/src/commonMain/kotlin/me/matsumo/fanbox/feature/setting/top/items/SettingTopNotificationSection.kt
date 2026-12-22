@@ -3,7 +3,6 @@ package me.matsumo.fanbox.feature.setting.top.items
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import me.matsumo.fanbox.core.model.Setting
 import me.matsumo.fanbox.core.resources.Res
@@ -21,6 +20,7 @@ import me.matsumo.fanbox.core.ui.component.SettingSwitchItem
 import me.matsumo.fanbox.core.ui.component.SettingTextItem
 import me.matsumo.fanbox.core.ui.extensition.Platform
 import me.matsumo.fanbox.core.ui.extensition.currentPlatform
+import me.matsumo.fanbox.core.ui.permission.permissionExposure
 import me.matsumo.fanbox.core.ui.permission.rememberNotificationPermissionState
 
 @Composable
@@ -76,10 +76,8 @@ private fun PermissionItem(modifier: Modifier = Modifier) {
     )
 
     if (permission.isResolved && !permission.isGranted) {
-        LaunchedEffect(permission) { permission.reportPromptShown() }
-
         SettingTextItem(
-            modifier = modifier,
+            modifier = modifier.permissionExposure(permission, "SettingTop"),
             title = if (permission.opensSettings) Res.string.ios_notification_settings else Res.string.notification_permission_request_button,
             description = Res.string.ios_notification_explanation,
             onClick = permission::request,

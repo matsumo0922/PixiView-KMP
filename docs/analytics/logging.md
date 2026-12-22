@@ -9,7 +9,9 @@ Android と iOS は同じ定義から生成したイベントを `LogConfigurato
 画面と背景の新着確認は、保存済みの設定を使って、アプリの初回イベント送信前に次のユーザー情報を設定する。初期化前のイベントはメモリに保持し、初期化後に送る。SDK の自動収集イベントはこの制御の対象外。画面側は設定の変更も購読する。
 
 - User-ID は `Setting.pixiViewId` に保存するランダムな UUID。空の場合に限り、設定の更新処理内で発行する。FANBOX のアカウントを識別する値ではなく、複数端末を同一人物として集計できない。メールアドレスなど個人を特定できる情報を使わない。[Firebase の User-ID](https://firebase.google.com/docs/analytics/userid)
-- ユーザー属性は下表の `user` の行に定義する。設定変更の操作自体を記録する `settings_update` は保存前にも発火するため、変更内容は `property_name` と `old_value`、`new_value` で判定する。
+- ユーザー属性は下表の `user` の行に定義する。設定変更の操作自体を記録する `settings_update` は保存が確定した変更ごとに発火し、変更内容は `property_name` と `old_value`、`new_value` で判定する。
+
+認証と表示形式、通知権限は未確定なら unknown とする。認証の単発の照会失敗では更新せず、ログアウトとアカウント変更で表示形式をリセットする。背景処理は前面の設定を上書きしない。
 
 ## 語彙の原本
 
@@ -18,14 +20,18 @@ standard は screen_view 専用の標準パラメータ。追加登録は不要�
 この表を `LogDefinitionTest` が読み取る。1 行につき 1 項目とし、列の順序を維持する。`dimension` はイベント単位のカスタムディメンション、`metric` はカスタム指標、`user` はユーザー単位のカスタムディメンションとして登録する区分。`BQ` は BigQuery だけで分析し、GA4 にはカスタム定義を登録しない。いずれも Firebase に送信するため、`BQ` でも機密情報を記録しない。
 
 - `!integer` と `!bigint` は Kotlin の Int と Long。SDK には Long、BigQuery には `int_value` として渡る。`?` は省略可能で、null の項目は送らない。`!boolean` は文字列 `true` または `false` に変換する。
-- `!string 100` は数字だけでも文字列として SDK に渡す。上限超過時は先頭 100 Unicode コードポイントで切り、サロゲートペアを分割しない。長い値の完全一致や URL の一意性は保証できない。URL はクエリとフラグメントを先に除去する。保存先パスの設定値は `set` または `unset` で表現する。
+- `!string 100` は数字だけでも文字列として SDK に渡す。上限超過時は先頭 100 Unicode コードポイントで切り、サロゲートペアを分割しない。URL とログインの最終ホストは許可リストと固定パターンで分類し、未知の場合は `other` とする。パスの可変部分やクエリ、フラグメントは送信しない。保存先パスの設定値は `set` または `unset` で表現する。
+- `!string 36` はユーザー属性の固定列挙値。`guest_loaded` の `trigger` は `!string? 100` で、完了時の状態が不明なら省略する。
 - コメント本文、設定の一括ダンプ、認証情報、利用者が入力した任意の文章は含めない。ID や URL のように種類が多い値は `BQ` に限定する。`type` や `result` の意味はイベントごとに異なるため、集計時はイベント名を指定する。
 
 | 範囲 | 名前 | 定義型 | 意味 | 値の例 | GA4 |
 |---|---|---|---|---|---|
-| user | is_plus | !boolean | Plus契約モード（isPlusMode） | true | user |
 | user | is_developer | !boolean | 開発者モード（isDeveloperMode） | true | user |
+| user | is_plus | !boolean | Plus契約モード（isPlusMode） | true | user |
 | user | is_tester | !boolean | テスト利用者（isTestUser） | true | user |
+| user | library_mode | !string 36 | unknown / simplified / normal | unknown | user |
+| user | login_state | !string 36 | unknown / logged_in / logged_out | unknown | user |
+| user | notification_permission | !string 36 | unknown / enabled / disabled | unknown | user |
 | event | comment_id | !string 100 | 対象コメントのID | 123 | BQ |
 | event | count | !integer | 端末での強制再ログインの累計回数 | 2 | metric |
 | event | days_since_first_launch | !integer | 初回起動からの経過日数（未記録は-1） | 12 | dimension |
@@ -77,23 +83,23 @@ standard は screen_view 専用の標準パラメータ。追加登録は不要�
 | event | post_count | !integer | 新着投稿数 | 2 | dimension |
 | event | post_id | !string 100 | 対象投稿のID | 123 | BQ |
 | event | property_name | !string 100 | 変更対象の設定名 | isPlusMode | dimension |
-| event | reason | !string 100 | 画面を閉じた操作またはPoP遷移理由 | rejected | dimension |
-| event | referrer | !string 100 | 遷移元または表示契機の画面。投稿表示は直前の固定画面名、通知指定先は notification、履歴なしは unknown。操作では開始画面の固定名 | Home | dimension |
+| event | reason | !string 100 | 画面を閉じた操作またはPoP遷移理由。解約抑止は sheet_dismiss / close_button / back、Web 遷移は rejected | rejected | dimension |
+| event | referrer | !string 100 | 遷移元または表示契機の画面。投稿表示は直前の固定画面名、通知指定先は notification、履歴なしは unknown。操作では開始画面の固定名。権限は dialog / notify_tab / settings。復元は課金画面の流入元、リワード案内は表示画面 | Home | dimension |
 | event | request_count | !integer | 操作で受理した request 数 | 2 | metric |
 | event | required | !string 100 | 403応答が要求するPoP種別 | register | dimension |
-| event | result | !string 100 | イベントごとの処理結果。ログイン終端は success / rejected / session_unreadable / save_failed / cancelled / unverified、投稿表示は viewable / restricted。検索は found / empty / error、発見は ready / partial / empty / error、保存は success / partial / failed / cancelled / interrupted / empty | shown | dimension |
+| event | result | !string 100 | イベントごとの処理結果。ログイン終端は success / rejected / session_unreadable / save_failed / cancelled / unverified、投稿表示は viewable / restricted。検索は found / empty / error、発見は ready / partial / empty / error、保存は success / partial / failed / cancelled / interrupted / empty。リワードは earned / not_earned / show_failed、UMP は completed / timeout / update_error / form_error、復元は restored / inactive / failed、レビュー API は success / failed | shown | dimension |
 | event | retry_status | !integer | 再送時のHTTPステータス（応答なしは0） | 200 | dimension |
 | event | root_comment_id | !string 100 | スレッドの先頭コメントID | 123 | BQ |
 | event | screen_class | !string 100 | 画面の固定クラス名 | PostDetail | standard |
 | event | screen_name | !string 100 | 画面の固定名 | post_detail | standard |
 | event | screen_route | !string 100 | 遷移先の画面。エラー表示先の固定名または startup | Home | dimension |
-| event | source | !string 100 | PoP遷移を検知した箇所。保存元は creator_bulk / post_detail / image_viewer | interceptor | dimension |
+| event | source | !string 100 | PoP遷移を検知した箇所。保存元は creator_bulk / post_detail / image_viewer。設定は manual / default / sync / migration | interceptor | dimension |
 | event | start_at | !string 100 | オンボーディング開始日時 | 2026-01-01T12:00:00Z | BQ |
 | event | stay_time | !bigint | アプリ表示から停止までの秒数 | 45 | metric |
 | event | steps | !string 100 | PoPの処理順とHTTPステータス | challenge:200,register:200 | dimension |
 | event | success_count | !integer | 最終保存成功 item 数 | 2 | metric |
-| event | trigger | !string 100 | ログイン確認の契機。前面化は normal / notification / deep_link | redirect | dimension |
-| event | type | !string 100 | 保存対象種別またはPoP成功からの経過区分。投稿形式は article / image / file / text / html / video / unknown。反応は add / remove / follow / unfollow、検索は creator / tag / creator_posts、発見は simplified / normal、保存は image / file / whole_post、リンクは plan / support / other | image | dimension |
+| event | trigger | !string 100 | ログイン確認の契機。前面化は normal / notification / deep_link。UMP は startup / settings、guest は foreground / background（状態不明時は省略） | redirect | dimension |
+| event | type | !string 100 | 保存対象種別またはPoP成功からの経過区分。投稿形式は article / image / file / text / html / video / unknown。反応は add / remove / follow / unfollow、検索は creator / tag / creator_posts、発見は simplified / normal、保存は image / file / whole_post、リンクは plan / support / other。広告選択は watch / plus / close、権限要求は dialog / settings | image | dimension |
 | event | unsubscribe_detected_at_millis | !bigint? | 解約検知のUnix時刻（ミリ秒） | 1767225600000 | BQ |
 | event | url | !string 100 | 許可ホストと固定パターンのみ。未知は other | https://www.fanbox.cc/@creator/plans | BQ |
 | event | version | !string 100 | bundleのビルド元のコミットまたはローカル識別子 | local | dimension |
@@ -112,7 +118,7 @@ standard は screen_view 専用の標準パラメータ。追加登録は不要�
 
 1. 調べたい指標、分母、発火条件と 1 回の単位を確認する。自動収集項目と既存イベントで取得できる情報は再送しない。意味・単位・型が一致する語彙を再利用する。
 2. 表現できない場合だけ、この表に範囲、名前、型、意味、例、区分を追加する。GA4 で切り分ける少数の分類は dimension、合計や平均に使う量は metric、利用者の継続的な状態は user とする。登録枠、個人情報、値の種類数をレビューする。
-3. カテゴリの Markdown に見出し、説明、`- 名前: 型` とその説明を書く。廃止定義は `obsoleted/` に保存する。ユーザー属性は `Setting.analyticsUserProperties()` と照合する。
+3. カテゴリの Markdown に見出し、説明、`- 名前: 型` とその説明を書く。廃止定義は `obsoleted/` に保存する。ユーザー属性は `Setting.analyticsUserProperties()` と照合し、文字列の値域は `Attribute` に定義する。
 4. リポジトリ直下で次を実行する。生成先の `core/logs/src/commonMain` と定義、テンプレートを同じ PR に含める。呼び出し側では例えば `ApplicationLog.open("normal").send()` のように生成された関数を使う。
 
 ```sh

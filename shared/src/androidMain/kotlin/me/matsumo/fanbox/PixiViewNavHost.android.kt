@@ -100,6 +100,7 @@ private enum class StartupPermissionPrompt {
  */
 private object StartupPermissionPromptHistory {
     var isChecked = false
+    var reported = false
 }
 
 /**
@@ -125,16 +126,23 @@ private fun RequestStartupPermission(
             isNotificationGranted = notificationPermission.isGranted,
         )
         StartupPermissionPromptHistory.isChecked = true
-
-        if (prompt == StartupPermissionPrompt.NOTIFICATION) notificationPermission.reportPromptShown()
     }
 
     when (prompt) {
-        StartupPermissionPrompt.NOTIFICATION -> RequestNotificationPermission(
-            notificationPermission = notificationPermission,
-            flagRepository = flagRepository,
-            onClose = { prompt = null },
-        )
+        StartupPermissionPrompt.NOTIFICATION -> {
+            LaunchedEffect(notificationPermission) {
+                if (StartupPermissionPromptHistory.reported) return@LaunchedEffect
+
+                StartupPermissionPromptHistory.reported = true
+                notificationPermission.reportPromptShown()
+            }
+
+            RequestNotificationPermission(
+                notificationPermission = notificationPermission,
+                flagRepository = flagRepository,
+                onClose = { prompt = null },
+            )
+        }
 
         StartupPermissionPrompt.DOMAIN_VERIFICATION -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             RequestDomainVerification(

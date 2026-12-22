@@ -12,6 +12,7 @@ import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -43,6 +44,7 @@ import me.matsumo.fanbox.core.logs.category.NotificationsLog
 import me.matsumo.fanbox.core.logs.category.ReviewsLog
 import me.matsumo.fanbox.core.logs.logger.ApplicationVisibility
 import me.matsumo.fanbox.core.logs.logger.LogConfigurator
+import me.matsumo.fanbox.core.logs.logger.analyticsProfile
 import me.matsumo.fanbox.core.logs.logger.send
 import me.matsumo.fanbox.core.model.ThemeConfig
 import me.matsumo.fanbox.core.ui.ads.NativeAdsPreLoader
@@ -152,6 +154,10 @@ class MainActivity :
     override fun onResume() {
         super.onResume()
 
+        analyticsProfile.permission(
+            enabled = NotificationManagerCompat.from(this).areNotificationsEnabled(),
+        )
+
         refreshNativeAdInventory()
     }
 
@@ -167,9 +173,12 @@ class MainActivity :
             return
         }
 
-        suspendRunCatching { reviewManager.launchReview(this, reviewInfo) }
-            .onSuccess { ReviewsLog.reviewed().send() }
-            .onFailure { throwable -> Napier.w(throwable) { "Failed to launch in-app review." } }
+        val launch = suspendRunCatching { reviewManager.launchReview(this, reviewInfo) }
+
+        launch.onFailure { throwable -> Napier.w(throwable) { "Failed to launch in-app review." } }
+        ReviewsLog.flowCompleted(
+            result = if (launch.isSuccess) "success" else "failed",
+        ).send()
     }
 
     private fun refreshNativeAdInventory() {

@@ -33,6 +33,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import me.matsumo.fanbox.core.logs.category.NotificationsLog
 import me.matsumo.fanbox.core.logs.logger.LogConfigurator
+import me.matsumo.fanbox.core.logs.logger.analyticsProfile
 import me.matsumo.fanbox.core.logs.logger.send
 import me.matsumo.fanbox.core.model.Flag
 import me.matsumo.fanbox.core.repository.FlagRepository
@@ -110,6 +111,7 @@ private class AndroidNotificationPermissionState(
 
             pendingRequest.value = if (isRationaleShown) PendingPermissionRequest.DIALOG_AFTER_RATIONALE else PendingPermissionRequest.DIALOG_WITHOUT_RATIONALE
             currentLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            NotificationsLog.permissionRequested(referrer = referrer, type = "dialog").send()
         } else {
             openNotificationSettings()
         }
@@ -120,6 +122,7 @@ private class AndroidNotificationPermissionState(
         val isRationaleShown = shouldShowRationale()
 
         isGranted = areNotificationsEnabled()
+        analyticsProfile.permission(isGranted)
         pendingRequest.value = PendingPermissionRequest.NONE
 
         if (isRationaleShown) recordRationaleShown()
@@ -140,6 +143,7 @@ private class AndroidNotificationPermissionState(
 
     fun onResume() {
         isGranted = areNotificationsEnabled()
+        analyticsProfile.permission(isGranted)
 
         if (pendingRequest.value != PendingPermissionRequest.SETTINGS) return
 
@@ -153,7 +157,10 @@ private class AndroidNotificationPermissionState(
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
         runCatching { context.startActivity(intent) }
-            .onSuccess { pendingRequest.value = PendingPermissionRequest.SETTINGS }
+            .onSuccess {
+                pendingRequest.value = PendingPermissionRequest.SETTINGS
+                NotificationsLog.permissionRequested(referrer = referrer, type = "settings").send()
+            }
             .onFailure { failure ->
                 Napier.w(failure) { "Failed to open the notification settings." }
                 reportResult(false)

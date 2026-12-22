@@ -43,7 +43,10 @@ interface SettingRepository {
     suspend fun setUseAppLock(isAppLock: Boolean)
     suspend fun setUseGridMode(isGridMode: Boolean)
     suspend fun setUseInfinityPostDetail(isInfinityPostDetail: Boolean)
-    suspend fun setFollowTabDefaultHome(isFollowTabDefaultHome: Boolean)
+    suspend fun setFollowTabDefaultHome(
+        isFollowTabDefaultHome: Boolean,
+        isDefault: Boolean = false,
+    )
     suspend fun setHideAdultContents(isHideAdultContents: Boolean)
     suspend fun setOverrideAdultContents(isOverrideAdultContents: Boolean)
     suspend fun setAutoImagePreview(isAutoImagePreview: Boolean)
@@ -121,8 +124,14 @@ class SettingRepositoryImpl(private val settingDataStore: SettingDataStore) : Se
         settingDataStore.setUseInfinityPostDetail(isInfinityPostDetail)
     }
 
-    override suspend fun setFollowTabDefaultHome(isFollowTabDefaultHome: Boolean) {
-        settingDataStore.setFollowTabDefaultHome(isFollowTabDefaultHome)
+    override suspend fun setFollowTabDefaultHome(
+        isFollowTabDefaultHome: Boolean,
+        isDefault: Boolean,
+    ) {
+        settingDataStore.setFollowTabDefaultHome(
+            isFollowTabDefaultHome = isFollowTabDefaultHome,
+            isDefault = isDefault,
+        )
     }
 
     override suspend fun setHideAdultContents(isHideAdultContents: Boolean) {

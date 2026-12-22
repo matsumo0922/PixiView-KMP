@@ -10,6 +10,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import me.matsumo.fanbox.core.common.util.suspendRunCatching
+import me.matsumo.fanbox.core.logs.logger.analyticsProfile
 import me.matsumo.fanbox.core.model.fanbox.UserId
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeMark
@@ -92,6 +93,7 @@ class LibraryAccount internal constructor(
     private suspend fun switchAccount(userId: UserId?) {
         session++
         invalidate()
+        analyticsProfile.library(null)
         current.value = null
         owner = userId
 
@@ -154,6 +156,7 @@ class LibraryAccount internal constructor(
 
     private fun publish(userId: UserId, simplified: Boolean) {
         // 発見から通常表示に戻っても、その起動中の戻る操作は発見へ戻す。
+        analyticsProfile.library(simplified)
         current.value = LibraryMode(
             userId = userId,
             simplified = simplified,

@@ -126,7 +126,10 @@ class WelcomeLoginViewModel(private val settingRepository: SettingRepository, pr
             onSuccess = { it.contents.isEmpty() },
             onFailure = { true },
         ).also {
-            settingRepository.setFollowTabDefaultHome(it)
+            settingRepository.setFollowTabDefaultHome(
+                isFollowTabDefaultHome = it,
+                isDefault = true,
+            )
         }
     }
 }

@@ -8,6 +8,19 @@ import kotlin.test.assertTrue
 /** 画面確定とページ確定の重複判定を検証する。 */
 class VisitsTest {
     @Test
+    fun onlyVisiblePromptOncePerVisit() {
+        val history = Visits()
+
+        history.enter("library", "1", "LibraryNotify")
+        assertFalse(history.claimPrompt("SettingTop"))
+        assertTrue(history.claimPrompt("LibraryNotify"))
+        assertFalse(history.claimPrompt("LibraryNotify"))
+        history.enter("library", "1", "LibraryHome")
+        history.enter("library", "1", "LibraryNotify")
+        assertTrue(history.claimPrompt("LibraryNotify"))
+    }
+
+    @Test
     fun entryIdentityAndReturnFromSheet() {
         val history = Visits()
 

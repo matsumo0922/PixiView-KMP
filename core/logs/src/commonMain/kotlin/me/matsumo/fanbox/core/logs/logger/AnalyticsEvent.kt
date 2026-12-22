@@ -65,7 +65,7 @@ internal fun Setting.analyticsUserProperties(): Map<String, String> = mapOf(
     "is_plus" to isPlusMode.toString(),
     "is_developer" to isDeveloperMode.toString(),
     "is_tester" to isTestUser.toString(),
-)
+) + analyticsProfile.snapshot
 
 internal fun Setting.crashReportKeys(): Map<String, Any> = mapOf(
     "pixiViewId" to pixiViewId,

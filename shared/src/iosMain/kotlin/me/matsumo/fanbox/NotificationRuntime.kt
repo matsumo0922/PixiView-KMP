@@ -45,6 +45,8 @@ object NotificationRuntime : KoinComponent {
         IosNotificationPermission.requestAuthorization = platform::requestPermission
     }
 
+    fun requested(settings: Boolean) = IosNotificationPermission.requested(settings)
+
     fun permission(
         granted: Boolean,
         denied: Boolean,

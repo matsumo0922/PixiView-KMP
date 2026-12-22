@@ -510,7 +510,10 @@ class FanboxRepositoryImpl(
 
         bookmarkDataStore.clear()
         blockDataStore.clear()
-        userDataStore.setFollowTabDefaultHome(false)
+        userDataStore.setFollowTabDefaultHome(
+            isFollowTabDefaultHome = false,
+            isDefault = true,
+        )
 
         _logoutTrigger.send(Random.nextLong())
     }

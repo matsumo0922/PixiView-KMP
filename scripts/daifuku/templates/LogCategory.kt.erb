@@ -40,6 +40,10 @@ sealed interface <%= category.class_name %>Log : LogCategory {
     }
 
     <%- end -%>
+    <%- if category.available_events.size > 11 -%>
+    // 関数数: 同一カテゴリのイベントの生成関数を 1 つの companion object にまとめるため。
+    @Suppress("TooManyFunctions")
+    <%- end -%>
     companion object {
     <%- category.available_events.each do |event| -%>
     <%- event.descriptions.each do |description| -%>

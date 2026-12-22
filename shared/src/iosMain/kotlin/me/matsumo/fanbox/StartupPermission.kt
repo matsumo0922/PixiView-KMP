@@ -21,6 +21,7 @@ import org.koin.compose.koinInject
 /** ログイン後に一度だけ選択する。許可を拒否した利用者は通知タブや設定から再開できる。 */
 private object StartupPrompt {
     var checked = false
+    var reported = false
     var visible by mutableStateOf(false)
 
     suspend fun select(permission: NotificationPermissionState, flags: FlagRepository) {
@@ -31,8 +32,6 @@ private object StartupPrompt {
 
         checked = true
         visible = show
-
-        if (show) permission.reportPromptShown()
     }
 }
 
@@ -53,6 +52,13 @@ internal fun RequestIosNotificationPermission() {
     }
 
     if (canPrompt && StartupPrompt.visible) {
+        LaunchedEffect(permission) {
+            if (StartupPrompt.reported) return@LaunchedEffect
+
+            StartupPrompt.reported = true
+            permission.reportPromptShown()
+        }
+
         RequestPermissionDialog(
             title = Res.string.notification_permission_request_title,
             message = Res.string.ios_notification_explanation,

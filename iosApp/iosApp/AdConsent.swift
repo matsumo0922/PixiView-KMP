@@ -57,14 +57,14 @@ final class AdConsent: @preconcurrency AdConsentBridge {
         timeout = Task { [weak self] in
             try? await Task.sleep(nanoseconds: 15_000_000_000)
             guard !Task.isCancelled, let self else { return }
-            self.finish()
+            self.finish(reason: "timeout")
         }
         info.requestConsentInfoUpdate(with: RequestParameters()) { [weak self] error in
             Task { @MainActor in
                 guard let self, self.phase == .updating, self.generation == request else { return }
                 if let error {
                     print("Consent update failed (code=\((error as NSError).code))")
-                    self.finish()
+                    self.finish(reason: "update_error")
                     return
                 }
                 self.phase = .waiting
@@ -94,8 +94,12 @@ final class AdConsent: @preconcurrency AdConsentBridge {
         phase = .presenting
         timeout?.cancel()
         // IDFA 説明と ATT は AdMob で公開した UMP メッセージに一任する。
+        let request = generation
         ConsentForm.loadAndPresentIfRequired(from: controller) { [weak self] error in
-            Task { @MainActor in self?.finish(error) }
+            Task { @MainActor in
+                guard let self, self.phase == .presenting, self.generation == request else { return }
+                self.finish(error)
+            }
         }
     }
 
@@ -110,12 +114,20 @@ final class AdConsent: @preconcurrency AdConsentBridge {
         guard unlocked, phase == .finished, let controller = presenter else { return }
         phase = .presenting
         publish()
+        generation += 1
+        let request = generation
         ConsentForm.presentPrivacyOptionsForm(from: controller) { [weak self] error in
-            Task { @MainActor in self?.finish(error) }
+            Task { @MainActor in
+                guard let self, self.phase == .presenting, self.generation == request else { return }
+                self.finish(error, trigger: "settings")
+            }
         }
     }
 
-    private func finish(_ error: Error? = nil) {
+    private func finish(_ error: Error? = nil, trigger: String = "startup", reason: String? = nil) {
+        guard phase != .finished else { return }
+        let result = reason ?? (error == nil ? "completed" : "form_error")
+        InitHelperKt.reportConsent(trigger: trigger, result: result)
         timeout?.cancel()
         if let error {
             print("Consent form failed (code=\((error as NSError).code))")

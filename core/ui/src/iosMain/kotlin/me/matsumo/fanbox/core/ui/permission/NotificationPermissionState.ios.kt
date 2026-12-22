@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import me.matsumo.fanbox.core.logs.category.NotificationsLog
 import me.matsumo.fanbox.core.logs.logger.LogConfigurator
+import me.matsumo.fanbox.core.logs.logger.analyticsProfile
 import me.matsumo.fanbox.core.logs.logger.send
 
 @Composable
@@ -24,6 +25,7 @@ actual fun rememberNotificationPermissionState(referrer: String): NotificationPe
 object IosNotificationPermission {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var pending: String? = null
+    private var launched = false
     var requestAuthorization: (() -> Unit)? = null
     var granted by mutableStateOf<Boolean?>(null)
         private set
@@ -31,6 +33,7 @@ object IosNotificationPermission {
         private set
 
     fun update(allowed: Boolean, refused: Boolean) {
+        analyticsProfile.permission(allowed)
         granted = allowed
         denied = refused
     }
@@ -44,11 +47,24 @@ object IosNotificationPermission {
         request()
     }
 
+    fun requested(settings: Boolean) {
+        val referrer = pending ?: return
+
+        launched = true
+        NotificationsLog.permissionRequested(
+            referrer = referrer,
+            type = if (settings) "settings" else "dialog",
+        ).send()
+    }
+
     fun complete() {
         val referrer = pending ?: return
         val success = granted == true
 
         pending = null
+        if (!launched) return
+
+        launched = false
         scope.launch {
             LogConfigurator.isConfigured.first { it }
             NotificationsLog.permissionResult(referrer, success).send()

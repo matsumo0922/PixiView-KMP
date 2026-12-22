@@ -2,7 +2,9 @@
 配信された guest（FANBOX の request の組み立てと response の解析）のログです。
 
 ## loaded
-guest をロードしたときのログ
+guest の読込成功ごと。失敗と初期化待ちの状態変化は除外。
 
 - version: !string 100
-  - bundle のビルド元の commit。ローカルでビルドした bundle では local
+  - 読込に成功した guest bundle のコミット。ローカルビルドは local
+- trigger: !string? 100
+  - foreground / background。不明なら省略

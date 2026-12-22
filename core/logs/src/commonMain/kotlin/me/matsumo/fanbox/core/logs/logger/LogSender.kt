@@ -5,5 +5,6 @@ import me.matsumo.fanbox.core.model.Setting
 
 interface LogSender {
     fun init(setting: Setting)
+    fun updateProperties(setting: Setting)
     fun sendLog(log: JsonObject)
 }

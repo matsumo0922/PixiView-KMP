@@ -29,6 +29,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import me.matsumo.fanbox.core.logs.category.AdsLog
+import me.matsumo.fanbox.core.logs.logger.send
+import me.matsumo.fanbox.core.logs.logger.visits
 import me.matsumo.fanbox.core.resources.Res
 import me.matsumo.fanbox.core.resources.creator_download_require_plus_button
 import me.matsumo.fanbox.core.resources.creator_download_require_plus_button_ad
@@ -103,7 +106,16 @@ fun CreatorTopRewardAdDialog(
         )
     }
 
+    var reported by rememberSaveable { mutableStateOf(false) }
+
     if (!isRewardAdShowing) {
+        LaunchedEffect(Unit) {
+            if (reported) return@LaunchedEffect
+
+            reported = true
+            AdsLog.rewardPromptShown(visits.route).send()
+        }
+
         RewardOptions(
             modifier = modifier,
             title = title,
@@ -111,9 +123,16 @@ fun CreatorTopRewardAdDialog(
             isAbleToReward = isAbleToReward,
             isRewardAdButtonEnabled = isRewardAdButtonEnabled,
             isRewardAdProgressVisible = isRewardAdProgressVisible,
-            onClickShowPlus = onClickShowPlus,
-            onDismissRequest = onDismissRequest,
+            onClickShowPlus = {
+                AdsLog.rewardPromptSelected("plus").send()
+                onClickShowPlus()
+            },
+            onDismissRequest = {
+                AdsLog.rewardPromptSelected("close").send()
+                onDismissRequest()
+            },
             onShowAd = {
+                AdsLog.rewardPromptSelected("watch").send()
                 if (host != null) {
                     rewardAdLoader.showRewardAd(host)?.let { activeRewardAdRequestId = it }
                 }

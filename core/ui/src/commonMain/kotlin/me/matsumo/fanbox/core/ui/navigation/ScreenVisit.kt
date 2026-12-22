@@ -15,6 +15,7 @@ import androidx.lifecycle.Lifecycle.State
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
 import androidx.navigation3.runtime.NavEntryDecorator
+import me.matsumo.fanbox.core.logs.category.BillingLog
 import me.matsumo.fanbox.core.logs.category.ErrorsLog
 import me.matsumo.fanbox.core.logs.category.PopLog
 import me.matsumo.fanbox.core.logs.category.PostsLog
@@ -67,6 +68,8 @@ private fun EntryVisit(key: DestinationKey?, content: @Composable () -> Unit) {
         if (screen != "Library") visitScreen(host = "entry", entry = key.id, screen = screen)
         confirmed = true
     }
+
+    RetentionVisit(key?.destination, confirmed)
 
     CompositionLocalProvider(
         LocalCurrentEntry provides key,
@@ -192,4 +195,21 @@ private fun Destination.screenClass() = when (this) {
     is Destination.BillingPlusBottomSheet -> "BillingPlusBottomSheet"
     is Destination.BillingRetentionBottomSheet -> "BillingRetentionBottomSheet"
     is Destination.Empty -> null
+}
+
+@Composable
+private fun RetentionVisit(destination: Destination?, confirmed: Boolean) {
+    var reported by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(destination, confirmed) {
+        if (!confirmed || reported) return@LaunchedEffect
+        if (destination !is Destination.BillingRetentionBottomSheet) return@LaunchedEffect
+
+        reported = true
+        BillingLog.retentionPromptShown(
+            planType = destination.planType,
+            unsubscribeDetectedAtMillis = destination.detectedAt,
+            isAnnualOfferShown = destination.isAnnualOfferShown,
+        ).send()
+    }
 }
