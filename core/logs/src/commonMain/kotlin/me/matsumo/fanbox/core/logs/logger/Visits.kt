@@ -48,3 +48,6 @@ fun shouldReportPost(
     last: String?,
     current: String,
 ): Boolean = settled && last != current
+
+/** 予測型の戻り先が構成されても、選択確定までは訪問に含めない。 */
+fun isSelectedVisit(tab: String, selected: String): Boolean = tab == selected

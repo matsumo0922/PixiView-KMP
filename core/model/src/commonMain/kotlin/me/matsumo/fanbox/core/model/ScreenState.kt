@@ -16,6 +16,7 @@ sealed interface ScreenState<out T> {
         val kind: String = "unknown",
         val popRequired: String? = null,
     ) : ScreenState<Nothing> {
+        /** 同じエラー世代を一度だけ報告する印。copy() で生成したインスタンスは別世代として扱う。 */
         var reported = false
             private set
 

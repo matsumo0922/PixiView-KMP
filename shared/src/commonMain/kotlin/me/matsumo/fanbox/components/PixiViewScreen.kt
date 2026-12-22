@@ -80,6 +80,8 @@ internal fun PixiViewScreen(
 
     var retried by rememberSaveable { mutableStateOf(false) }
 
+    SideEffect { if (contentType == PixiViewContentType.Main) retried = false }
+
     AnimatedContent(
         modifier = modifier,
         targetState = contentType,

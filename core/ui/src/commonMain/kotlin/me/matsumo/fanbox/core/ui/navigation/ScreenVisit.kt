@@ -18,6 +18,7 @@ import androidx.navigation3.runtime.NavEntryDecorator
 import me.matsumo.fanbox.core.logs.category.ErrorsLog
 import me.matsumo.fanbox.core.logs.category.PopLog
 import me.matsumo.fanbox.core.logs.category.PostsLog
+import me.matsumo.fanbox.core.logs.logger.isSelectedVisit
 import me.matsumo.fanbox.core.logs.logger.send
 import me.matsumo.fanbox.core.logs.logger.shouldReportPost
 import me.matsumo.fanbox.core.logs.logger.visitScreen
@@ -76,9 +77,9 @@ private fun EntryVisit(key: DestinationKey?, content: @Composable () -> Unit) {
 }
 
 @Composable
-fun LibraryVisit(tab: String) {
+fun LibraryVisit(tab: String, selected: String) {
     val key = LocalCurrentEntry.current
-    val visible = LocalActiveVisit.current && resumed()
+    val visible = LocalActiveVisit.current && resumed() && isSelectedVisit(tab, selected)
 
     LaunchedEffect(key, tab, visible) {
         if (visible && key != null) {

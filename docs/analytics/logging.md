@@ -33,7 +33,7 @@ standard は screen_view 専用の標準パラメータ。追加登録は不要�
 | event | days_since_first_launch | !integer | 初回起動からの経過日数（未記録は-1） | 12 | dimension |
 | event | elapsed_ms | !bigint | PoP試行の所要ミリ秒 | 378 | metric |
 | event | elapsed_s | !integer | WebViewでのPoP完了までの秒数 | 5 | metric |
-| event | end_at | !string 100 | オンボーディング終了日時 | 2026-01-01 12:01:00 | BQ |
+| event | end_at | !string 100 | オンボーディング終了日時 | 2026-01-01T12:01:00Z | BQ |
 | event | endpoint | !string 100 | PoP要求を受けたAPI名 | post.info | dimension |
 | event | error_code | !string 100 | PoPの拒否理由または鍵操作のエラーコード | force_refresh | dimension |
 | event | error_kind | !string 100 | ログイン確認不能の理由（FanboxErrorKind）。全画面エラーは FanboxErrorKind または session_unreadable / unknown | Network | dimension |
@@ -86,7 +86,7 @@ standard は screen_view 専用の標準パラメータ。追加登録は不要�
 | event | root_comment_id | !string 100 | スレッドの先頭コメントID | 123 | BQ |
 | event | screen_route | !string 100 | 遷移先の画面。エラー表示先の固定名または startup | Home | dimension |
 | event | source | !string 100 | PoP遷移を検知した箇所 | interceptor | dimension |
-| event | start_at | !string 100 | オンボーディング開始日時 | 2026-01-01 12:00:00 | BQ |
+| event | start_at | !string 100 | オンボーディング開始日時 | 2026-01-01T12:00:00Z | BQ |
 | event | stay_time | !bigint | アプリ表示から停止までの秒数 | 45 | metric |
 | event | steps | !string 100 | PoPの処理順とHTTPステータス | challenge:200,register:200 | dimension |
 | event | trigger | !string 100 | ログイン確認の契機。前面化は normal / notification / deep_link | redirect | dimension |

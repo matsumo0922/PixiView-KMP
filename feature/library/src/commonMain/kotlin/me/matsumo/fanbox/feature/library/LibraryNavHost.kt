@@ -113,6 +113,7 @@ internal fun LibraryNavHost(
     navigateTo: (Destination) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val currentTab by rememberUpdatedState(tabState.currentTab)
     val currentOpenDrawer by rememberUpdatedState(openDrawer)
     val currentNavigateTo by rememberUpdatedState(navigateTo)
 
@@ -124,6 +125,7 @@ internal fun LibraryNavHost(
             entryProvider = { key ->
                 libraryTabEntry(
                     tab = key,
+                    selected = { currentTab },
                     openDrawer = { currentOpenDrawer() },
                     navigateTo = { currentNavigateTo(it) },
                     messageReloadKey = { tabState.messageReloadKey },
@@ -149,6 +151,7 @@ private fun libraryTabTransition(): ContentTransform = ContentTransform(
 
 private fun libraryTabEntry(
     tab: LibraryDestination,
+    selected: () -> LibraryDestination,
     openDrawer: () -> Unit,
     navigateTo: (Destination) -> Unit,
     messageReloadKey: () -> Int,
@@ -156,7 +159,7 @@ private fun libraryTabEntry(
     key = tab,
     contentKey = tab.name,
 ) {
-    LibraryVisit(tab.route)
+    LibraryVisit(tab = tab.route, selected = selected().route)
 
     when (tab) {
         LibraryDestination.Home -> {

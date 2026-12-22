@@ -37,4 +37,10 @@ class VisitsTest {
         assertEquals("normal", ApplicationVisibility.begin())
         ApplicationVisibility.end()
     }
+
+    @Test
+    fun previewOfStartTabDoesNotCount() {
+        assertFalse(isSelectedVisit("Home", "Discovery"))
+        assertTrue(isSelectedVisit("Home", "Home"))
+    }
 }

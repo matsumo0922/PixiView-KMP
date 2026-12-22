@@ -13,6 +13,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -43,6 +44,8 @@ fun <T> AsyncLoadContents(
     content: @Composable (T) -> Unit,
 ) {
     var retry by rememberSaveable { mutableStateOf(false) }
+
+    if (screenState is ScreenState.Idle && retry) SideEffect { retry = false }
 
     Scaffold(
         modifier = modifier,
